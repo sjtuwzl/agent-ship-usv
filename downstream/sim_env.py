@@ -1,0 +1,391 @@
+# -*- coding: utf-8 -*-
+"""闭环围捕仿真封装（本地自包含 sim_core 场景与安全层）。
+
+特性：
+1. 三级保真度：B1（几何理想）/ B2（名义运动学）/ B3（通信延迟+丢包+感知噪声）；
+2. 三种底层执行器模式：
+   - "ideal"      : 一阶运动学限幅（与历史实验完全一致）
+   - "pid_bare"   : Nomoto + 裸 PID（无抗饱和，带扰动/噪声）
+   - "pid_aw_lpf" : Nomoto + 固定 PID_AW_LPF + 20 Hz LOS 航点制导（带扰动/噪声）
+3. 输出全部 7 项白名单谓词观测量：
+   capture_time, min_pair_dist, sector_gap, path_length, collision_steps, thrust_peak, turn_time
+    以及 captured, sectors_max, mean_dist_end, decisions, fidelity, executor, strategy。
+4. 碰撞计数在 _resolve_overlaps 几何推开之前精确统计，避免被静默抹平。
+"""
+import math
+import os
+import random
+
+from . import config
+from . import controller
+from . import strategies
+
+
+# ----------------------------------------------------------------------
+# 本地自包含 2D 仿真内核（零外部路径依赖）
+# ----------------------------------------------------------------------
+from .sim_core.env import EncircleEnv
+from .sim_core.safety import apply_safety
+from .sim_core.scenarios import update_target
+
+DECIDE_EVERY = 2.5
+T_SIM = config.T_SIM
+
+# B1 覆盖：几何理想 B1 物理覆盖
+B1_OVERRIDE = dict(usv_a_max=1e9, usv_w_max=1e9, sep=False,
+                   damp_near_target=False, min_sep=0.0)
+
+# 碰撞统计的绝对船体间距门限（m）。B1 的 env min_sep=0，但风险统计仍按 2 m。
+COLLISION_SEP = 2.0
+# 扇区角间隙统计：三艇都进入 30 m 或 episode 后 30% 时间窗
+SECTOR_NEAR_R = 30.0
+SECTOR_LATE_FRAC = 0.70
+
+
+# ----------------------------------------------------------------------
+# 视图 / 几何统计
+# ----------------------------------------------------------------------
+def _view(env, rng, noise):
+    """从 env 生成给策略看的视图；noise>0 时加感知噪声（B3）。"""
+    tgt = env.target
+    if env.target_visible():
+        tx, ty = tgt.x, tgt.y
+    elif env.last_seen:
+        tx, ty = max(env.last_seen.values(), key=lambda r: r[2])[:2]
+    else:
+        tx, ty = tgt.x, tgt.y
+    if noise > 0.0 and rng is not None:
+        tx += rng.gauss(0.0, noise)
+        ty += rng.gauss(0.0, noise)
+    usvs = []
+    for u in env.usvs:
+        x, y = u.x, u.y
+        if noise > 0.0 and rng is not None:
+            x += rng.gauss(0.0, noise)
+            y += rng.gauss(0.0, noise)
+        usvs.append({"id": u.uid, "x": x, "y": y})
+    return {"target": {"x": tx, "y": ty, "t": env.t}, "usvs": usvs}
+
+
+def _pair_stats(usvs):
+    """返回 (当前位置列表, 最小艇间距, 是否存在 <2m 的碰撞风险)。
+
+    纯 math 实现，绝不创建 numpy 数组；每步只做 3 次 hypot。
+    """
+    pos = [(u.x, u.y) for u in usvs]
+    dmin = 1.0e9
+    hit = False
+    n = len(usvs)
+    for i in range(n):
+        xi, yi = pos[i]
+        for j in range(i + 1, n):
+            xj, yj = pos[j]
+            d = math.hypot(xj - xi, yj - yi)
+            if d < dmin:
+                dmin = d
+            if d < COLLISION_SEP:
+                hit = True
+    return pos, dmin, hit
+
+
+def _sector_gap(usvs, target):
+    """三艇相对目标的方位角排序后的最大相邻角间隙（deg），恒在 [120, 360]。"""
+    angs = []
+    for u in usvs:
+        angs.append(math.degrees(math.atan2(u.y - target.y, u.x - target.x)) % 360.0)
+    if len(angs) < 2:
+        return 120.0
+    if len(angs) == 2:
+        gap = abs(angs[0] - angs[1])
+        return max(120.0, min(360.0, max(gap, 360.0 - gap)))
+    angs.sort()
+    best = 0.0
+    for i in range(len(angs) - 1):
+        d = angs[i + 1] - angs[i]
+        if d > best:
+            best = d
+    wrap_gap = 360.0 - (angs[-1] - angs[0])
+    if wrap_gap > best:
+        best = wrap_gap
+    return max(120.0, min(360.0, best))
+
+
+def _apply_actions(index, acts):
+    if not acts:
+        return
+    for uid, cmd in acts.items():
+        u = index.get(uid)
+        if u is not None:
+            u.apply_command(*cmd)
+
+
+def _controllers_summary(executors):
+    peak = 0.0
+    turns = []
+    for ex in executors.values():
+        if ex.delta_peak_deg > peak:
+            peak = ex.delta_peak_deg
+        turns.extend(ex.turn_times)
+    turn_time = float(sum(turns) / float(len(turns))) if turns else 0.0
+    return float(peak), turn_time
+
+
+# ----------------------------------------------------------------------
+# 主 rollout
+# ----------------------------------------------------------------------
+def rollout(scenario, seed, params, strategy="sector_lock",
+            fidelity="B2", executor="ideal", T=config.T_SIM,
+            ctrl_params=None, kt=None, disturbance=None, noise_std=None):
+    """运行单个围捕 episode 并返回完整指标字典。
+
+    参数：
+      scenario   : "straight" | "greedy" | "cross"
+      seed       : int
+      params     : dict（对应 strategy 的参数字典）
+      strategy   : "apf" | "sector_lock" | "intercept" | "wide_spread"
+      fidelity   : "B1" | "B2" | "B3"
+      executor   : "ideal" | "pid_bare" | "pid_aw_lpf"
+      T          : 仿真总时长（默认 120.0 s）
+      ctrl_params: 可选覆盖底层控制器增益 dict
+      kt         : 可选覆盖 Nomoto (K, T) 元组
+      disturbance: 可选覆盖风流扰动幅值（默认 executor!="ideal" 时取 0.08 rad/s^2）
+      noise_std  : 可选覆盖航向测量噪声标准差（默认 executor!="ideal" 时取 0.5 deg）
+
+    返回 dict 必含键：
+      captured (bool), capture_time (float), min_pair_dist (float),
+      sector_gap (float, deg), path_length (float, m), collision_steps (int),
+      thrust_peak (float, deg), turn_time (float, s),
+      sectors_max (int), mean_dist_end (float), decisions (int),
+      fidelity (str), executor (str), strategy (str)
+    """
+    if fidelity not in ("B1", "B2", "B3"):
+        raise ValueError("unknown fidelity: %r" % (fidelity,))
+    if executor not in ("ideal", "pid_bare", "pid_aw_lpf"):
+        raise ValueError("unknown executor: %r" % (executor,))
+
+    over = dict(B1_OVERRIDE) if fidelity == "B1" else {}
+    env = EncircleEnv(scenario=scenario, seed=int(seed), sim=over)
+    sim = env.sim
+    T = float(T)
+    dt = float(env.dt)
+    index = {u.uid: u for u in env.usvs}
+
+    strat = strategies.get_strategy(strategy)
+    pstate = {}
+
+    # ---- B3 通信/感知缺陷 ----
+    b3_delay = float(getattr(config, "B3_DELAY", 1.0))
+    b3_loss = float(getattr(config, "B3_LOSS", 0.20))
+    b3_sensor = float(getattr(config, "B3_SENSOR", 1.0))
+    rng = random.Random(int(seed) * 7919 + 13) if fidelity == "B3" else None
+    pending = []          # [(t_apply, actions, goals)]
+
+    # ---- 底层执行器 ----
+    executors = {}
+    if executor != "ideal":
+        if kt is None:
+            K, Tn = controller.NOMINAL_KT
+        else:
+            K, Tn = float(kt[0]), float(kt[1])
+        dist = 0.08 if disturbance is None else float(disturbance)
+        noise = math.radians(0.5) if noise_std is None else float(noise_std)
+        if ctrl_params:
+            cparams = dict(ctrl_params)
+        elif executor == "pid_aw_lpf":
+            cparams = dict(controller.DEFAULT_PID_AW_LPF)
+        else:
+            cparams = dict(controller.DEFAULT_BARE_PID)
+        for u in env.usvs:
+            executors[u.uid] = controller.HeadingExecutor(
+                psi0=u.heading, mode=executor, params=cparams,
+                K=K, T=Tn, disturbance=dist, noise_std=noise,
+                seed=int(seed) * 1009 + int(u.uid))
+    resolve_fn = env._resolve_overlaps
+
+    # ---- 统计量 ----
+    stats = {"minsep": 1.0e9, "collision_steps": 0, "pre": None}
+    if executor == "ideal":
+        def _resolve_with_stats():
+            pos, dmin, hit = _pair_stats(env.usvs)
+            stats["pre"] = pos
+            if dmin < stats["minsep"]:
+                stats["minsep"] = dmin
+            if hit:
+                stats["collision_steps"] += 1
+            resolve_fn()
+        env._resolve_overlaps = _resolve_with_stats
+
+    path_length = 0.0
+    minsep = 1.0e9
+    collision_steps = 0
+    sectors_max = 0
+    decisions = 0
+    active_goals = {}
+    active_override = set()
+    last_gap = _sector_gap(env.usvs, env.target)
+    valid_gaps = []
+
+    steps_per_dec = max(1, int(round(
+        float(sim.get("decide_every", DECIDE_EVERY)) / dt)))
+
+    def _step_pid():
+        for u in env.usvs:
+            ex = executors[u.uid]
+            g = active_goals.get(u.uid)
+            if u.uid in active_override:
+                psi_ref = u.cmd_heading          # 安全层介入（避碰/避墙/驻留）时必须尊重安全航向
+            elif g is not None:
+                dx = float(g[0]) - u.x
+                dy = float(g[1]) - u.y
+                if math.hypot(dx, dy) < 3.0:
+                    psi_ref = u.cmd_heading          # 安全层驻留航向
+                else:
+                    psi_ref = math.atan2(dy, dx)     # 实时 LOS 制导
+            else:
+                psi_ref = u.cmd_heading
+
+            new_psi, _r, _d = ex.step(psi_ref, dt)
+            # 速度仍按一阶加速度限幅逼近安全层给出的速度指令
+            v_target = u.cmd_speed_ratio * u.v_max
+            dv = v_target - u.v
+            if dv > u.a_max * dt:
+                dv = u.a_max * dt
+            elif dv < -u.a_max * dt:
+                dv = -u.a_max * dt
+            u.v = min(max(u.v + dv, 0.0), u.v_max)
+
+            u.heading = controller.wrap_pi(new_psi)
+            u.x += u.v * math.cos(u.heading) * dt
+            u.y += u.v * math.sin(u.heading) * dt
+            u.keep_inside(env.bounds)
+            # 触壁反射会改 heading，令执行器内部航向同步
+            ex.psi = controller.wrap_pi(u.heading)
+
+    while env.t < T - 1e-9 and not env.captured:
+        # ---- 决策（与 envwrap 一致：B3 丢包则沿用旧指令） ----
+        if fidelity == "B3":
+            view = _view(env, rng, b3_sensor)
+            drop = rng.random() < b3_loss
+        else:
+            view = _view(env, None, 0.0)
+            drop = False
+
+        if not drop:
+            raw_acts, goals = strat.act(view, params, pstate)
+            acts, _fix, _damp = apply_safety(env, raw_acts, sim, goals=goals)
+            ov = set()
+            for uid, (_sr, hd_safe) in acts.items():
+                if uid in raw_acts:
+                    hd_raw = raw_acts[uid][1]
+                    if abs(controller.wrap_pi(math.radians(hd_safe - hd_raw))) > math.radians(3.0):
+                        ov.add(uid)
+            if fidelity == "B3":
+                pending.append((env.t + b3_delay, acts, goals, ov))
+            else:
+                _apply_actions(index, acts)
+                active_goals = goals
+                active_override = ov
+            decisions += 1
+
+        # ---- 决策周期内 20 Hz 推进 ----
+        for _k in range(steps_per_dec):
+            if fidelity == "B3" and pending:
+                due = [item for item in pending if item[0] <= env.t + 1e-9]
+                if due:
+                    pending = [item for item in pending if item[0] > env.t + 1e-9]
+                    for _ta, a, g, ov in due:
+                        _apply_actions(index, a)
+                        active_goals = g
+                        active_override = ov
+
+            prev_pos = [(u.x, u.y) for u in env.usvs]
+
+            if executor == "ideal":
+                env.step(None)
+                cur_pos = stats["pre"] if stats["pre"] is not None else \
+                    [(u.x, u.y) for u in env.usvs]
+                if stats["minsep"] < minsep:
+                    minsep = stats["minsep"]
+                collision_steps = stats["collision_steps"]
+            else:
+                _step_pid()
+                # 目标策略与 env.step 中一致
+                update_target(env.target, env.usvs, env.policy, dt, env.bounds)
+                # 碰撞统计必须在 _resolve_overlaps 之前
+                cur_pos, dmin, hit = _pair_stats(env.usvs)
+                if dmin < minsep:
+                    minsep = dmin
+                if hit:
+                    collision_steps += 1
+                resolve_fn()
+                env.t += dt
+                env.step_idx += 1
+                # 可见性更新
+                perc = float(sim["perception_r"])
+                for u in env.usvs:
+                    if u.dist_to(env.target) <= perc:
+                        env.last_seen[u.uid] = (env.target.x, env.target.y, env.t)
+                env.capture()
+                if env.step_idx % env._traj_every == 0:
+                    env._record()
+
+            # 总航程（按推进后、几何推开前的位置计算）
+            for (x0, y0), (x1, y1) in zip(prev_pos, cur_pos):
+                path_length += math.hypot(x1 - x0, y1 - y0)
+
+            if env.sectors_occupied > sectors_max:
+                sectors_max = env.sectors_occupied
+
+            # 扇区最大角间隙：全部 30m 内或 episode 后 30% 时间窗
+            near = True
+            for u in env.usvs:
+                if u.dist_to(env.target) > SECTOR_NEAR_R:
+                    near = False
+                    break
+            if near or env.t >= SECTOR_LATE_FRAC * max(T, 1e-9):
+                gap = _sector_gap(env.usvs, env.target)
+                last_gap = gap
+                valid_gaps.append(gap)
+
+            if env.captured or env.t >= T - 1e-9:
+                break
+
+    # ---- 汇总 ----
+    if valid_gaps:
+        sector_gap = sum(valid_gaps) / float(len(valid_gaps))
+    else:
+        sector_gap = last_gap
+    sector_gap = max(120.0, min(360.0, float(sector_gap)))
+
+    if executor == "pid_bare" or executor == "pid_aw_lpf":
+        thrust_peak, turn_time = _controllers_summary(executors)
+    else:
+        thrust_peak, turn_time = 0.0, 0.0
+
+    if minsep > 1.0e8 or not math.isfinite(minsep):
+        min_pair_dist = 0.0
+    else:
+        min_pair_dist = float(minsep)
+
+    captured = bool(env.captured)
+    capture_time = float(env.capture_time) if captured and env.capture_time is not None \
+        else float(T)
+
+    out = {
+        "captured": captured,
+        "capture_time": capture_time,
+        "t_capture": capture_time,
+        "min_pair_dist": min_pair_dist,
+        "sector_gap": float(sector_gap),
+        "path_length": float(path_length),
+        "collision_steps": int(collision_steps),
+        "thrust_peak": float(thrust_peak),
+        "turn_time": float(turn_time),
+        "sectors_max": int(sectors_max),
+        "mean_dist_end": float(env.mean_dist()),
+        "decisions": int(decisions),
+        "fidelity": str(fidelity),
+        "executor": str(executor),
+        "strategy": str(strategy),
+    }
+    return out

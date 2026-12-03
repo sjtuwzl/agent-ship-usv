@@ -1,0 +1,3909 @@
+{
+  "fidelity": "B3",
+  "executor": "pid_aw_lpf",
+  "n_samples": 1080,
+  "n_samples_per_strategy": 45,
+  "seeds": [
+    0,
+    1
+  ],
+  "strategies": [
+    "apf",
+    "sector_lock",
+    "intercept",
+    "wide_spread"
+  ],
+  "scenarios": [
+    "straight",
+    "greedy",
+    "cross"
+  ],
+  "predicates": [
+    "capture_time",
+    "min_pair_dist",
+    "sector_gap",
+    "path_length",
+    "collision_steps",
+    "thrust_peak",
+    "turn_time"
+  ],
+  "by_scenario": {
+    "straight": {
+      "capture_rate": 0.325,
+      "quantiles": {
+        "capture_time": {
+          "p10": 47.33999999999945,
+          "p25": 68.44999999999825,
+          "p50": 80.54999999999757,
+          "p75": 90.09999999999702,
+          "p90": 98.82999999999653,
+          "min": 27.05000000000025,
+          "max": 114.79999999999562
+        },
+        "min_pair_dist": {
+          "p10": 1.897884749664408,
+          "p25": 2.0362011081008586,
+          "p50": 3.5091732362376273,
+          "p75": 5.190503411117419,
+          "p90": 6.854243172619161,
+          "min": 1.7464036932869627,
+          "max": 7.842274101466455
+        },
+        "sector_gap": {
+          "p10": 221.142322347364,
+          "p25": 235.52705106129596,
+          "p50": 256.19081687257216,
+          "p75": 271.92825547668286,
+          "p90": 289.77522606940556,
+          "min": 195.4138019331099,
+          "max": 313.99125966712967
+        },
+        "path_length": {
+          "p10": 368.4376619279262,
+          "p25": 484.23653615948894,
+          "p50": 569.706280240957,
+          "p75": 640.2118239104743,
+          "p90": 714.7922996285237,
+          "min": 219.64638178628954,
+          "max": 918.6977799656472
+        },
+        "collision_steps": {
+          "p10": 0.0,
+          "p25": 0.0,
+          "p50": 0.0,
+          "p75": 27.0,
+          "p90": 77.50000000000011,
+          "min": 0.0,
+          "max": 294.0
+        },
+        "thrust_peak": {
+          "p10": 29.999999999999996,
+          "p25": 29.999999999999996,
+          "p50": 29.999999999999996,
+          "p75": 29.999999999999996,
+          "p90": 29.999999999999996,
+          "min": 29.999999999999996,
+          "max": 29.999999999999996
+        },
+        "turn_time": {
+          "p10": 4.0867499999998,
+          "p25": 4.660714285714021,
+          "p50": 5.146076923076654,
+          "p75": 5.699999999999683,
+          "p90": 6.3170833333331595,
+          "min": 0.30000000000000426,
+          "max": 8.755555555555086
+        }
+      },
+      "by_strategy": {
+        "apf": {
+          "capture_rate": 0.15555555555555556,
+          "quantiles": {
+            "capture_time": {
+              "p10": 37.99999999999998,
+              "p25": 46.78749999999948,
+              "p50": 92.89999999999687,
+              "p75": 103.48749999999626,
+              "p90": 105.29499999999616,
+              "min": 34.550000000000175,
+              "max": 108.049999999996
+            },
+            "min_pair_dist": {
+              "p10": 1.904660041867499,
+              "p25": 2.3647263063973476,
+              "p50": 4.218247081916578,
+              "p75": 5.134105353725637,
+              "p90": 6.099624798091035,
+              "min": 1.7464036932869627,
+              "max": 7.202520848278641
+            },
+            "sector_gap": {
+              "p10": 233.1769993054476,
+              "p25": 251.89914932871443,
+              "p50": 277.8695283164669,
+              "p75": 285.5354916549328,
+              "p90": 292.0822959146155,
+              "min": 223.13377304029083,
+              "max": 299.214953044835
+            },
+            "path_length": {
+              "p10": 279.2950961260772,
+              "p25": 349.75387307782205,
+              "p50": 571.3823428395708,
+              "p75": 688.9238828458567,
+              "p90": 756.1960791026451,
+              "min": 219.64638178628954,
+              "max": 868.8368625107144
+            },
+            "collision_steps": {
+              "p10": 0.0,
+              "p25": 0.0,
+              "p50": 0.0,
+              "p75": 9.5,
+              "p90": 32.20000000000002,
+              "min": 0.0,
+              "max": 175.0
+            },
+            "thrust_peak": {
+              "p10": 29.999999999999996,
+              "p25": 29.999999999999996,
+              "p50": 29.999999999999996,
+              "p75": 29.999999999999996,
+              "p90": 29.999999999999996,
+              "min": 29.999999999999996,
+              "max": 29.999999999999996
+            },
+            "turn_time": {
+              "p10": 3.963303571428347,
+              "p25": 4.68577694235563,
+              "p50": 5.188486842104968,
+              "p75": 5.65263888888858,
+              "p90": 6.136691919191586,
+              "min": 1.25,
+              "max": 7.92999999999955
+            }
+          },
+          "n_samples": 90
+        },
+        "sector_lock": {
+          "capture_rate": 0.14444444444444443,
+          "quantiles": {
+            "capture_time": {
+              "p10": 82.45999999999746,
+              "p25": 84.24999999999736,
+              "p50": 93.59999999999683,
+              "p75": 99.3499999999965,
+              "p90": 100.85999999999642,
+              "min": 30.850000000000303,
+              "max": 106.54999999999609
+            },
+            "min_pair_dist": {
+              "p10": 1.8386129000192548,
+              "p25": 1.886612223001401,
+              "p50": 2.4005101055455387,
+              "p75": 4.559590360341609,
+              "p90": 6.910488764484954,
+              "min": 1.7548300938301482,
+              "max": 7.603480088830792
+            },
+            "sector_gap": {
+              "p10": 250.29238429351375,
+              "p25": 258.9235761843899,
+              "p50": 266.0484239871785,
+              "p75": 291.53905584002223,
+              "p90": 301.9423168043573,
+              "min": 235.52705106129596,
+              "max": 313.99125966712967
+            },
+            "path_length": {
+              "p10": 601.6758929991386,
+              "p25": 619.042814359098,
+              "p50": 657.5098617338075,
+              "p75": 725.3227879573545,
+              "p90": 752.4644682645863,
+              "min": 268.93188996210176,
+              "max": 918.6977799656472
+            },
+            "collision_steps": {
+              "p10": 0.0,
+              "p25": 2.25,
+              "p50": 48.0,
+              "p75": 76.25,
+              "p90": 111.10000000000001,
+              "min": 0.0,
+              "max": 253.0
+            },
+            "thrust_peak": {
+              "p10": 29.999999999999996,
+              "p25": 29.999999999999996,
+              "p50": 29.999999999999996,
+              "p75": 29.999999999999996,
+              "p90": 29.999999999999996,
+              "min": 29.999999999999996,
+              "max": 29.999999999999996
+            },
+            "turn_time": {
+              "p10": 4.356333333333102,
+              "p25": 4.691071428571185,
+              "p50": 5.076136363636087,
+              "p75": 5.651973684210233,
+              "p90": 6.186617647058501,
+              "min": 1.799999999999998,
+              "max": 8.755555555555086
+            }
+          },
+          "n_samples": 90
+        },
+        "intercept": {
+          "capture_rate": 0.7444444444444445,
+          "quantiles": {
+            "capture_time": {
+              "p10": 55.44999999999899,
+              "p25": 66.42499999999836,
+              "p50": 73.99999999999794,
+              "p75": 85.3499999999973,
+              "p90": 90.37999999999701,
+              "min": 32.65000000000028,
+              "max": 114.79999999999562
+            },
+            "min_pair_dist": {
+              "p10": 1.94016523884075,
+              "p25": 2.087954273460668,
+              "p50": 3.30389767153023,
+              "p75": 4.695502077420011,
+              "p90": 6.294403636178116,
+              "min": 1.8275308151678542,
+              "max": 7.233614785002179
+            },
+            "sector_gap": {
+              "p10": 221.92379025555525,
+              "p25": 234.35160932240572,
+              "p50": 248.7508647917873,
+              "p75": 268.68804323564035,
+              "p90": 282.86909089562465,
+              "min": 207.76697419238013,
+              "max": 310.223590357929
+            },
+            "path_length": {
+              "p10": 391.68717284491174,
+              "p25": 475.78833676894726,
+              "p50": 540.0268972074668,
+              "p75": 591.4927909170137,
+              "p90": 639.2841677932481,
+              "min": 270.524281245133,
+              "max": 823.011138357032
+            },
+            "collision_steps": {
+              "p10": 0.0,
+              "p25": 0.0,
+              "p50": 0.0,
+              "p75": 23.0,
+              "p90": 84.10000000000001,
+              "min": 0.0,
+              "max": 294.0
+            },
+            "thrust_peak": {
+              "p10": 29.999999999999996,
+              "p25": 29.999999999999996,
+              "p50": 29.999999999999996,
+              "p75": 29.999999999999996,
+              "p90": 29.999999999999996,
+              "min": 29.999999999999996,
+              "max": 29.999999999999996
+            },
+            "turn_time": {
+              "p10": 4.078874999999795,
+              "p25": 4.653571428571164,
+              "p50": 5.068849206348997,
+              "p75": 5.535733695651865,
+              "p90": 5.728769841269515,
+              "min": 0.30000000000000426,
+              "max": 7.757142857142453
+            }
+          },
+          "n_samples": 90
+        },
+        "wide_spread": {
+          "capture_rate": 0.25555555555555554,
+          "quantiles": {
+            "capture_time": {
+              "p10": 64.1299999999985,
+              "p25": 79.39999999999763,
+              "p50": 84.69999999999733,
+              "p75": 89.57499999999706,
+              "p90": 93.17999999999685,
+              "min": 27.05000000000025,
+              "max": 95.6999999999967
+            },
+            "min_pair_dist": {
+              "p10": 1.885310409427711,
+              "p25": 2.4339040451486698,
+              "p50": 5.234118761652935,
+              "p75": 6.482239195000087,
+              "p90": 7.4289511124853815,
+              "min": 1.767281641186377,
+              "max": 7.842274101466455
+            },
+            "sector_gap": {
+              "p10": 207.87244680336315,
+              "p25": 221.0235965782838,
+              "p50": 241.7853830306481,
+              "p75": 262.907086522752,
+              "p90": 271.42210419696465,
+              "min": 195.4138019331099,
+              "max": 275.75169534791615
+            },
+            "path_length": {
+              "p10": 459.8270616073095,
+              "p25": 543.4138426008928,
+              "p50": 625.4435681958653,
+              "p75": 689.5206288634388,
+              "p90": 712.2436609682252,
+              "min": 245.87613224715744,
+              "max": 728.1702917175091
+            },
+            "collision_steps": {
+              "p10": 0.0,
+              "p25": 0.0,
+              "p50": 0.0,
+              "p75": 0.0,
+              "p90": 13.400000000000034,
+              "min": 0.0,
+              "max": 168.0
+            },
+            "thrust_peak": {
+              "p10": 29.999999999999996,
+              "p25": 29.999999999999996,
+              "p50": 29.999999999999996,
+              "p75": 29.999999999999996,
+              "p90": 29.999999999999996,
+              "min": 29.999999999999996,
+              "max": 29.999999999999996
+            },
+            "turn_time": {
+              "p10": 4.37188311688287,
+              "p25": 4.646764705882134,
+              "p50": 5.273988970587962,
+              "p75": 6.104999999999684,
+              "p90": 6.573437499999638,
+              "min": 3.350000000000022,
+              "max": 8.368749999999526
+            }
+          },
+          "n_samples": 90
+        }
+      },
+      "feasible_samples": [
+        {
+          "strategy": "apf",
+          "capture_time": 104.14999999999623,
+          "min_pair_dist": 1.9409368602966128,
+          "sector_gap": 299.214953044835,
+          "path_length": 868.8368625107144,
+          "collision_steps": 30.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 4.549999999999742
+        },
+        {
+          "strategy": "apf",
+          "capture_time": 104.34999999999621,
+          "min_pair_dist": 2.286864557705354,
+          "sector_gap": 273.7965789793144,
+          "path_length": 632.052216032079,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 4.01071428571407
+        },
+        {
+          "strategy": "apf",
+          "capture_time": 105.69999999999614,
+          "min_pair_dist": 4.294280447466244,
+          "sector_gap": 291.7843968676916,
+          "path_length": 510.7124696470626,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 3.692857142856935
+        },
+        {
+          "strategy": "apf",
+          "capture_time": 34.700000000000166,
+          "min_pair_dist": 2.5983115524733287,
+          "sector_gap": 265.1962781595331,
+          "path_length": 277.9959081042998,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 1.25
+        },
+        {
+          "strategy": "apf",
+          "capture_time": 34.550000000000175,
+          "min_pair_dist": 2.91003409520178,
+          "sector_gap": 250.48309527562316,
+          "path_length": 282.32653484355785,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 2.899999999999994
+        },
+        {
+          "strategy": "apf",
+          "capture_time": 101.49999999999638,
+          "min_pair_dist": 6.362499397968325,
+          "sector_gap": 242.85262201876583,
+          "path_length": 690.253126006949,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 3.709999999999817
+        },
+        {
+          "strategy": "apf",
+          "capture_time": 45.69999999999954,
+          "min_pair_dist": 7.202520848278641,
+          "sector_gap": 229.03030385688265,
+          "path_length": 341.8076048667079,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 1.8749999999999247
+        },
+        {
+          "strategy": "apf",
+          "capture_time": 47.79999999999942,
+          "min_pair_dist": 4.964911181550292,
+          "sector_gap": 223.13377304029083,
+          "path_length": 373.59267771116464,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 4.012499999999814
+        },
+        {
+          "strategy": "apf",
+          "capture_time": 91.14999999999696,
+          "min_pair_dist": 1.7464036932869627,
+          "sector_gap": 256.1473114879882,
+          "path_length": 762.8733436684689,
+          "collision_steps": 23.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 5.016666666666391
+        },
+        {
+          "strategy": "apf",
+          "capture_time": 46.4499999999995,
+          "min_pair_dist": 5.486250731710689,
+          "sector_gap": 281.9424776536195,
+          "path_length": 219.64638178628954,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 2.949999999999994
+        },
+        {
+          "strategy": "apf",
+          "capture_time": 108.049999999996,
+          "min_pair_dist": 5.190503411117419,
+          "sector_gap": 286.0736690069021,
+          "path_length": 503.30783481694937,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 3.9687499999997753
+        },
+        {
+          "strategy": "apf",
+          "capture_time": 98.74999999999653,
+          "min_pair_dist": 4.142213716366913,
+          "sector_gap": 282.96980738576696,
+          "path_length": 740.6157951157227,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 5.349999999999697
+        },
+        {
+          "strategy": "apf",
+          "capture_time": 88.29999999999713,
+          "min_pair_dist": 4.668057730504441,
+          "sector_gap": 283.9209595990249,
+          "path_length": 684.9361533625798,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 3.914285714285493
+        },
+        {
+          "strategy": "apf",
+          "capture_time": 94.64999999999677,
+          "min_pair_dist": 1.8891128339693073,
+          "sector_gap": 292.2099669347257,
+          "path_length": 682.8898941684545,
+          "collision_steps": 47.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 3.6205882352939405
+        },
+        {
+          "strategy": "sector_lock",
+          "capture_time": 98.74999999999653,
+          "min_pair_dist": 3.211123576181054,
+          "sector_gap": 260.5499996419771,
+          "path_length": 615.1755870550917,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 4.554545454545196
+        },
+        {
+          "strategy": "sector_lock",
+          "capture_time": 91.44999999999695,
+          "min_pair_dist": 2.4005101055455387,
+          "sector_gap": 249.4720855303226,
+          "path_length": 619.042814359098,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 5.244444444444147
+        },
+        {
+          "strategy": "sector_lock",
+          "capture_time": 93.59999999999683,
+          "min_pair_dist": 2.0105297225554244,
+          "sector_gap": 303.83818632821334,
+          "path_length": 754.3750299123561,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 4.6117647058821145
+        },
+        {
+          "strategy": "sector_lock",
+          "capture_time": 106.54999999999609,
+          "min_pair_dist": 1.7548300938301482,
+          "sector_gap": 294.35883870893304,
+          "path_length": 918.6977799656472,
+          "collision_steps": 13.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 6.382142857142528
+        },
+        {
+          "strategy": "sector_lock",
+          "capture_time": 30.850000000000303,
+          "min_pair_dist": 7.603480088830792,
+          "sector_gap": 235.52705106129596,
+          "path_length": 268.93188996210176,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 1.799999999999998
+        },
+        {
+          "strategy": "sector_lock",
+          "capture_time": 82.69999999999744,
+          "min_pair_dist": 7.4223019842831395,
+          "sector_gap": 258.9235761843899,
+          "path_length": 657.5098617338075,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 6.321428571428212
+        },
+        {
+          "strategy": "sector_lock",
+          "capture_time": 98.94999999999652,
+          "min_pair_dist": 4.559590360341609,
+          "sector_gap": 266.0484239871785,
+          "path_length": 624.5123400809691,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 6.344444444444084
+        },
+        {
+          "strategy": "sector_lock",
+          "capture_time": 99.3499999999965,
+          "min_pair_dist": 1.8777977537612947,
+          "sector_gap": 290.1666243286218,
+          "path_length": 725.3227879573545,
+          "collision_steps": 55.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 4.813333333333107
+        },
+        {
+          "strategy": "sector_lock",
+          "capture_time": 100.89999999999641,
+          "min_pair_dist": 1.8288166865837447,
+          "sector_gap": 284.56820282158156,
+          "path_length": 718.8143929435957,
+          "collision_steps": 85.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 4.907142857142596
+        },
+        {
+          "strategy": "sector_lock",
+          "capture_time": 84.24999999999736,
+          "min_pair_dist": 3.9245010096951463,
+          "sector_gap": 264.9710460084754,
+          "path_length": 664.4908975149658,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 8.755555555555086
+        },
+        {
+          "strategy": "sector_lock",
+          "capture_time": 82.39999999999746,
+          "min_pair_dist": 1.9435888129072194,
+          "sector_gap": 291.53905584002223,
+          "path_length": 626.1947520175327,
+          "collision_steps": 28.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 4.759374999999796
+        },
+        {
+          "strategy": "sector_lock",
+          "capture_time": 100.69999999999642,
+          "min_pair_dist": 1.886612223001401,
+          "sector_gap": 313.99125966712967,
+          "path_length": 744.8222216735071,
+          "collision_steps": 73.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 4.233333333333152
+        },
+        {
+          "strategy": "sector_lock",
+          "capture_time": 92.84999999999687,
+          "min_pair_dist": 4.8632358852922035,
+          "sector_gap": 253.57357934627828,
+          "path_length": 598.3009694851503,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 5.268181818181589
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 42.04999999999975,
+          "min_pair_dist": 2.8013074262367326,
+          "sector_gap": 279.5046658717442,
+          "path_length": 313.53745296633775,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 6.3166666666665074
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 89.84999999999704,
+          "min_pair_dist": 1.9498050061918648,
+          "sector_gap": 310.223590357929,
+          "path_length": 592.8121266576469,
+          "collision_steps": 27.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 6.914285714285322
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 75.39999999999786,
+          "min_pair_dist": 4.077509766108904,
+          "sector_gap": 220.74824957238215,
+          "path_length": 578.7682048916531,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 5.612499999999702
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 58.19999999999883,
+          "min_pair_dist": 2.7391556789963154,
+          "sector_gap": 245.89632833597977,
+          "path_length": 478.38720661151143,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 6.759999999999616
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 91.39999999999695,
+          "min_pair_dist": 1.9175603952082776,
+          "sector_gap": 282.1241437340404,
+          "path_length": 664.3760470484609,
+          "collision_steps": 50.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 5.3766666666663925
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 79.79999999999761,
+          "min_pair_dist": 5.170681768274707,
+          "sector_gap": 231.861463083523,
+          "path_length": 558.8873687943594,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 4.578571428571193
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 80.54999999999757,
+          "min_pair_dist": 3.2081088708125955,
+          "sector_gap": 230.3811935238421,
+          "path_length": 518.6051417643002,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 5.429999999999692
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 46.64999999999949,
+          "min_pair_dist": 3.7177069437299495,
+          "sector_gap": 257.3332416013565,
+          "path_length": 398.2866760381962,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 5.819999999999817
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 59.79999999999874,
+          "min_pair_dist": 3.5168600895296493,
+          "sector_gap": 244.9977743180466,
+          "path_length": 466.3684693531075,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 5.324999999999739
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 67.6499999999983,
+          "min_pair_dist": 6.707923696417364,
+          "sector_gap": 241.63778064371917,
+          "path_length": 478.4537307671066,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 5.733333333333037
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 83.29999999999741,
+          "min_pair_dist": 5.331123118019671,
+          "sector_gap": 207.76697419238013,
+          "path_length": 558.2843047601492,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 4.906249999999741
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 48.1999999999994,
+          "min_pair_dist": 4.4660860808989,
+          "sector_gap": 227.07175945759545,
+          "path_length": 381.787918054985,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 4.509999999999825
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 72.54999999999802,
+          "min_pair_dist": 4.227766505796749,
+          "sector_gap": 273.7779643402879,
+          "path_length": 606.7386344719442,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 4.664285714285449
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 70.69999999999813,
+          "min_pair_dist": 6.076180610817383,
+          "sector_gap": 262.80538595676865,
+          "path_length": 497.2880362912696,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 5.624999999999709
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 86.84999999999721,
+          "min_pair_dist": 2.4179692200823797,
+          "sector_gap": 222.84054558272348,
+          "path_length": 581.8509073221117,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 4.899999999999723
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 62.54999999999858,
+          "min_pair_dist": 4.19326737426085,
+          "sector_gap": 252.31922982067763,
+          "path_length": 496.19091599603615,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 4.794444444444199
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 84.34999999999735,
+          "min_pair_dist": 3.5091732362376273,
+          "sector_gap": 258.30465012793496,
+          "path_length": 633.9918010152696,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 5.316666666666365
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 53.04999999999912,
+          "min_pair_dist": 3.7100010911802435,
+          "sector_gap": 271.67343005566335,
+          "path_length": 359.9155040104517,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 3.0099999999998404
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 33.95000000000021,
+          "min_pair_dist": 5.352665104893516,
+          "sector_gap": 235.32133794174086,
+          "path_length": 277.08974169101805,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 3.1499999999999932
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 86.9499999999972,
+          "min_pair_dist": 1.9037326934611418,
+          "sector_gap": 265.39088152829163,
+          "path_length": 715.6604275686502,
+          "collision_steps": 23.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 5.674999999999678
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 77.59999999999773,
+          "min_pair_dist": 7.111475242954726,
+          "sector_gap": 248.7508647917873,
+          "path_length": 553.1814165352961,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 4.899999999999746
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 70.29999999999815,
+          "min_pair_dist": 2.2535627847905193,
+          "sector_gap": 248.57157653526403,
+          "path_length": 470.5587232213585,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 5.339999999999698
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 96.34999999999667,
+          "min_pair_dist": 4.614114537182428,
+          "sector_gap": 265.84624816907933,
+          "path_length": 621.0617779951644,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 4.216666666666428
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 87.34999999999718,
+          "min_pair_dist": 4.945451010856643,
+          "sector_gap": 244.00026099499232,
+          "path_length": 608.8541351909042,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 5.472222222221931
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 69.4499999999982,
+          "min_pair_dist": 2.761137483105651,
+          "sector_gap": 237.0749301493232,
+          "path_length": 452.1358855234276,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 3.441666666666471
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 114.79999999999562,
+          "min_pair_dist": 2.034120182134818,
+          "sector_gap": 235.84924533935109,
+          "path_length": 823.011138357032,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 5.1142857142854234
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 67.5499999999983,
+          "min_pair_dist": 1.9237128782214425,
+          "sector_gap": 270.4656364628676,
+          "path_length": 491.12527663318116,
+          "collision_steps": 5.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 5.32999999999977
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 32.65000000000028,
+          "min_pair_dist": 6.673905728838091,
+          "sector_gap": 260.43149948424343,
+          "path_length": 270.524281245133,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 0.30000000000000426
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 88.99999999999709,
+          "min_pair_dist": 6.621738174219217,
+          "sector_gap": 232.93372295793722,
+          "path_length": 638.665730381764,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 5.090909090908818
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 71.59999999999808,
+          "min_pair_dist": 4.23678219066064,
+          "sector_gap": 229.68103077725073,
+          "path_length": 483.0127464599023,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 6.659999999999654
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 78.39999999999769,
+          "min_pair_dist": 5.615014406425672,
+          "sector_gap": 233.24534350128584,
+          "path_length": 535.0133679090583,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 5.257142857142583
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 57.049999999998896,
+          "min_pair_dist": 7.233614785002179,
+          "sector_gap": 244.45456297824495,
+          "path_length": 377.51656608758674,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 3.5999999999997954
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 46.24999999999951,
+          "min_pair_dist": 4.239926555867808,
+          "sector_gap": 244.92411597445255,
+          "path_length": 360.7051382530684,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 4.78999999999981
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 61.84999999999862,
+          "min_pair_dist": 2.4453732798070393,
+          "sector_gap": 263.9036458592047,
+          "path_length": 484.23653615948894,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 4.649999999999736
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 61.19999999999866,
+          "min_pair_dist": 4.08731566394883,
+          "sector_gap": 247.2905211261423,
+          "path_length": 471.5592531088907,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 5.057142857142705
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 66.44999999999837,
+          "min_pair_dist": 1.9479446570708236,
+          "sector_gap": 241.79214079743116,
+          "path_length": 532.8030438856451,
+          "collision_steps": 17.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 5.649999999999721
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 72.849999999998,
+          "min_pair_dist": 3.085670359472204,
+          "sector_gap": 284.45355589543647,
+          "path_length": 538.7722956934056,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 5.456249999999798
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 70.34999999999815,
+          "min_pair_dist": 1.9287146160206723,
+          "sector_gap": 289.85225769770074,
+          "path_length": 503.2613610630901,
+          "collision_steps": 46.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 5.699999999999678
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 59.49999999999876,
+          "min_pair_dist": 2.9020808740674187,
+          "sector_gap": 217.49204167180352,
+          "path_length": 473.1894669263831,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 4.689999999999808
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 69.09999999999822,
+          "min_pair_dist": 4.776889617657595,
+          "sector_gap": 214.37233321881456,
+          "path_length": 565.4773610169922,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 5.487499999999726
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 74.44999999999791,
+          "min_pair_dist": 1.9587193246118735,
+          "sector_gap": 255.21577422522512,
+          "path_length": 527.1796953684759,
+          "collision_steps": 20.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 4.799999999999788
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 83.64999999999739,
+          "min_pair_dist": 1.872560235292446,
+          "sector_gap": 262.33885087407197,
+          "path_length": 589.0638620512532,
+          "collision_steps": 42.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 5.913636363636073
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 89.74999999999704,
+          "min_pair_dist": 2.083097827756357,
+          "sector_gap": 258.1151767656101,
+          "path_length": 638.2460876756095,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 7.757142857142453
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 85.74999999999727,
+          "min_pair_dist": 1.8275308151678542,
+          "sector_gap": 275.02872110553,
+          "path_length": 581.3154916619189,
+          "collision_steps": 46.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 4.245833333333133
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 66.39999999999837,
+          "min_pair_dist": 2.0362011081008586,
+          "sector_gap": 256.19081687257216,
+          "path_length": 509.9488349664092,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 5.172727272727047
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 71.2499999999981,
+          "min_pair_dist": 2.0928107191649787,
+          "sector_gap": 270.01729927526884,
+          "path_length": 549.0968629871317,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 4.0874999999998
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 87.59999999999717,
+          "min_pair_dist": 1.9532686716270977,
+          "sector_gap": 279.6192812260421,
+          "path_length": 590.1734551763805,
+          "collision_steps": 13.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 5.33846153846127
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 77.04999999999777,
+          "min_pair_dist": 4.891763199159912,
+          "sector_gap": 233.38188070307058,
+          "path_length": 542.8718290685192,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 5.699999999999698
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 59.699999999998745,
+          "min_pair_dist": 4.120789771444638,
+          "sector_gap": 244.33916563132033,
+          "path_length": 405.425181015937,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 5.669999999999709
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 76.84999999999778,
+          "min_pair_dist": 4.347005573437334,
+          "sector_gap": 221.40503753068523,
+          "path_length": 575.4070499560662,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 3.3727272727271087
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 81.04999999999754,
+          "min_pair_dist": 4.312084169002382,
+          "sector_gap": 222.2696254054686,
+          "path_length": 586.5096240101105,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 4.6687499999997355
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 83.89999999999738,
+          "min_pair_dist": 2.5885635065992254,
+          "sector_gap": 296.9952586887374,
+          "path_length": 533.1333386223752,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 5.316666666666376
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 73.54999999999797,
+          "min_pair_dist": 7.1799939317624135,
+          "sector_gap": 239.38045031603232,
+          "path_length": 540.0268972074668,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 5.158333333333069
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 73.99999999999794,
+          "min_pair_dist": 3.282225756577083,
+          "sector_gap": 267.35878719601186,
+          "path_length": 506.29333245539954,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 4.068749999999769
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 70.24999999999815,
+          "min_pair_dist": 5.104464276711874,
+          "sector_gap": 289.72387165054215,
+          "path_length": 455.36886342358406,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 3.507142857142679
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 98.94999999999652,
+          "min_pair_dist": 2.2073299718745982,
+          "sector_gap": 266.7075352920256,
+          "path_length": 675.7742456708534,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 5.0136363636360946
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 63.899999999998506,
+          "min_pair_dist": 5.356545991594145,
+          "sector_gap": 293.2254499400689,
+          "path_length": 416.92451807133386,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 4.079999999999798
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 96.44999999999666,
+          "min_pair_dist": 3.4991701205254593,
+          "sector_gap": 246.54690341578043,
+          "path_length": 605.8472142359284,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 4.454999999999747
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 84.94999999999732,
+          "min_pair_dist": 3.30389767153023,
+          "sector_gap": 274.87370322435703,
+          "path_length": 615.6327172031571,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 5.577777777777483
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 88.39999999999712,
+          "min_pair_dist": 2.6130075949639404,
+          "sector_gap": 251.67162704496477,
+          "path_length": 568.5614618814109,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 3.87499999999978
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 93.29999999999684,
+          "min_pair_dist": 1.9477989873874684,
+          "sector_gap": 256.72873229224604,
+          "path_length": 647.5972152900058,
+          "collision_steps": 22.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 5.0117647058820936
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 77.84999999999772,
+          "min_pair_dist": 1.9751839567243579,
+          "sector_gap": 248.20009100834295,
+          "path_length": 606.428570013067,
+          "collision_steps": 23.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 4.231818181817966
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 68.44999999999825,
+          "min_pair_dist": 2.136081487914762,
+          "sector_gap": 223.92622828538683,
+          "path_length": 557.4047078360478,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 5.537499999999685
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 90.79999999999698,
+          "min_pair_dist": 7.073722386921852,
+          "sector_gap": 219.21959744907778,
+          "path_length": 640.2118239104743,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 5.637499999999702
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 69.19999999999821,
+          "min_pair_dist": 3.236689477419799,
+          "sector_gap": 219.54994107263295,
+          "path_length": 450.3024151802338,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 4.329999999999754
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 90.09999999999702,
+          "min_pair_dist": 1.9816782264937702,
+          "sector_gap": 279.9795974828433,
+          "path_length": 680.7211822843593,
+          "collision_steps": 12.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 5.249999999999757
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 76.74999999999778,
+          "min_pair_dist": 1.8586709419219671,
+          "sector_gap": 283.98651163800105,
+          "path_length": 562.9060105493412,
+          "collision_steps": 143.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 4.794444444444226
+        },
+        {
+          "strategy": "wide_spread",
+          "capture_time": 93.39999999999684,
+          "min_pair_dist": 3.1827383293752853,
+          "sector_gap": 264.7406080545558,
+          "path_length": 629.5533897077764,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 5.088888888888694
+        },
+        {
+          "strategy": "wide_spread",
+          "capture_time": 80.24999999999758,
+          "min_pair_dist": 1.8044547826068968,
+          "sector_gap": 269.2189775962557,
+          "path_length": 527.9842956163061,
+          "collision_steps": 9.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 5.685714285713963
+        },
+        {
+          "strategy": "wide_spread",
+          "capture_time": 73.19999999999798,
+          "min_pair_dist": 7.486511107109155,
+          "sector_gap": 228.9413853024048,
+          "path_length": 531.8878112796169,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 7.424999999999609
+        },
+        {
+          "strategy": "wide_spread",
+          "capture_time": 89.79999999999704,
+          "min_pair_dist": 1.90934372341733,
+          "sector_gap": 270.74674843087996,
+          "path_length": 728.1702917175091,
+          "collision_steps": 17.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 8.368749999999526
+        },
+        {
+          "strategy": "wide_spread",
+          "capture_time": 79.8499999999976,
+          "min_pair_dist": 2.600871003514221,
+          "sector_gap": 271.59094313848584,
+          "path_length": 623.7182742916208,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 5.949999999999703
+        },
+        {
+          "strategy": "wide_spread",
+          "capture_time": 87.99999999999714,
+          "min_pair_dist": 2.4258706602207694,
+          "sector_gap": 255.5116514003673,
+          "path_length": 703.4097136730301,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 5.3464285714283175
+        },
+        {
+          "strategy": "wide_spread",
+          "capture_time": 92.2999999999969,
+          "min_pair_dist": 5.234118761652935,
+          "sector_gap": 241.7853830306481,
+          "path_length": 700.2697536432513,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 4.05714285714266
+        },
+        {
+          "strategy": "wide_spread",
+          "capture_time": 95.6999999999967,
+          "min_pair_dist": 5.182900597984304,
+          "sector_gap": 205.1983925698954,
+          "path_length": 569.706280240957,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 5.014285714285477
+        },
+        {
+          "strategy": "wide_spread",
+          "capture_time": 27.05000000000025,
+          "min_pair_dist": 6.316298343567915,
+          "sector_gap": 234.7939203204937,
+          "path_length": 245.87613224715744,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 3.350000000000022
+        },
+        {
+          "strategy": "wide_spread",
+          "capture_time": 84.69999999999733,
+          "min_pair_dist": 7.108287027826257,
+          "sector_gap": 211.44397425535763,
+          "path_length": 661.8203402738443,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 4.078571428571204
+        },
+        {
+          "strategy": "wide_spread",
+          "capture_time": 80.34999999999758,
+          "min_pair_dist": 7.842274101466455,
+          "sector_gap": 222.87215919924066,
+          "path_length": 625.4435681958653,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 6.18333333333306
+        },
+        {
+          "strategy": "wide_spread",
+          "capture_time": 71.84999999999806,
+          "min_pair_dist": 1.8793020809303063,
+          "sector_gap": 261.07356499094817,
+          "path_length": 588.6294704340379,
+          "collision_steps": 17.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 5.072222222221935
+        },
+        {
+          "strategy": "wide_spread",
+          "capture_time": 87.74999999999716,
+          "min_pair_dist": 4.424394961700835,
+          "sector_gap": 208.39073119940414,
+          "path_length": 685.1215597721059,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 4.50714285714266
+        },
+        {
+          "strategy": "wide_spread",
+          "capture_time": 78.94999999999766,
+          "min_pair_dist": 6.012231629771396,
+          "sector_gap": 241.15983526707308,
+          "path_length": 554.9398739221689,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 4.364285714285479
+        },
+        {
+          "strategy": "wide_spread",
+          "capture_time": 89.34999999999707,
+          "min_pair_dist": 1.767281641186377,
+          "sector_gap": 256.68576595646743,
+          "path_length": 609.9715366938048,
+          "collision_steps": 13.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 6.587499999999626
+        },
+        {
+          "strategy": "wide_spread",
+          "capture_time": 93.9499999999968,
+          "min_pair_dist": 6.49426551441731,
+          "sector_gap": 207.7428757043529,
+          "path_length": 714.452147792024,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 4.888461538461274
+        },
+        {
+          "strategy": "wide_spread",
+          "capture_time": 90.29999999999701,
+          "min_pair_dist": 7.19871113399029,
+          "sector_gap": 259.02255327973404,
+          "path_length": 666.7715659179428,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 6.285714285713929
+        },
+        {
+          "strategy": "wide_spread",
+          "capture_time": 82.29999999999747,
+          "min_pair_dist": 6.470212875582863,
+          "sector_gap": 219.17503395732692,
+          "path_length": 693.9196979547717,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 6.320833333333025
+        },
+        {
+          "strategy": "wide_spread",
+          "capture_time": 88.34999999999712,
+          "min_pair_dist": 1.9672981096153215,
+          "sector_gap": 257.15940707903883,
+          "path_length": 668.496463097936,
+          "collision_steps": 4.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 3.5941176470586833
+        },
+        {
+          "strategy": "wide_spread",
+          "capture_time": 62.1999999999986,
+          "min_pair_dist": 5.532203547674487,
+          "sector_gap": 241.5591339782559,
+          "path_length": 452.7253362125198,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 6.074999999999718
+        },
+        {
+          "strategy": "wide_spread",
+          "capture_time": 32.75000000000028,
+          "min_pair_dist": 7.72667013292281,
+          "sector_gap": 195.4138019331099,
+          "path_length": 288.9025503430112,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 3.40000000000002
+        },
+        {
+          "strategy": "wide_spread",
+          "capture_time": 85.89999999999726,
+          "min_pair_dist": 2.4419374300765697,
+          "sector_gap": 275.75169534791615,
+          "path_length": 715.3025273832732,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 5.9549999999996786
+        },
+        {
+          "strategy": "wide_spread",
+          "capture_time": 83.34999999999741,
+          "min_pair_dist": 6.411662825148197,
+          "sector_gap": 271.92825547668286,
+          "path_length": 488.2339631864683,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 6.716666666666286
+        }
+      ],
+      "n_samples": 360
+    },
+    "greedy": {
+      "capture_rate": 0.25,
+      "quantiles": {
+        "capture_time": {
+          "p10": 42.799999999999706,
+          "p25": 57.29999999999888,
+          "p50": 85.39999999999729,
+          "p75": 99.51249999999649,
+          "p90": 106.15999999999612,
+          "min": 33.20000000000025,
+          "max": 119.99999999999532
+        },
+        "min_pair_dist": {
+          "p10": 1.8889122944112813,
+          "p25": 1.9726371434975618,
+          "p50": 3.337938021854865,
+          "p75": 6.083509828992149,
+          "p90": 6.789387486008201,
+          "min": 1.6700024225409125,
+          "max": 7.740165045119073
+        },
+        "sector_gap": {
+          "p10": 232.43789057159807,
+          "p25": 245.74671371926843,
+          "p50": 259.4831224840525,
+          "p75": 276.54045568417234,
+          "p90": 289.13668240426034,
+          "min": 187.96187494263384,
+          "max": 308.27995330591466
+        },
+        "path_length": {
+          "p10": 342.7319448236381,
+          "p25": 437.3982533249132,
+          "p50": 598.2443855248318,
+          "p75": 696.8344849897662,
+          "p90": 753.8426592876408,
+          "min": 264.6425209085674,
+          "max": 920.1548814560582
+        },
+        "collision_steps": {
+          "p10": 0.0,
+          "p25": 0.0,
+          "p50": 0.0,
+          "p75": 25.0,
+          "p90": 60.0,
+          "min": 0.0,
+          "max": 311.0
+        },
+        "thrust_peak": {
+          "p10": 29.999999999999996,
+          "p25": 29.999999999999996,
+          "p50": 29.999999999999996,
+          "p75": 29.999999999999996,
+          "p90": 29.999999999999996,
+          "min": 29.999999999999996,
+          "max": 29.999999999999996
+        },
+        "turn_time": {
+          "p10": 4.046785714285521,
+          "p25": 4.502187499999753,
+          "p50": 4.9428571428568775,
+          "p75": 5.400833333333028,
+          "p90": 5.982538699690072,
+          "min": 2.4399999999999515,
+          "max": 7.347368421052255
+        }
+      },
+      "by_strategy": {
+        "apf": {
+          "capture_rate": 0.2,
+          "quantiles": {
+            "capture_time": {
+              "p10": 37.47500000000001,
+              "p25": 43.33749999999968,
+              "p50": 80.0749999999976,
+              "p75": 102.43749999999632,
+              "p90": 105.65999999999615,
+              "min": 33.20000000000025,
+              "max": 119.29999999999536
+            },
+            "min_pair_dist": {
+              "p10": 2.4673889227477135,
+              "p25": 3.147729863537666,
+              "p50": 6.0378842048858115,
+              "p75": 6.876808183851534,
+              "p90": 7.03002905516829,
+              "min": 1.9526505625164576,
+              "max": 7.2584652455538405
+            },
+            "sector_gap": {
+              "p10": 236.83719783790488,
+              "p25": 248.05257352807277,
+              "p50": 263.2338658306914,
+              "p75": 278.4465587199355,
+              "p90": 284.7532075126309,
+              "min": 219.16473750918144,
+              "max": 289.0553869920438
+            },
+            "path_length": {
+              "p10": 295.70722822462824,
+              "p25": 352.6004981454175,
+              "p50": 630.1098533922839,
+              "p75": 709.0386735235979,
+              "p90": 761.3371464908971,
+              "min": 266.3795336378581,
+              "max": 920.1548814560582
+            },
+            "collision_steps": {
+              "p10": 0.0,
+              "p25": 0.0,
+              "p50": 0.0,
+              "p75": 3.75,
+              "p90": 45.10000000000001,
+              "min": 0.0,
+              "max": 179.0
+            },
+            "thrust_peak": {
+              "p10": 29.999999999999996,
+              "p25": 29.999999999999996,
+              "p50": 29.999999999999996,
+              "p75": 29.999999999999996,
+              "p90": 29.999999999999996,
+              "min": 29.999999999999996,
+              "max": 29.999999999999996
+            },
+            "turn_time": {
+              "p10": 3.6281428571426533,
+              "p25": 4.370555555555307,
+              "p50": 4.858333333333058,
+              "p75": 5.402499999999698,
+              "p90": 5.8335294117643866,
+              "min": 2.4399999999999515,
+              "max": 6.461363636363297
+            }
+          },
+          "n_samples": 90
+        },
+        "sector_lock": {
+          "capture_rate": 0.13333333333333333,
+          "quantiles": {
+            "capture_time": {
+              "p10": 40.73499999999983,
+              "p25": 80.42499999999757,
+              "p50": 88.8499999999971,
+              "p75": 96.87499999999665,
+              "p90": 106.18999999999612,
+              "min": 34.700000000000166,
+              "max": 119.99999999999532
+            },
+            "min_pair_dist": {
+              "p10": 1.8942550854782367,
+              "p25": 1.9173665051787447,
+              "p50": 2.3681620652550923,
+              "p75": 3.807078281641618,
+              "p90": 5.2137519847836735,
+              "min": 1.8894223402179706,
+              "max": 5.596908911559576
+            },
+            "sector_gap": {
+              "p10": 255.51955174616896,
+              "p25": 264.1925791927741,
+              "p50": 272.67535677436587,
+              "p75": 285.80108695320223,
+              "p90": 293.5315959557039,
+              "min": 250.7298664056703,
+              "max": 308.27995330591466
+            },
+            "path_length": {
+              "p10": 301.07465496932497,
+              "p25": 549.0596910834065,
+              "p50": 588.8535983496272,
+              "p75": 664.613453718898,
+              "p90": 671.0452812578455,
+              "min": 267.90157378498714,
+              "max": 780.6696315734255
+            },
+            "collision_steps": {
+              "p10": 0.0,
+              "p25": 0.0,
+              "p50": 27.0,
+              "p75": 61.5,
+              "p90": 111.60000000000005,
+              "min": 0.0,
+              "max": 311.0
+            },
+            "thrust_peak": {
+              "p10": 29.999999999999996,
+              "p25": 29.999999999999996,
+              "p50": 29.999999999999996,
+              "p75": 29.999999999999996,
+              "p90": 29.999999999999996,
+              "min": 29.999999999999996,
+              "max": 29.999999999999996
+            },
+            "turn_time": {
+              "p10": 4.147333333333099,
+              "p25": 4.570352564102304,
+              "p50": 5.044999999999744,
+              "p75": 5.356190476190204,
+              "p90": 5.84842105263125,
+              "min": 3.8406249999997835,
+              "max": 7.347368421052255
+            }
+          },
+          "n_samples": 90
+        },
+        "intercept": {
+          "capture_rate": 0.4777777777777778,
+          "quantiles": {
+            "capture_time": {
+              "p10": 44.909999999999584,
+              "p25": 56.22499999999894,
+              "p50": 85.54999999999728,
+              "p75": 98.04999999999657,
+              "p90": 103.23999999999627,
+              "min": 36.650000000000055,
+              "max": 119.39999999999536
+            },
+            "min_pair_dist": {
+              "p10": 1.8657805734426487,
+              "p25": 1.924284647237485,
+              "p50": 2.257256855538697,
+              "p75": 4.809393941979058,
+              "p90": 6.325058122813981,
+              "min": 1.6700024225409125,
+              "max": 7.552618469519069
+            },
+            "sector_gap": {
+              "p10": 236.9029581717212,
+              "p25": 246.020107614788,
+              "p50": 264.11450875479323,
+              "p75": 277.53443819177585,
+              "p90": 290.3482902423973,
+              "min": 187.96187494263384,
+              "max": 304.6825017847872
+            },
+            "path_length": {
+              "p10": 351.49850071723586,
+              "p25": 452.3099392224623,
+              "p50": 620.4475660668452,
+              "p75": 729.8999827521632,
+              "p90": 784.6860873072204,
+              "min": 264.6425209085674,
+              "max": 862.6317897731327
+            },
+            "collision_steps": {
+              "p10": 0.0,
+              "p25": 0.0,
+              "p50": 0.0,
+              "p75": 28.0,
+              "p90": 58.0,
+              "min": 0.0,
+              "max": 101.0
+            },
+            "thrust_peak": {
+              "p10": 29.999999999999996,
+              "p25": 29.999999999999996,
+              "p50": 29.999999999999996,
+              "p75": 29.999999999999996,
+              "p90": 29.999999999999996,
+              "min": 29.999999999999996,
+              "max": 29.999999999999996
+            },
+            "turn_time": {
+              "p10": 4.141409090908939,
+              "p25": 4.569642857142618,
+              "p50": 4.973606811145235,
+              "p75": 5.370486111110817,
+              "p90": 5.914583333333032,
+              "min": 3.0999999999999934,
+              "max": 6.541666666666295
+            }
+          },
+          "n_samples": 90
+        },
+        "wide_spread": {
+          "capture_rate": 0.18888888888888888,
+          "quantiles": {
+            "capture_time": {
+              "p10": 55.12999999999901,
+              "p25": 69.14999999999822,
+              "p50": 84.24999999999736,
+              "p75": 93.9499999999968,
+              "p90": 105.61999999999614,
+              "min": 45.34999999999956,
+              "max": 113.4999999999957
+            },
+            "min_pair_dist": {
+              "p10": 2.883597698141738,
+              "p25": 4.545690740531586,
+              "p50": 6.090330887563818,
+              "p75": 6.528262524968302,
+              "p90": 6.798899086220073,
+              "min": 1.8837815796893218,
+              "max": 7.740165045119073
+            },
+            "sector_gap": {
+              "p10": 212.47333452905536,
+              "p25": 232.56361876852253,
+              "p50": 245.60189388622038,
+              "p75": 254.15550319919478,
+              "p90": 262.6065409658723,
+              "min": 190.51298361958493,
+              "max": 276.5904415822473
+            },
+            "path_length": {
+              "p10": 391.98551737230633,
+              "p25": 473.39239190411377,
+              "p50": 546.0058502699563,
+              "p75": 604.0932742943596,
+              "p90": 703.3862175543222,
+              "min": 359.2660297017517,
+              "max": 716.5034026680979
+            },
+            "collision_steps": {
+              "p10": 0.0,
+              "p25": 0.0,
+              "p50": 0.0,
+              "p75": 0.0,
+              "p90": 0.0,
+              "min": 0.0,
+              "max": 69.0
+            },
+            "thrust_peak": {
+              "p10": 29.999999999999996,
+              "p25": 29.999999999999996,
+              "p50": 29.999999999999996,
+              "p75": 29.999999999999996,
+              "p90": 29.999999999999996,
+              "min": 29.999999999999996,
+              "max": 29.999999999999996
+            },
+            "turn_time": {
+              "p10": 4.016334586465941,
+              "p25": 4.455468749999769,
+              "p50": 4.876470588235042,
+              "p75": 5.550603864734004,
+              "p90": 6.308611111110802,
+              "min": 3.522727272727124,
+              "max": 7.087499999999711
+            }
+          },
+          "n_samples": 90
+        }
+      },
+      "feasible_samples": [
+        {
+          "strategy": "apf",
+          "capture_time": 51.6999999999992,
+          "min_pair_dist": 6.576514759908512,
+          "sector_gap": 275.8679045642871,
+          "path_length": 376.60135012710526,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 5.406249999999736
+        },
+        {
+          "strategy": "apf",
+          "capture_time": 91.59999999999694,
+          "min_pair_dist": 3.2715611066420567,
+          "sector_gap": 253.79840497429882,
+          "path_length": 703.4409728687872,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 5.576666666666363
+        },
+        {
+          "strategy": "apf",
+          "capture_time": 102.99999999999629,
+          "min_pair_dist": 1.9526505625164576,
+          "sector_gap": 283.6012379708768,
+          "path_length": 792.4849990697772,
+          "collision_steps": 17.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 5.021428571428287
+        },
+        {
+          "strategy": "apf",
+          "capture_time": 102.69999999999631,
+          "min_pair_dist": 7.2584652455538405,
+          "sector_gap": 254.6102407408524,
+          "path_length": 674.3019937396978,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 4.155882352940961
+        },
+        {
+          "strategy": "apf",
+          "capture_time": 109.64999999999591,
+          "min_pair_dist": 3.2547885577427946,
+          "sector_gap": 272.3458645573927,
+          "path_length": 710.9045737418683,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 4.928571428571161
+        },
+        {
+          "strategy": "apf",
+          "capture_time": 38.89999999999993,
+          "min_pair_dist": 6.92811142351836,
+          "sector_gap": 247.96889948879647,
+          "path_length": 310.5189512855489,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 2.5249999999999964
+        },
+        {
+          "strategy": "apf",
+          "capture_time": 119.29999999999536,
+          "min_pair_dist": 2.972572002791772,
+          "sector_gap": 266.6205488126282,
+          "path_length": 920.1548814560582,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 4.82999999999973
+        },
+        {
+          "strategy": "apf",
+          "capture_time": 40.549999999999834,
+          "min_pair_dist": 6.568145802066873,
+          "sector_gap": 238.32734275845536,
+          "path_length": 344.6002141515215,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 3.1299999999999555
+        },
+        {
+          "strategy": "apf",
+          "capture_time": 54.99999999999901,
+          "min_pair_dist": 6.722898464851055,
+          "sector_gap": 276.39049798994733,
+          "path_length": 392.2806398947446,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 4.557142857142622
+        },
+        {
+          "strategy": "apf",
+          "capture_time": 33.20000000000025,
+          "min_pair_dist": 6.205067203854837,
+          "sector_gap": 248.30359564590168,
+          "path_length": 270.31971528908707,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 2.600000000000012
+        },
+        {
+          "strategy": "apf",
+          "capture_time": 73.49999999999797,
+          "min_pair_dist": 7.194754069318198,
+          "sector_gap": 219.16473750918144,
+          "path_length": 479.56809966792446,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 3.466666666666472
+        },
+        {
+          "strategy": "apf",
+          "capture_time": 98.19999999999656,
+          "min_pair_dist": 2.459043348091178,
+          "sector_gap": 287.25206050154014,
+          "path_length": 747.9880668142341,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 6.007692307691967
+        },
+        {
+          "strategy": "apf",
+          "capture_time": 103.94999999999624,
+          "min_pair_dist": 5.870701205916786,
+          "sector_gap": 279.1319122965982,
+          "path_length": 653.4896909065236,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 3.5214285714283835
+        },
+        {
+          "strategy": "apf",
+          "capture_time": 101.64999999999637,
+          "min_pair_dist": 2.4709655976005145,
+          "sector_gap": 259.8471828487546,
+          "path_length": 712.068632333709,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 6.16999999999965
+        },
+        {
+          "strategy": "apf",
+          "capture_time": 85.2499999999973,
+          "min_pair_dist": 3.1120436321359564,
+          "sector_gap": 246.18117321841254,
+          "path_length": 665.3217239648909,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 4.877777777777501
+        },
+        {
+          "strategy": "apf",
+          "capture_time": 34.1500000000002,
+          "min_pair_dist": 6.959432620532615,
+          "sector_gap": 289.0553869920438,
+          "path_length": 266.3795336378581,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 2.899999999999994
+        },
+        {
+          "strategy": "apf",
+          "capture_time": 39.14999999999991,
+          "min_pair_dist": 6.932019542480553,
+          "sector_gap": 233.36019302328714,
+          "path_length": 306.5875909112887,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 2.4399999999999515
+        },
+        {
+          "strategy": "apf",
+          "capture_time": 74.89999999999789,
+          "min_pair_dist": 3.888216917814596,
+          "sector_gap": 283.6822705173841,
+          "path_length": 606.730015878044,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 4.644444444444181
+        },
+        {
+          "strategy": "sector_lock",
+          "capture_time": 101.59999999999637,
+          "min_pair_dist": 5.2148128739512725,
+          "sector_gap": 270.4885861612806,
+          "path_length": 612.2123365136853,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 5.208333333333037
+        },
+        {
+          "strategy": "sector_lock",
+          "capture_time": 86.69999999999722,
+          "min_pair_dist": 1.8920751560323232,
+          "sector_gap": 255.42425490167753,
+          "path_length": 551.938596127647,
+          "collision_steps": 52.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 4.158333333333172
+        },
+        {
+          "strategy": "sector_lock",
+          "capture_time": 37.10000000000003,
+          "min_pair_dist": 5.2042039822752795,
+          "sector_gap": 290.2163359567954,
+          "path_length": 267.90157378498714,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 5.1999999999997755
+        },
+        {
+          "strategy": "sector_lock",
+          "capture_time": 83.5499999999974,
+          "min_pair_dist": 2.7464522423160984,
+          "sector_gap": 268.92968472954203,
+          "path_length": 564.3889764083337,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 5.049999999999774
+        },
+        {
+          "strategy": "sector_lock",
+          "capture_time": 73.44999999999797,
+          "min_pair_dist": 1.9185305234078402,
+          "sector_gap": 308.27995330591466,
+          "path_length": 565.4948601855691,
+          "collision_steps": 28.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 4.933333333333157
+        },
+        {
+          "strategy": "sector_lock",
+          "capture_time": 90.99999999999697,
+          "min_pair_dist": 5.596908911559576,
+          "sector_gap": 256.3772233465919,
+          "path_length": 540.4229759506853,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 5.139999999999732
+        },
+        {
+          "strategy": "sector_lock",
+          "capture_time": 119.99999999999532,
+          "min_pair_dist": 2.9396516208454377,
+          "sector_gap": 274.86212738745115,
+          "path_length": 671.1493822647083,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 5.440624999999692
+        },
+        {
+          "strategy": "sector_lock",
+          "capture_time": 82.74999999999744,
+          "min_pair_dist": 1.9898718881940862,
+          "sector_gap": 284.32933728533783,
+          "path_length": 670.108372196081,
+          "collision_steps": 5.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 4.783333333333062
+        },
+        {
+          "strategy": "sector_lock",
+          "capture_time": 95.29999999999673,
+          "min_pair_dist": 3.341369714763731,
+          "sector_gap": 278.877765345817,
+          "path_length": 662.7818142265036,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 4.630769230768999
+        },
+        {
+          "strategy": "sector_lock",
+          "capture_time": 94.94999999999675,
+          "min_pair_dist": 1.9516687882909314,
+          "sector_gap": 293.8999581778048,
+          "path_length": 640.1323814101912,
+          "collision_steps": 36.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 4.362499999999753
+        },
+        {
+          "strategy": "sector_lock",
+          "capture_time": 34.700000000000166,
+          "min_pair_dist": 1.9138744504914582,
+          "sector_gap": 266.79769780816815,
+          "path_length": 274.4803970825071,
+          "collision_steps": 31.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 3.85000000000003
+        },
+        {
+          "strategy": "sector_lock",
+          "capture_time": 106.69999999999608,
+          "min_pair_dist": 1.8894223402179706,
+          "sector_gap": 250.7298664056703,
+          "path_length": 780.6696315734255,
+          "collision_steps": 24.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 4.969230769230489
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 101.44999999999638,
+          "min_pair_dist": 1.9210361825123996,
+          "sector_gap": 289.86834111420893,
+          "path_length": 814.0141128979985,
+          "collision_steps": 30.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 5.583333333333037
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 84.69999999999733,
+          "min_pair_dist": 1.877330469460068,
+          "sector_gap": 245.16077941156192,
+          "path_length": 661.2332250943573,
+          "collision_steps": 25.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 5.129999999999727
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 99.3999999999965,
+          "min_pair_dist": 1.7650629906385817,
+          "sector_gap": 297.3472608261298,
+          "path_length": 694.8699457733361,
+          "collision_steps": 19.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 4.74062499999976
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 109.9999999999959,
+          "min_pair_dist": 4.599948284938224,
+          "sector_gap": 210.1957252692199,
+          "path_length": 788.3237179933219,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 4.003571428571212
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 100.84999999999641,
+          "min_pair_dist": 1.9275331119625705,
+          "sector_gap": 280.93066253985336,
+          "path_length": 739.3800492739399,
+          "collision_steps": 86.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 4.703333333333067
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 75.94999999999783,
+          "min_pair_dist": 2.8793930289360534,
+          "sector_gap": 247.07674977029455,
+          "path_length": 543.3807201554799,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 4.418181818181656
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 86.24999999999724,
+          "min_pair_dist": 1.8843218821510765,
+          "sector_gap": 277.53604129532545,
+          "path_length": 582.0122272274035,
+          "collision_steps": 15.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 5.214285714285453
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 43.849999999999646,
+          "min_pair_dist": 5.905031439333907,
+          "sector_gap": 244.43234031508555,
+          "path_length": 385.20235824872094,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 4.207142857142778
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 101.1499999999964,
+          "min_pair_dist": 4.460947662999071,
+          "sector_gap": 293.91255853754615,
+          "path_length": 665.61371288162,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 5.570833333333017
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 91.19999999999696,
+          "min_pair_dist": 1.8583051234826486,
+          "sector_gap": 264.11450875479323,
+          "path_length": 627.2308490614624,
+          "collision_steps": 38.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 5.174999999999737
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 94.39999999999678,
+          "min_pair_dist": 1.9318677476281143,
+          "sector_gap": 271.0214846226278,
+          "path_length": 623.4493458875336,
+          "collision_steps": 33.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 4.507692307692053
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 89.04999999999708,
+          "min_pair_dist": 1.8832849133336882,
+          "sector_gap": 238.57503798908624,
+          "path_length": 751.3975589491909,
+          "collision_steps": 12.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 5.363157894736585
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 102.99999999999629,
+          "min_pair_dist": 1.9168892864330638,
+          "sector_gap": 231.30633679927783,
+          "path_length": 786.8954685506033,
+          "collision_steps": 21.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 6.309999999999667
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 100.69999999999642,
+          "min_pair_dist": 1.8628930994382937,
+          "sector_gap": 254.06503307114284,
+          "path_length": 744.6311963468438,
+          "collision_steps": 71.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 4.982352941176235
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 83.84999999999738,
+          "min_pair_dist": 1.970311164006782,
+          "sector_gap": 290.4682775244444,
+          "path_length": 590.8369306418795,
+          "collision_steps": 1.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 6.541666666666295
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 44.199999999999626,
+          "min_pair_dist": 5.8731880302337895,
+          "sector_gap": 251.29864943568413,
+          "path_length": 325.9175208726874,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 4.199999999999879
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 47.749999999999424,
+          "min_pair_dist": 6.440940737691818,
+          "sector_gap": 284.15863874303466,
+          "path_length": 321.51038458928645,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 4.649999999999736
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 103.29999999999627,
+          "min_pair_dist": 4.6723614222155785,
+          "sector_gap": 229.4372516846649,
+          "path_length": 738.5544575836933,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 5.728571428571115
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 53.4999999999991,
+          "min_pair_dist": 6.50227135376777,
+          "sector_gap": 187.96187494263384,
+          "path_length": 353.3729778568096,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 4.774999999999729
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 53.3999999999991,
+          "min_pair_dist": 4.547803277638108,
+          "sector_gap": 282.40533425775425,
+          "path_length": 367.36226522068216,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 5.908333333333033
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 42.8999999999997,
+          "min_pair_dist": 5.872823704991813,
+          "sector_gap": 270.49950867276914,
+          "path_length": 351.02988143234245,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 3.6166666666665654
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 90.09999999999702,
+          "min_pair_dist": 1.8419774168865468,
+          "sector_gap": 261.22618370415086,
+          "path_length": 738.327285400343,
+          "collision_steps": 11.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 6.0499999999996765
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 52.94999999999913,
+          "min_pair_dist": 5.738325455840055,
+          "sector_gap": 261.15479584116974,
+          "path_length": 434.0328806761761,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 4.65999999999988
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 69.89999999999817,
+          "min_pair_dist": 3.3345063289459986,
+          "sector_gap": 238.4249225765816,
+          "path_length": 618.2492942558308,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 5.236363636363361
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 58.94999999999879,
+          "min_pair_dist": 1.933748753992112,
+          "sector_gap": 277.5328350882263,
+          "path_length": 470.5869977687485,
+          "collision_steps": 28.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 6.214285714285361
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 84.19999999999736,
+          "min_pair_dist": 2.759372412144329,
+          "sector_gap": 259.11906211935036,
+          "path_length": 623.0699206035189,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 5.272222222221924
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 36.650000000000055,
+          "min_pair_dist": 6.845492319238448,
+          "sector_gap": 270.68384741048953,
+          "path_length": 264.6425209085674,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 3.0999999999999934
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 96.69999999999665,
+          "min_pair_dist": 6.4300647936839965,
+          "sector_gap": 238.9828599776891,
+          "path_length": 600.8737617589196,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 3.1208333333331573
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 90.99999999999697,
+          "min_pair_dist": 2.1285300470279385,
+          "sector_gap": 279.15209402694944,
+          "path_length": 721.4726801039832,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 4.285294117646882
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 88.7499999999971,
+          "min_pair_dist": 1.9796150819699012,
+          "sector_gap": 292.57751265258247,
+          "path_length": 620.4475660668452,
+          "collision_steps": 10.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 4.820833333333061
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 48.599999999999376,
+          "min_pair_dist": 4.946426461742538,
+          "sector_gap": 250.54542637673939,
+          "path_length": 380.3675471869255,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 4.862499999999827
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 110.74999999999585,
+          "min_pair_dist": 2.750862889630157,
+          "sector_gap": 252.79613404029647,
+          "path_length": 798.0112013602248,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 5.970833333333015
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 41.89999999999976,
+          "min_pair_dist": 2.147163466572726,
+          "sector_gap": 304.6825017847872,
+          "path_length": 349.89385479551635,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 4.259999999999958
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 85.54999999999728,
+          "min_pair_dist": 2.340821474546665,
+          "sector_gap": 275.69283972271296,
+          "path_length": 688.8500258784229,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 5.771428571428282
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 50.14999999999929,
+          "min_pair_dist": 2.257256855538697,
+          "sector_gap": 257.87972028410724,
+          "path_length": 379.55739051912576,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 6.224999999999687
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 91.74999999999693,
+          "min_pair_dist": 1.98737691433155,
+          "sector_gap": 268.54503603900486,
+          "path_length": 664.6683776757752,
+          "collision_steps": 4.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 5.09230769230748
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 82.99999999999743,
+          "min_pair_dist": 1.9597211204434706,
+          "sector_gap": 274.7330161109025,
+          "path_length": 570.1358680136274,
+          "collision_steps": 15.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 4.5749999999997755
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 72.44999999999803,
+          "min_pair_dist": 1.6700024225409125,
+          "sector_gap": 264.3458263135559,
+          "path_length": 567.6096214368472,
+          "collision_steps": 58.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 4.1454545454544025
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 90.74999999999699,
+          "min_pair_dist": 1.9053316303294796,
+          "sector_gap": 264.4181887291855,
+          "path_length": 697.489331395243,
+          "collision_steps": 20.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 5.63749999999972
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 106.09999999999611,
+          "min_pair_dist": 2.062879713326349,
+          "sector_gap": 245.5622821195249,
+          "path_length": 862.6317897731327,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 5.604166666666361
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 63.24999999999854,
+          "min_pair_dist": 7.552618469519069,
+          "sector_gap": 246.4779331100511,
+          "path_length": 489.98055288198884,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 4.324999999999778
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 84.19999999999736,
+          "min_pair_dist": 5.546563798098505,
+          "sector_gap": 268.0336835133956,
+          "path_length": 567.1312232090607,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 5.188461538461256
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 119.39999999999536,
+          "min_pair_dist": 2.431438302982433,
+          "sector_gap": 236.5224670705061,
+          "path_length": 775.8485623336887,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 4.577777777777517
+        },
+        {
+          "strategy": "wide_spread",
+          "capture_time": 56.74999999999891,
+          "min_pair_dist": 6.786216952604243,
+          "sector_gap": 217.17394933565376,
+          "path_length": 359.2660297017517,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 4.424999999999837
+        },
+        {
+          "strategy": "wide_spread",
+          "capture_time": 45.34999999999956,
+          "min_pair_dist": 6.592710189597149,
+          "sector_gap": 241.32663487924833,
+          "path_length": 400.2748317094523,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 4.16874999999992
+        },
+        {
+          "strategy": "wide_spread",
+          "capture_time": 112.69999999999574,
+          "min_pair_dist": 3.41840037585777,
+          "sector_gap": 255.09680706835329,
+          "path_length": 546.0058502699563,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 3.8374999999997828
+        },
+        {
+          "strategy": "wide_spread",
+          "capture_time": 84.24999999999736,
+          "min_pair_dist": 3.687105858658089,
+          "sector_gap": 245.60189388622038,
+          "path_length": 480.0381697160602,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 3.522727272727124
+        },
+        {
+          "strategy": "wide_spread",
+          "capture_time": 83.24999999999741,
+          "min_pair_dist": 1.8837815796893218,
+          "sector_gap": 276.5904415822473,
+          "path_length": 606.3910773502935,
+          "collision_steps": 66.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 4.8433333333331
+        },
+        {
+          "strategy": "wide_spread",
+          "capture_time": 74.14999999999793,
+          "min_pair_dist": 6.528262524968302,
+          "sector_gap": 205.4224123191578,
+          "path_length": 478.09986894426044,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 4.681249999999755
+        },
+        {
+          "strategy": "wide_spread",
+          "capture_time": 61.54999999999864,
+          "min_pair_dist": 4.833765205364532,
+          "sector_gap": 190.51298361958493,
+          "path_length": 379.5515458665874,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 3.5642857142856115
+        },
+        {
+          "strategy": "wide_spread",
+          "capture_time": 99.54999999999649,
+          "min_pair_dist": 5.1237529673632825,
+          "sector_gap": 246.7774114882518,
+          "path_length": 586.2351503131748,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 4.935714285714005
+        },
+        {
+          "strategy": "wide_spread",
+          "capture_time": 92.1999999999969,
+          "min_pair_dist": 6.063046653277141,
+          "sector_gap": 251.66806769800934,
+          "path_length": 711.2407373342387,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 5.9545454545451175
+        },
+        {
+          "strategy": "wide_spread",
+          "capture_time": 93.9499999999968,
+          "min_pair_dist": 6.2033621275922615,
+          "sector_gap": 238.57484191773193,
+          "path_length": 604.0932742943596,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 5.124999999999732
+        },
+        {
+          "strategy": "wide_spread",
+          "capture_time": 82.14999999999748,
+          "min_pair_dist": 6.090330887563818,
+          "sector_gap": 232.56361876852253,
+          "path_length": 514.4450505215057,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 4.99444444444418
+        },
+        {
+          "strategy": "wide_spread",
+          "capture_time": 100.89999999999641,
+          "min_pair_dist": 6.249877665665613,
+          "sector_gap": 254.15550319919478,
+          "path_length": 595.6150092907442,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 5.461111111110801
+        },
+        {
+          "strategy": "wide_spread",
+          "capture_time": 89.24999999999707,
+          "min_pair_dist": 2.0813936815676897,
+          "sector_gap": 272.54344571170066,
+          "path_length": 589.594245119976,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 4.5899999999997565
+        },
+        {
+          "strategy": "wide_spread",
+          "capture_time": 88.8499999999971,
+          "min_pair_dist": 7.740165045119073,
+          "sector_gap": 225.7194132889933,
+          "path_length": 698.1498710343778,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 6.945454545454198
+        },
+        {
+          "strategy": "wide_spread",
+          "capture_time": 69.14999999999822,
+          "min_pair_dist": 6.817922286643818,
+          "sector_gap": 255.9819378019867,
+          "path_length": 473.39239190411377,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 4.433333333333102
+        },
+        {
+          "strategy": "wide_spread",
+          "capture_time": 113.4999999999957,
+          "min_pair_dist": 6.440016780786454,
+          "sector_gap": 235.07768570798723,
+          "path_length": 716.5034026680979,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 4.017857142856916
+        },
+        {
+          "strategy": "wide_spread",
+          "capture_time": 52.69999999999914,
+          "min_pair_dist": 4.545690740531586,
+          "sector_gap": 250.9617371524437,
+          "path_length": 447.4943712711246,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 7.087499999999711
+        }
+      ],
+      "n_samples": 360
+    },
+    "cross": {
+      "capture_rate": 0.2111111111111111,
+      "quantiles": {
+        "capture_time": {
+          "p10": 22.425000000000182,
+          "p25": 24.31250000000021,
+          "p50": 30.6250000000003,
+          "p75": 61.24999999999866,
+          "p90": 99.2249999999965,
+          "min": 20.85000000000016,
+          "max": 118.5499999999954
+        },
+        "min_pair_dist": {
+          "p10": 1.788485465139495,
+          "p25": 1.9051604844038297,
+          "p50": 4.203626504927297,
+          "p75": 6.436594451375047,
+          "p90": 8.69928581835866,
+          "min": 1.6657833095562404,
+          "max": 12.325349881188693
+        },
+        "sector_gap": {
+          "p10": 169.65413924308368,
+          "p25": 182.51642517627707,
+          "p50": 198.55115446609707,
+          "p75": 218.25790698768387,
+          "p90": 241.16592302179214,
+          "min": 148.12315860052172,
+          "max": 283.2534521730922
+        },
+        "path_length": {
+          "p10": 142.0371364977429,
+          "p25": 150.8455679318829,
+          "p50": 194.20004099673648,
+          "p75": 438.4293698227882,
+          "p90": 780.6573963047408,
+          "min": 135.2108739465498,
+          "max": 936.0848832169277
+        },
+        "collision_steps": {
+          "p10": 0.0,
+          "p25": 0.0,
+          "p50": 0.0,
+          "p75": 28.0,
+          "p90": 65.20000000000005,
+          "min": 0.0,
+          "max": 305.0
+        },
+        "thrust_peak": {
+          "p10": 29.999999999999996,
+          "p25": 29.999999999999996,
+          "p50": 29.999999999999996,
+          "p75": 29.999999999999996,
+          "p90": 29.999999999999996,
+          "min": 29.999999999999996,
+          "max": 29.999999999999996
+        },
+        "turn_time": {
+          "p10": 3.7332608695650755,
+          "p25": 4.4374999999998765,
+          "p50": 4.914062499999812,
+          "p75": 5.379528985507006,
+          "p90": 5.883509316769931,
+          "min": 2.0874999999999986,
+          "max": 7.393333333332989
+        }
+      },
+      "by_strategy": {
+        "apf": {
+          "capture_rate": 0.03333333333333333,
+          "quantiles": {
+            "capture_time": {
+              "p10": 69.54999999999819,
+              "p25": 70.59999999999813,
+              "p50": 72.34999999999803,
+              "p75": 72.49999999999802,
+              "p90": 72.58999999999801,
+              "min": 68.84999999999823,
+              "max": 72.64999999999802
+            },
+            "min_pair_dist": {
+              "p10": 3.209621840079496,
+              "p25": 3.30914657671045,
+              "p50": 3.4750211377620404,
+              "p75": 4.324212412876641,
+              "p90": 4.833727177945401,
+              "min": 3.14327201565886,
+              "max": 5.173403687991241
+            },
+            "sector_gap": {
+              "p10": 227.10227175627347,
+              "p25": 231.5455354672319,
+              "p50": 238.95097498549595,
+              "p75": 240.07588142593676,
+              "p90": 240.75082529020125,
+              "min": 224.14009594896785,
+              "max": 241.20078786637757
+            },
+            "path_length": {
+              "p10": 386.68308131236427,
+              "p25": 387.5891579743541,
+              "p50": 389.0992857443372,
+              "p75": 463.970805029384,
+              "p90": 508.89371660041206,
+              "min": 386.07903020437107,
+              "max": 538.8423243144308
+            },
+            "collision_steps": {
+              "p10": 0.0,
+              "p25": 0.0,
+              "p50": 0.0,
+              "p75": 28.75,
+              "p90": 59.0,
+              "min": 0.0,
+              "max": 138.0
+            },
+            "thrust_peak": {
+              "p10": 29.999999999999996,
+              "p25": 29.999999999999996,
+              "p50": 29.999999999999996,
+              "p75": 29.999999999999996,
+              "p90": 29.999999999999996,
+              "min": 29.999999999999996,
+              "max": 29.999999999999996
+            },
+            "turn_time": {
+              "p10": 4.371249999999808,
+              "p25": 4.676249999999818,
+              "p50": 5.088873626373409,
+              "p75": 5.420416666666439,
+              "p90": 5.99858288770032,
+              "min": 3.919230769230599,
+              "max": 6.902499999999678
+            }
+          },
+          "n_samples": 90
+        },
+        "sector_lock": {
+          "capture_rate": 0.06666666666666667,
+          "quantiles": {
+            "capture_time": {
+              "p10": 72.69999999999801,
+              "p25": 79.71249999999762,
+              "p50": 99.82499999999646,
+              "p75": 107.26249999999605,
+              "p90": 108.47499999999599,
+              "min": 71.0999999999981,
+              "max": 108.49999999999598
+            },
+            "min_pair_dist": {
+              "p10": 1.7835903432682745,
+              "p25": 1.8075821010110686,
+              "p50": 1.8567507732839486,
+              "p75": 1.903364788539596,
+              "p90": 2.8117988461753,
+              "min": 1.7675273431266911,
+              "max": 3.7131556985488707
+            },
+            "sector_gap": {
+              "p10": 232.77834658743623,
+              "p25": 242.86368294173286,
+              "p50": 258.12686301090224,
+              "p75": 271.896014360317,
+              "p90": 278.19204086234197,
+              "min": 224.42563499766578,
+              "max": 283.2534521730922
+            },
+            "path_length": {
+              "p10": 414.10683108007106,
+              "p25": 519.1666185302277,
+              "p50": 758.3643322657194,
+              "p75": 785.7799740680692,
+              "p90": 863.4937175241627,
+              "min": 384.76364537095674,
+              "max": 936.0848832169277
+            },
+            "collision_steps": {
+              "p10": 0.0,
+              "p25": 4.5,
+              "p50": 27.5,
+              "p75": 58.0,
+              "p90": 104.30000000000003,
+              "min": 0.0,
+              "max": 305.0
+            },
+            "thrust_peak": {
+              "p10": 29.999999999999996,
+              "p25": 29.999999999999996,
+              "p50": 29.999999999999996,
+              "p75": 29.999999999999996,
+              "p90": 29.999999999999996,
+              "min": 29.999999999999996,
+              "max": 29.999999999999996
+            },
+            "turn_time": {
+              "p10": 4.245614035087552,
+              "p25": 4.680681818181641,
+              "p50": 4.954093567251263,
+              "p75": 5.2325994318179925,
+              "p90": 5.664461538461292,
+              "min": 3.6833333333331644,
+              "max": 7.393333333332989
+            }
+          },
+          "n_samples": 90
+        },
+        "intercept": {
+          "capture_rate": 0.7111111111111111,
+          "quantiles": {
+            "capture_time": {
+              "p10": 22.12500000000018,
+              "p25": 23.975000000000207,
+              "p50": 27.400000000000254,
+              "p75": 46.56249999999949,
+              "p90": 63.294999999998545,
+              "min": 20.85000000000016,
+              "max": 118.5499999999954
+            },
+            "min_pair_dist": {
+              "p10": 1.7883737299331421,
+              "p25": 2.0057266226242327,
+              "p50": 5.019072057058422,
+              "p75": 6.436594451375047,
+              "p90": 8.746462681252854,
+              "min": 1.6657833095562404,
+              "max": 12.325349881188693
+            },
+            "sector_gap": {
+              "p10": 167.04987032723068,
+              "p25": 180.2755563165587,
+              "p50": 196.0263815834285,
+              "p75": 210.4717472102048,
+              "p90": 221.79228362078192,
+              "min": 148.12315860052172,
+              "max": 256.95077729910753
+            },
+            "path_length": {
+              "p10": 141.64929512481214,
+              "p25": 145.34699180559733,
+              "p50": 167.84544535905025,
+              "p75": 350.31359605396165,
+              "p90": 495.5337564996667,
+              "min": 135.2108739465498,
+              "max": 898.7545754150569
+            },
+            "collision_steps": {
+              "p10": 0.0,
+              "p25": 0.0,
+              "p50": 0.0,
+              "p75": 16.75,
+              "p90": 56.50000000000004,
+              "min": 0.0,
+              "max": 122.0
+            },
+            "thrust_peak": {
+              "p10": 29.999999999999996,
+              "p25": 29.999999999999996,
+              "p50": 29.999999999999996,
+              "p75": 29.999999999999996,
+              "p90": 29.999999999999996,
+              "min": 29.999999999999996,
+              "max": 29.999999999999996
+            },
+            "turn_time": {
+              "p10": 2.997000000000017,
+              "p25": 3.3000000000000007,
+              "p50": 4.2510869565216005,
+              "p75": 4.927083333333201,
+              "p90": 5.640657894736611,
+              "min": 2.0874999999999986,
+              "max": 6.622222222222182
+            }
+          },
+          "n_samples": 90
+        },
+        "wide_spread": {
+          "capture_rate": 0.03333333333333333,
+          "quantiles": {
+            "capture_time": {
+              "p10": 44.03999999999964,
+              "p25": 58.274999999998826,
+              "p50": 81.99999999999748,
+              "p75": 89.17499999999708,
+              "p90": 93.47999999999683,
+              "min": 34.550000000000175,
+              "max": 96.34999999999667
+            },
+            "min_pair_dist": {
+              "p10": 8.006391301234197,
+              "p25": 8.177447552342354,
+              "p50": 8.462541304189285,
+              "p75": 8.780848058145954,
+              "p90": 8.971832110519957,
+              "min": 7.892353800495425,
+              "max": 9.099154812102624
+            },
+            "sector_gap": {
+              "p10": 196.61786009175424,
+              "p25": 204.0465230514326,
+              "p50": 216.42762798422987,
+              "p75": 218.74949719654654,
+              "p90": 220.14261872393652,
+              "min": 191.66541811863533,
+              "max": 221.07136640886318
+            },
+            "path_length": {
+              "p10": 349.6704637260036,
+              "p25": 469.1795902430117,
+              "p50": 668.3614677713584,
+              "p75": 710.9322601717653,
+              "p90": 736.4747356120093,
+              "min": 269.99771271466494,
+              "max": 753.5030525721721
+            },
+            "collision_steps": {
+              "p10": 0.0,
+              "p25": 0.0,
+              "p50": 0.0,
+              "p75": 6.75,
+              "p90": 25.0,
+              "min": 0.0,
+              "max": 77.0
+            },
+            "thrust_peak": {
+              "p10": 29.999999999999996,
+              "p25": 29.999999999999996,
+              "p50": 29.999999999999996,
+              "p75": 29.999999999999996,
+              "p90": 29.999999999999996,
+              "min": 29.999999999999996,
+              "max": 29.999999999999996
+            },
+            "turn_time": {
+              "p10": 4.269722222222044,
+              "p25": 4.658704453441114,
+              "p50": 5.027708978327967,
+              "p75": 5.58686868686846,
+              "p90": 6.073821428571182,
+              "min": 3.6999999999998843,
+              "max": 6.61562499999971
+            }
+          },
+          "n_samples": 90
+        }
+      },
+      "feasible_samples": [
+        {
+          "strategy": "apf",
+          "capture_time": 68.84999999999823,
+          "min_pair_dist": 5.173403687991241,
+          "sector_gap": 241.20078786637757,
+          "path_length": 538.8423243144308,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 6.429166666666454
+        },
+        {
+          "strategy": "apf",
+          "capture_time": 72.34999999999803,
+          "min_pair_dist": 3.4750211377620404,
+          "sector_gap": 224.14009594896785,
+          "path_length": 389.0992857443372,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 4.48750000000002
+        },
+        {
+          "strategy": "apf",
+          "capture_time": 72.64999999999802,
+          "min_pair_dist": 3.14327201565886,
+          "sector_gap": 238.95097498549595,
+          "path_length": 386.07903020437107,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 4.090000000000001
+        },
+        {
+          "strategy": "sector_lock",
+          "capture_time": 74.29999999999792,
+          "min_pair_dist": 3.7131556985488707,
+          "sector_gap": 273.13062955159165,
+          "path_length": 443.4500167891853,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 4.799999999999876
+        },
+        {
+          "strategy": "sector_lock",
+          "capture_time": 103.69999999999625,
+          "min_pair_dist": 1.7675273431266911,
+          "sector_gap": 241.13105817720668,
+          "path_length": 770.4122407780841,
+          "collision_steps": 16.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 4.849999999999768
+        },
+        {
+          "strategy": "sector_lock",
+          "capture_time": 108.49999999999598,
+          "min_pair_dist": 1.7996533434098576,
+          "sector_gap": 283.2534521730922,
+          "path_length": 746.3164237533548,
+          "collision_steps": 32.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 3.9184210526314356
+        },
+        {
+          "strategy": "sector_lock",
+          "capture_time": 95.94999999999669,
+          "min_pair_dist": 1.9104419938017294,
+          "sector_gap": 224.42563499766578,
+          "path_length": 790.9025518313977,
+          "collision_steps": 3.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 7.393333333332989
+        },
+        {
+          "strategy": "sector_lock",
+          "capture_time": 71.0999999999981,
+          "min_pair_dist": 1.8821331727531951,
+          "sector_gap": 268.192168786493,
+          "path_length": 384.76364537095674,
+          "collision_steps": 40.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 6.222222222222032
+        },
+        {
+          "strategy": "sector_lock",
+          "capture_time": 108.44999999999598,
+          "min_pair_dist": 1.831368373814702,
+          "sector_gap": 248.06155723531145,
+          "path_length": 936.0848832169277,
+          "collision_steps": 14.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 5.734615384615124
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 30.00000000000029,
+          "min_pair_dist": 2.0368153696567974,
+          "sector_gap": 175.0208824215597,
+          "path_length": 207.31696596861863,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 5.787500000000021
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 25.850000000000232,
+          "min_pair_dist": 5.482357842860539,
+          "sector_gap": 184.72098039109412,
+          "path_length": 148.15176953487642,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 2.4666666666666774
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 51.6999999999992,
+          "min_pair_dist": 1.7750955173816751,
+          "sector_gap": 215.84442432143177,
+          "path_length": 369.4661730076624,
+          "collision_steps": 25.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 2.6192307692307484
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 24.850000000000218,
+          "min_pair_dist": 1.7898521312767794,
+          "sector_gap": 218.13353541461035,
+          "path_length": 144.44484390716602,
+          "collision_steps": 25.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 4.033333333333366
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 103.39999999999627,
+          "min_pair_dist": 1.8378393801606028,
+          "sector_gap": 245.96022150293572,
+          "path_length": 810.2732758127065,
+          "collision_steps": 61.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 4.938888888888742
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 26.30000000000024,
+          "min_pair_dist": 1.7887648031553771,
+          "sector_gap": 209.5061336859178,
+          "path_length": 173.09784057272051,
+          "collision_steps": 45.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 4.600000000000025
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 30.400000000000297,
+          "min_pair_dist": 5.5627209260729975,
+          "sector_gap": 171.13440204275662,
+          "path_length": 178.88152135098662,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 2.6375000000000193
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 54.69999999999903,
+          "min_pair_dist": 1.7959699750532576,
+          "sector_gap": 185.3209750338564,
+          "path_length": 408.81322431475303,
+          "collision_steps": 76.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 4.549999999999981
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 24.550000000000214,
+          "min_pair_dist": 6.259060507590453,
+          "sector_gap": 196.87974730413615,
+          "path_length": 138.5498098800367,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 3.1750000000000087
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 52.999999999999126,
+          "min_pair_dist": 1.8270151765367388,
+          "sector_gap": 225.08431437431287,
+          "path_length": 401.59940447441693,
+          "collision_steps": 33.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 4.063636363636289
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 24.600000000000215,
+          "min_pair_dist": 4.929231017504494,
+          "sector_gap": 199.5535749442564,
+          "path_length": 139.45710111206665,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 3.3833333333333573
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 24.20000000000021,
+          "min_pair_dist": 6.651486586503857,
+          "sector_gap": 200.83432537973175,
+          "path_length": 137.41707632289976,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 3.6666666666666945
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 28.50000000000027,
+          "min_pair_dist": 9.541860682935587,
+          "sector_gap": 188.07886126339824,
+          "path_length": 198.5107336883772,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 3.4166666666666727
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 44.84999999999959,
+          "min_pair_dist": 1.837095051940213,
+          "sector_gap": 190.48330685951552,
+          "path_length": 294.42379703934273,
+          "collision_steps": 8.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 4.449999999999942
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 22.300000000000182,
+          "min_pair_dist": 6.676420782902833,
+          "sector_gap": 197.45215959963593,
+          "path_length": 156.2519926876077,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 3.7500000000000124
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 25.75000000000023,
+          "min_pair_dist": 1.8141128927190229,
+          "sector_gap": 205.771524321805,
+          "path_length": 147.9177590348319,
+          "collision_steps": 9.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 2.612500000000019
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 22.05000000000018,
+          "min_pair_dist": 2.1032877086485553,
+          "sector_gap": 182.175166603808,
+          "path_length": 151.74350073088507,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 3.2833333333333266
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 27.400000000000254,
+          "min_pair_dist": 4.142122996199236,
+          "sector_gap": 212.4561550954636,
+          "path_length": 154.57518010034457,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 2.887500000000023
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 58.94999999999879,
+          "min_pair_dist": 6.1229989925080766,
+          "sector_gap": 176.50217545647257,
+          "path_length": 501.70837770959656,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 6.333333333333195
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 24.050000000000207,
+          "min_pair_dist": 5.903252570827687,
+          "sector_gap": 194.6986121887452,
+          "path_length": 141.63269848455855,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 3.200000000000021
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 63.84999999999851,
+          "min_pair_dist": 3.0725691326681366,
+          "sector_gap": 196.39053837552436,
+          "path_length": 467.41267061500287,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 4.9499999999998945
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 52.09999999999918,
+          "min_pair_dist": 3.792769629152838,
+          "sector_gap": 256.95077729910753,
+          "path_length": 436.75582083398916,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 4.824999999999989
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 58.49999999999881,
+          "min_pair_dist": 1.7659857204751148,
+          "sector_gap": 222.9825535624123,
+          "path_length": 477.2966235651402,
+          "collision_steps": 9.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 5.839999999999799
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 24.000000000000206,
+          "min_pair_dist": 6.853780970290077,
+          "sector_gap": 203.75720452755175,
+          "path_length": 142.59464074773243,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 3.3666666666666902
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 24.35000000000021,
+          "min_pair_dist": 6.498664952235634,
+          "sector_gap": 209.12073016987313,
+          "path_length": 143.18798098817817,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 3.350000000000023
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 23.900000000000205,
+          "min_pair_dist": 6.487677764872971,
+          "sector_gap": 213.4391611854109,
+          "path_length": 138.05485206213942,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 3.1500000000000083
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 114.74999999999562,
+          "min_pair_dist": 10.707755980861362,
+          "sector_gap": 216.31947459192762,
+          "path_length": 898.7545754150569,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 5.279411764705618
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 22.700000000000188,
+          "min_pair_dist": 5.3137304862216865,
+          "sector_gap": 198.17470769199582,
+          "path_length": 157.4743669176772,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 3.6750000000000114
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 25.400000000000226,
+          "min_pair_dist": 2.1824584882802993,
+          "sector_gap": 188.50979846589027,
+          "path_length": 141.68802061873723,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 3.27500000000001
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 61.999999999998614,
+          "min_pair_dist": 10.763234797160974,
+          "sector_gap": 222.80835063548193,
+          "path_length": 468.8894551097108,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 4.891666666666579
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 25.150000000000222,
+          "min_pair_dist": 8.936030332528038,
+          "sector_gap": 210.04806811436296,
+          "path_length": 143.6881910685814,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 3.8500000000000183
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 21.50000000000017,
+          "min_pair_dist": 6.17244166253925,
+          "sector_gap": 170.22401116299744,
+          "path_length": 164.5177431979782,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 4.880000000000021
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 23.750000000000203,
+          "min_pair_dist": 6.212779580706823,
+          "sector_gap": 198.92760124019833,
+          "path_length": 142.38625237674853,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 3.1750000000000087
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 22.550000000000185,
+          "min_pair_dist": 7.499128147846871,
+          "sector_gap": 187.35802020946988,
+          "path_length": 165.9529238681093,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 2.9700000000000095
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 55.999999999998956,
+          "min_pair_dist": 1.7405279512122263,
+          "sector_gap": 165.13850840840374,
+          "path_length": 386.6674542789097,
+          "collision_steps": 20.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 4.2499999999999165
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 20.85000000000016,
+          "min_pair_dist": 3.0442109526739953,
+          "sector_gap": 172.50321114809864,
+          "path_length": 165.79784493197954,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 2.0874999999999986
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 89.79999999999704,
+          "min_pair_dist": 1.6657833095562404,
+          "sector_gap": 211.74278449773024,
+          "path_length": 806.0221896458063,
+          "collision_steps": 17.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 4.979411764705724
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 25.200000000000223,
+          "min_pair_dist": 5.2704163081793505,
+          "sector_gap": 205.27147637269658,
+          "path_length": 135.2108739465498,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 3.233333333333355
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 32.800000000000274,
+          "min_pair_dist": 6.531968348397695,
+          "sector_gap": 148.12315860052172,
+          "path_length": 231.85726070727873,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 3.4374999999999996
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 39.099999999999916,
+          "min_pair_dist": 12.325349881188693,
+          "sector_gap": 153.50024316788088,
+          "path_length": 251.44283791952947,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 3.5714285714285157
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 21.250000000000167,
+          "min_pair_dist": 5.10891309661235,
+          "sector_gap": 171.5284735674499,
+          "path_length": 167.39057327033518,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 4.016666666666683
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 23.6000000000002,
+          "min_pair_dist": 9.477483229280324,
+          "sector_gap": 166.17798590039956,
+          "path_length": 143.69191125710003,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 3.200000000000009
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 108.94999999999595,
+          "min_pair_dist": 6.227355580661452,
+          "sector_gap": 196.58195028692896,
+          "path_length": 840.0486044214584,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 4.607499999999882
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 40.09999999999986,
+          "min_pair_dist": 11.630727601902102,
+          "sector_gap": 149.65477209557477,
+          "path_length": 264.4593462188622,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 3.9833333333333116
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 40.99999999999981,
+          "min_pair_dist": 3.709922930897185,
+          "sector_gap": 155.4085432126238,
+          "path_length": 306.9144641595262,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 4.825000000000007
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 27.400000000000254,
+          "min_pair_dist": 2.974353027493096,
+          "sector_gap": 182.81050108532241,
+          "path_length": 158.85934288470767,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 3.550000000000026
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 23.400000000000198,
+          "min_pair_dist": 5.918379578006417,
+          "sector_gap": 195.66222479133265,
+          "path_length": 144.51167662942268,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 3.2500000000000098
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 21.200000000000166,
+          "min_pair_dist": 4.251350855895049,
+          "sector_gap": 175.36429549679048,
+          "path_length": 164.98162731146618,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 3.6500000000000252
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 102.09999999999634,
+          "min_pair_dist": 4.137833412750188,
+          "sector_gap": 194.08757210837058,
+          "path_length": 836.1868122055844,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 4.599999999999778
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 39.799999999999876,
+          "min_pair_dist": 1.8893159562101307,
+          "sector_gap": 218.63102170690442,
+          "path_length": 329.86649070230936,
+          "collision_steps": 9.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 5.072222222222255
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 23.200000000000195,
+          "min_pair_dist": 6.419566680209073,
+          "sector_gap": 186.9204204905642,
+          "path_length": 144.53606971698397,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 3.5500000000000322
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 30.850000000000303,
+          "min_pair_dist": 3.161739654846011,
+          "sector_gap": 181.48161186161198,
+          "path_length": 189.88934830509575,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 3.27500000000001
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 118.5499999999954,
+          "min_pair_dist": 1.9124603815265386,
+          "sector_gap": 250.66623261272787,
+          "path_length": 861.0306553050345,
+          "collision_steps": 7.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 4.05277777777765
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 32.15000000000031,
+          "min_pair_dist": 4.100036366033673,
+          "sector_gap": 230.18593610315892,
+          "path_length": 185.70172319232557,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 3.9125000000000374
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 60.99999999999867,
+          "min_pair_dist": 5.671273749590428,
+          "sector_gap": 169.0842673231699,
+          "path_length": 481.12630700983027,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 4.640909090908953
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 28.250000000000266,
+          "min_pair_dist": 8.304138161610753,
+          "sector_gap": 163.61524186775083,
+          "path_length": 181.72866314720943,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 3.000000000000018
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 21.40000000000017,
+          "min_pair_dist": 6.184281916860802,
+          "sector_gap": 178.92483116800437,
+          "path_length": 163.68191476495602,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 3.125000000000004
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 27.80000000000026,
+          "min_pair_dist": 1.740173924402311,
+          "sector_gap": 184.83698224262668,
+          "path_length": 168.30031744776528,
+          "collision_steps": 14.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 2.412500000000016
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 22.550000000000185,
+          "min_pair_dist": 3.2363771784453856,
+          "sector_gap": 207.5377516877974,
+          "path_length": 153.17123996647817,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 3.2375000000000145
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 24.95000000000022,
+          "min_pair_dist": 4.155902153959546,
+          "sector_gap": 214.4713070540423,
+          "path_length": 135.47464885576073,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 3.2500000000000098
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 43.19999999999968,
+          "min_pair_dist": 5.801546950044464,
+          "sector_gap": 207.3866416290587,
+          "path_length": 343.9294037360614,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 6.622222222222182
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 35.40000000000013,
+          "min_pair_dist": 1.788206127123613,
+          "sector_gap": 180.72579803274346,
+          "path_length": 229.31698062943872,
+          "collision_steps": 9.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 4.100000000000038
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 21.950000000000177,
+          "min_pair_dist": 7.44989803678442,
+          "sector_gap": 182.63017803376675,
+          "path_length": 164.63146386276208,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 4.35000000000002
+        },
+        {
+          "strategy": "intercept",
+          "capture_time": 25.00000000000022,
+          "min_pair_dist": 1.7229189352316063,
+          "sector_gap": 219.42146058648186,
+          "path_length": 145.61729916846846,
+          "collision_steps": 24.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 2.8100000000000254
+        },
+        {
+          "strategy": "wide_spread",
+          "capture_time": 34.550000000000175,
+          "min_pair_dist": 8.462541304189285,
+          "sector_gap": 191.66541811863533,
+          "path_length": 269.99771271466494,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 4.521428571428595
+        },
+        {
+          "strategy": "wide_spread",
+          "capture_time": 81.99999999999748,
+          "min_pair_dist": 7.892353800495425,
+          "sector_gap": 221.07136640886318,
+          "path_length": 668.3614677713584,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 5.088888888888743
+        },
+        {
+          "strategy": "wide_spread",
+          "capture_time": 96.34999999999667,
+          "min_pair_dist": 9.099154812102624,
+          "sector_gap": 216.42762798422987,
+          "path_length": 753.5030525721721,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.999999999999996,
+          "turn_time": 5.015624999999842
+        }
+      ],
+      "n_samples": 360
+    }
+  }
+}

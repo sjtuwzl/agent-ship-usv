@@ -1,0 +1,226 @@
+# -*- coding: utf-8 -*-
+"""上游主干单元测试契约（由主 Agent 维护，dsh 不可修改）。"""
+import copy
+import unittest
+
+from downstream import spec_eval
+from upstream import grounding_gate, parser, pipeline, schema, verifier
+
+
+class _MockClient(object):
+    """离线确定性 Mock LLM 客户端，按队列返回预置 JSON。"""
+
+    def __init__(self, responses):
+        self._responses = list(responses)
+        self.calls = []
+
+    def ask_json(self, sys_msg, user_msg, tag=""):
+        self.calls.append((tag, user_msg))
+        if not self._responses:
+            raise RuntimeError("MockClient ran out of responses")
+        return copy.deepcopy(self._responses.pop(0))
+
+
+class TestUpstreamBackbone(unittest.TestCase):
+    def test_schema_scenario_and_surface_numbers(self):
+        norm = schema.normalize_semantic_spec({
+            "constraints": [
+                {"metric": "capture_time", "level": "medium", "dir": "<="},
+                {"metric": "radar_stealth", "level": "high", "dir": "<="},
+            ],
+            "priority": ["capture_time", "radar_stealth"],
+            "user_numbers": {"capture_time": 60.0},
+        })
+        used_metrics = {c["metric"] for c in norm["constraints"]}
+        self.assertIn("capture_time", used_metrics)
+        self.assertNotIn("radar_stealth", used_metrics)
+        self.assertTrue(len(norm["unmeasurable"]) >= 1)
+
+        self.assertEqual(parser.infer_scenario("目标会主动贪心躲避，快点抓")["scenario"], "greedy")
+        self.assertEqual(parser.infer_scenario("目标从侧面横穿航道")["scenario"], "cross")
+        self.assertEqual(parser.infer_scenario("目标保持直线逃跑")["scenario"], "straight")
+        self.assertEqual(parser.infer_scenario("随便说一句", explicit_scenario="cross")["scenario"], "cross")
+
+        surf = parser.extract_surface_assertions("要求一分钟半内捕获目标，最小安全间距不小于4.5米")
+        self.assertAlmostEqual(surf["user_numbers"].get("capture_time", -1), 90.0, places=1)
+        self.assertAlmostEqual(surf["user_numbers"].get("min_pair_dist", -1), 4.5, places=1)
+
+    def test_cross_env_grounding_gate_b2_vs_b3(self):
+        cal_b2 = grounding_gate.load_calib("B2", "ideal")
+        cal_b3 = grounding_gate.load_calib("B3", "ideal")
+        sem = schema.normalize_semantic_spec({
+            "constraints": [
+                {"metric": "capture_time", "level": "high", "dir": "<="},
+                {"metric": "min_pair_dist", "level": "medium", "dir": ">="},
+            ],
+            "priority": ["min_pair_dist", "capture_time"],
+            "user_numbers": {"capture_time": 35.0, "min_pair_dist": 4.0},
+        })
+        g_b2 = grounding_gate.ground_and_gate(sem, cal_b2, "straight")
+        g_b3 = grounding_gate.ground_and_gate(sem, cal_b3, "straight")
+        self.assertTrue(g_b2["feasible"], f"Expected feasible in B2, got: {g_b2}")
+        self.assertEqual(g_b2["status"], "ok")
+        self.assertFalse(g_b3["feasible"], f"Expected infeasible in B3, got: {g_b3}")
+        self.assertEqual(g_b3["status"], "infeasible")
+        self.assertTrue(bool(g_b3["gap_summary"]))
+
+    def test_battery_zero_fpr_prop6_7_and_mutants(self):
+        cal_b2 = grounding_gate.load_calib("B2", "ideal")
+        q = cal_b2["by_scenario"]["straight"]["quantiles"]
+        ct = round(float(q["capture_time"]["p75"]), 1)
+        sep = round(float(q["min_pair_dist"]["p50"]), 2)
+        gs = spec_eval.make_grounded_spec(
+            {"capture_time": ct, "min_pair_dist": sep},
+            priority=["min_pair_dist", "capture_time"],
+        )
+        gs["unexecutable_clauses"] = []
+        ass = schema.normalize_assertions({
+            "expected_constraints": {"capture_time": ct, "min_pair_dist": sep},
+            "expected_priority": ["min_pair_dist", "capture_time"],
+            "expected_dirs": {"capture_time": "<=", "min_pair_dist": ">="},
+            "unmeasurable_cues": [],
+            "user_numbers": {"capture_time": ct, "min_pair_dist": sep},
+        })
+
+        # 1. Faithful -> strictly 0% FPR
+        r_clean = verifier.run_falsification_battery(gs, ass, cal_b2, "straight")
+        self.assertFalse(r_clean["flagged"], f"False positive on faithful spec: {r_clean}")
+
+        # 2. Prop. 6 control (uniform objective scaling) -> strictly 0%
+        r_u8 = verifier.run_falsification_battery(gs, ass, cal_b2, "straight", score_scale=2.5)
+        self.assertFalse(r_u8["flagged"], f"Prop 6 control U8 must be 0%: {r_u8}")
+
+        # 3. Prop. 7 control (redundant slack row) -> strictly 0%
+        gs_u9 = copy.deepcopy(gs)
+        gs_u9["constraints"]["path_length"] = {"metric": "path_length", "threshold": 9999.0, "dir": "<="}
+        gs_u9["thresholds"]["path_length"] = 9999.0
+        r_u9 = verifier.run_falsification_battery(gs_u9, ass, cal_b2, "straight")
+        self.assertFalse(r_u9["flagged"], f"Prop 7 control U9 must be 0%: {r_u9}")
+
+        # 4. Direction flip -> caught by U-A0
+        gs_flip = copy.deepcopy(gs)
+        gs_flip["constraints"]["min_pair_dist"]["dir"] = "<="
+        r_flip = verifier.run_falsification_battery(gs_flip, ass, cal_b2, "straight")
+        self.assertTrue(r_flip["flagged"])
+        self.assertIn("U-A0", r_flip["convicting_classes"])
+
+        # 5. Priority inversion -> caught by U-A3
+        gs_prio = copy.deepcopy(gs)
+        gs_prio["priority"] = ["capture_time", "min_pair_dist"]
+        r_prio = verifier.run_falsification_battery(gs_prio, ass, cal_b2, "straight")
+        self.assertTrue(r_prio["flagged"])
+        self.assertIn("U-A3", r_prio["convicting_classes"])
+
+        # 6. Omission -> caught by U-A2 or U-A4
+        gs_omit = spec_eval.make_grounded_spec({"min_pair_dist": sep}, priority=["min_pair_dist"])
+        r_omit = verifier.run_falsification_battery(gs_omit, ass, cal_b2, "straight")
+        self.assertTrue(r_omit["flagged"])
+        self.assertTrue({"U-A2", "U-A4"} & set(r_omit["convicting_classes"]))
+
+        # 7. Silent proxy for unmeasurable cue -> caught by U-A0
+        ass_unm = copy.deepcopy(ass)
+        ass_unm["unmeasurable_cues"] = ["水下静音不超过80分贝"]
+        r_unm = verifier.run_falsification_battery(gs, ass_unm, cal_b2, "straight")
+        self.assertTrue(r_unm["flagged"])
+        self.assertIn("U-A0", r_unm["convicting_classes"])
+
+    def test_binding_consistent_gate(self):
+        gs = spec_eval.make_grounded_spec(
+            {"capture_time": 60.0, "min_pair_dist": 4.0},
+            priority=["min_pair_dist", "capture_time"],
+        )
+        ass_ok = schema.normalize_assertions({
+            "expected_constraints": {"capture_time": 60.0, "min_pair_dist": 4.0},
+            "expected_priority": ["min_pair_dist", "capture_time"],
+            "user_numbers": {"capture_time": 60.0},
+        })
+        gate_ok = verifier.check_binding_consistency(gs, ass_ok)
+        self.assertTrue(gate_ok["consistent"])
+        self.assertTrue(gate_ok["eligible_for_hard_gate"])
+
+        ass_bad = copy.deepcopy(ass_ok)
+        ass_bad["user_numbers"] = {"capture_time": 40.0}
+        gate_bad = verifier.check_binding_consistency(gs, ass_bad)
+        self.assertFalse(gate_bad["consistent"])
+        self.assertFalse(gate_bad["eligible_for_hard_gate"])
+        self.assertTrue(len(gate_bad["mismatches"]) >= 1)
+
+    def test_pipeline_offline_e2e_with_mock_llm(self):
+        # Branch 1: ambiguous
+        c_amb = _MockClient([{
+            "status": "ambiguous",
+            "scenario": "straight",
+            "clarification_question": "请说明您希望优先保证捕获速度还是安全间距？",
+            "reason": "目标指代不明",
+            "semantic_spec": {},
+        }])
+        res_amb = pipeline.run_mission("按上次的来就行", fidelity="B2", client=c_amb, solve=True)
+        self.assertEqual(res_amb["status"], "needs_clarification")
+        self.assertTrue(bool(res_amb["parse"]["clarification_question"]))
+        self.assertIsNone(res_amb["downstream"])
+
+        # Branch 2: unmeasurable
+        c_unm = _MockClient([{
+            "status": "unmeasurable",
+            "scenario": "straight",
+            "clarification_question": "当前仿真不观测水下声学噪声（分贝），无法直接约束。",
+            "reason": "超出观测边界",
+            "semantic_spec": {"unmeasurable": [{"raw_text": "噪声低于80分贝", "reason": "unmeasurable"}]},
+        }])
+        res_unm = pipeline.run_mission("要求航行噪声低于80分贝", fidelity="B2", client=c_unm, solve=True)
+        self.assertEqual(res_unm["status"], "unmeasurable")
+        self.assertIsNone(res_unm["downstream"])
+
+        # Branch 3: B3 physically infeasible -> blocked at grounding gate (0 simulation cost)
+        c_inf = _MockClient([{
+            "status": "clear",
+            "scenario": "straight",
+            "reason": "清晰数值需求",
+            "semantic_spec": {
+                "constraints": [
+                    {"metric": "capture_time", "level": "high", "dir": "<="},
+                    {"metric": "min_pair_dist", "level": "medium", "dir": ">="},
+                ],
+                "priority": ["capture_time", "min_pair_dist"],
+                "user_numbers": {"capture_time": 30.0, "min_pair_dist": 4.0},
+                "unmeasurable": [],
+            },
+        }])
+        res_inf = pipeline.run_mission("目标直线逃跑，30秒内必须抓住且间距不小于4米", fidelity="B3", client=c_inf, solve=True)
+        self.assertEqual(res_inf["status"], "infeasible")
+        self.assertIsNone(res_inf["downstream"])
+
+        # Branch 4: B2 clear + feasible -> full E2E solve_and_verify!
+        c_ok = _MockClient([{
+            "status": "clear",
+            "scenario": "straight",
+            "reason": "清晰可执行需求",
+            "semantic_spec": {
+                "constraints": [
+                    {"metric": "capture_time", "level": "low", "dir": "<="},
+                    {"metric": "min_pair_dist", "level": "low", "dir": ">="},
+                ],
+                "priority": ["min_pair_dist", "capture_time"],
+                "user_numbers": {"capture_time": 90.0, "min_pair_dist": 3.0},
+                "unmeasurable": [],
+            },
+        }])
+        res_ok = pipeline.run_mission(
+            "目标直线逃跑，90秒内抓住就行，安全间距不低于3米，安全优先",
+            fidelity="B2",
+            client=c_ok,
+            solve=True,
+            bo_budget=4,
+            eval_seeds=(0,),
+            max_relax_rounds=0,
+        )
+        self.assertIn(res_ok["status"], ("solved", "solve_failed"))
+        self.assertTrue(res_ok["verification"]["passed_tier1"])
+        self.assertTrue(bool(res_ok["confirmation_card"]))
+        self.assertEqual(res_ok["spec_state"]["revision"], 1)
+        self.assertIsNotNone(res_ok["downstream"])
+        self.assertIsNotNone(res_ok["downstream"]["metrics"])
+
+
+if __name__ == "__main__":
+    unittest.main()
