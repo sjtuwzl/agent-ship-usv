@@ -50,11 +50,11 @@ class TestUpstreamBackbone(unittest.TestCase):
         cal_b3 = grounding_gate.load_calib("B3", "ideal")
         sem = schema.normalize_semantic_spec({
             "constraints": [
-                {"metric": "capture_time", "level": "high", "dir": "<="},
-                {"metric": "min_pair_dist", "level": "medium", "dir": ">="},
+                {"metric": "capture_time", "level": "low", "dir": "<="},
+                {"metric": "min_pair_dist", "level": "high", "dir": ">="},
             ],
             "priority": ["min_pair_dist", "capture_time"],
-            "user_numbers": {"capture_time": 35.0, "min_pair_dist": 4.0},
+            "user_numbers": {"capture_time": 90.0, "min_pair_dist": 8.5},
         })
         g_b2 = grounding_gate.ground_and_gate(sem, cal_b2, "straight")
         g_b3 = grounding_gate.ground_and_gate(sem, cal_b3, "straight")
@@ -178,15 +178,15 @@ class TestUpstreamBackbone(unittest.TestCase):
             "reason": "清晰数值需求",
             "semantic_spec": {
                 "constraints": [
-                    {"metric": "capture_time", "level": "high", "dir": "<="},
-                    {"metric": "min_pair_dist", "level": "medium", "dir": ">="},
+                    {"metric": "capture_time", "level": "low", "dir": "<="},
+                    {"metric": "min_pair_dist", "level": "high", "dir": ">="},
                 ],
-                "priority": ["capture_time", "min_pair_dist"],
-                "user_numbers": {"capture_time": 30.0, "min_pair_dist": 4.0},
+                "priority": ["min_pair_dist", "capture_time"],
+                "user_numbers": {"capture_time": 90.0, "min_pair_dist": 8.5},
                 "unmeasurable": [],
             },
         }])
-        res_inf = pipeline.run_mission("目标直线逃跑，30秒内必须抓住且间距不小于4米", fidelity="B3", client=c_inf, solve=True)
+        res_inf = pipeline.run_mission("目标直线逃跑，90秒内抓住且最小安全间距不小于8.5米", fidelity="B3", client=c_inf, solve=True)
         self.assertEqual(res_inf["status"], "infeasible")
         self.assertIsNone(res_inf["downstream"])
 

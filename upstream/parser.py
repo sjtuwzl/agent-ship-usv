@@ -1,17 +1,410 @@
 # -*- coding: utf-8 -*-
 """自由自然语言语义入口（场景识别 + 标定解耦版 CLARA + 表面断言表抽取）。"""
 
+from __future__ import annotations
+
+import json
+import re
+import time
+
+import config
+
+try:  # 作为包导入时使用相对导入，直接以脚本方式导入时回退
+    from . import schema
+except ImportError:  # pragma: no cover
+    import schema
+
+from llm_client import LLMClient
+
+_CN_DIGITS = {
+    "零": 0, "一": 1, "二": 2, "两": 2, "三": 3, "四": 4,
+    "五": 5, "六": 6, "七": 7, "八": 8, "九": 9,
+}
+_CN_UNITS = {"十": 10, "百": 100, "千": 1000}
+_CN_CHARS = "零一二两三四五六七八九十百千点半"
+
+_NUM_RE = rf"(?:\d+(?:\.\d+)?|[{_CN_CHARS}]+)"
+
+_TIME_HALF_MIN = re.compile(r"半\s*分钟?")
+_TIME_MIN_HALF = re.compile(rf"({_NUM_RE})\s*分\s*(?:钟\s*)?半(?:钟)?")
+_TIME_MIN = re.compile(rf"({_NUM_RE})\s*分(?:钟)?")
+_TIME_SEC = re.compile(rf"({_NUM_RE})\s*(?:秒钟?|[sS](?![A-Za-z]))")
+_TIME_MIN_EN = re.compile(rf"({_NUM_RE})\s*min(?:ute)?s?", re.IGNORECASE)
+
+_METER_RE = re.compile(rf"(?P<num>\d+(?:\.\d+)?|[{_CN_CHARS}]+)\s*(?:米|m(?![A-Za-z]))",
+                       re.IGNORECASE)
+_ANGLE_RE = re.compile(rf"(?P<num>\d+(?:\.\d+)?|[{_CN_CHARS}]+)\s*(?:度|°|deg)",
+                       re.IGNORECASE)
+
+_PATH_WORDS = ("航程", "路径", "总里程", "路程", "里程")
+_DIST_STRONG = ("间距", "隔开", "保持")
+_DIST_WORDS = ("距离", "不小于", "至少", "不低于", "不少于", "大于等于")
+_DIST_POST = ("以上", "以内", "之外", "左右", "开外")
+_ANGLE_EXCLUDE = ("温度", "气温", "水温", "湿度", "静音", "噪声", "分贝",
+                  "声压", "横倾", "翻船", "垂荡", "水深", "浅滩", "雷达",
+                  "隐蔽")
+_CUE_WORDS = ("分贝", "噪声", "静音", "横倾", "翻船", "水深", "浅滩", "雷达", "隐蔽", "垂荡")
+
+
+def _cn_int(text):
+    if not text:
+        return 0
+    total = 0
+    section = 0
+    num = 0
+    for ch in text:
+        if ch in _CN_DIGITS:
+            num = _CN_DIGITS[ch]
+        elif ch in _CN_UNITS:
+            unit = _CN_UNITS[ch]
+            if num == 0:
+                num = 1
+            section += num * unit
+            num = 0
+        else:
+            return None
+    return total + section + num
+
+
+def _cn_to_float(text):
+    text = str(text).strip()
+    if not text:
+        return None
+    try:
+        return float(text)
+    except ValueError:
+        pass
+    if text == "半":
+        return 0.5
+    if "点" in text:
+        integer, _, fraction = text.partition("点")
+        base = _cn_int(integer) if integer else 0
+        if base is None:
+            return None
+        decimal = 0.0
+        for index, ch in enumerate(fraction):
+            digit = _CN_DIGITS.get(ch)
+            if digit is None:
+                return None
+            decimal += digit / (10 ** (index + 1))
+        return base + decimal
+    value = _cn_int(text)
+    return float(value) if value is not None else None
+
+
+def _extract_time(text):
+    candidates = []
+    patterns = (
+        (_TIME_HALF_MIN, 0, lambda m: 30.0),
+        (_TIME_MIN_HALF, 1, lambda m: (_cn_to_float(m.group(1)) or 0.0) * 60.0 + 30.0),
+        (_TIME_MIN, 2, lambda m: (_cn_to_float(m.group(1)) or 0.0) * 60.0),
+        (_TIME_SEC, 2, lambda m: _cn_to_float(m.group(1))),
+        (_TIME_MIN_EN, 3, lambda m: (_cn_to_float(m.group(1)) or 0.0) * 60.0),
+    )
+    for pattern, priority, convert in patterns:
+        for match in pattern.finditer(text):
+            try:
+                value = convert(match)
+            except (TypeError, ValueError):
+                continue
+            if value is None or value < 0:
+                continue
+            candidates.append((match.start(), -(match.end() - match.start()), priority, value))
+    if not candidates:
+        return None
+    candidates.sort(key=lambda item: (item[0], item[1], item[2]))
+    return float(candidates[0][3])
+
+
+def _extract_meters(text):
+    path_value = None
+    distance_candidates = []
+    for match in _METER_RE.finditer(text):
+        value = _cn_to_float(match.group("num"))
+        if value is None or value < 0:
+            continue
+        pre = text[max(0, match.start() - 16):match.start()]
+        post = text[match.end():match.end() + 8]
+        if any(word in pre for word in _PATH_WORDS):
+            if path_value is None:
+                path_value = value
+            continue
+        strong = any(word in pre for word in _DIST_STRONG)
+        weak = (any(word in pre for word in _DIST_WORDS)
+                or any(word in post for word in _DIST_POST))
+        if strong or weak:
+            distance_candidates.append((0 if strong else 1, value))
+    distance_value = None
+    if distance_candidates:
+        distance_candidates.sort(key=lambda item: item[0])
+        distance_value = distance_candidates[0][1]
+    return path_value, distance_value
+
+
+def _extract_sector(text):
+    for match in _ANGLE_RE.finditer(text):
+        value = _cn_to_float(match.group("num"))
+        if value is None or value < 0:
+            continue
+        pre = text[max(0, match.start() - 12):match.start()]
+        if any(word in pre for word in _ANGLE_EXCLUDE):
+            continue
+        return float(value)
+    return None
+
+
+def _extract_cues(text):
+    hits = []
+    for word in _CUE_WORDS:
+        position = text.find(word)
+        if position >= 0:
+            hits.append((position, word))
+    hits.sort(key=lambda item: item[0])
+    cues = []
+    for _, word in hits:
+        if word not in cues:
+            cues.append(word)
+    return cues
+
 
 def infer_scenario(text, explicit_scenario=None):
     """从中文描述或显式参数推断目标机动场景（straight / greedy / cross / None）。"""
-    raise NotImplementedError
+    if explicit_scenario in getattr(config, "SCENARIOS", ()):
+        return {"scenario": explicit_scenario, "source": "explicit", "confidence": 1.0}
+    text = text or ""
+    rules = (
+        ("greedy", ("贪心", "躲避", "规避", "闪避", "机动逃逸", "主动逃", "逃避")),
+        ("cross", ("横穿", "侧向", "穿越", "交叉", "横切", "横向")),
+        ("straight", ("直线", "匀速", "直行", "朝固定方向", "直逃")),
+    )
+    for scenario, keywords in rules:
+        if any(keyword in text for keyword in keywords):
+            return {"scenario": scenario, "source": "rule", "confidence": 0.9}
+    return {"scenario": None, "source": "none", "confidence": 0.0}
 
 
 def extract_surface_assertions(text):
-    """不依赖 Pass 2 的轻量独立表面抽取（中英文数字+单位、方向与不可测线索）。"""
-    raise NotImplementedError
+    """不依赖大模型的轻量中文表面数字与线索抽取器。"""
+    text = text or ""
+    constraints = {}
+
+    seconds = _extract_time(text)
+    if seconds is not None:
+        constraints["capture_time"] = seconds
+    path_value, distance_value = _extract_meters(text)
+    if distance_value is not None:
+        constraints["min_pair_dist"] = distance_value
+    if path_value is not None:
+        constraints["path_length"] = path_value
+    sector = _extract_sector(text)
+    if sector is not None:
+        constraints["sector_gap"] = sector
+
+    cues = _extract_cues(text)
+    return schema.normalize_assertions({
+        "expected_constraints": constraints,
+        "unmeasurable_cues": cues,
+        "user_numbers": dict(constraints),
+    })
+
+
+def _norm_status(value, semantic_spec):
+    raw = str(value or "").strip().lower()
+    if raw in ("clear", "ok", "ready", "feasible", "明确", "清晰"):
+        return "clear"
+    if raw in ("ambiguous", "unclear", "needs_clarification", "需要澄清", "模糊", "歧义"):
+        return "ambiguous"
+    if raw in ("unmeasurable", "not_measurable", "不可测", "无法测量"):
+        return "unmeasurable"
+    if raw in ("infeasible", "不可行"):
+        # 可行性只由确定性标定门控判断，大模型给出的可行性结论不予采信。
+        return "unmeasurable" if semantic_spec.get("unmeasurable") else "clear"
+    if not raw:
+        return "clear" if semantic_spec.get("constraints") else "ambiguous"
+    return "ambiguous"
+
+
+def _merge_unmeasurable(semantic_spec, text, reason):
+    existing = {
+        str(item.get("raw_text", "")).strip().lower()
+        for item in semantic_spec.get("unmeasurable") or []
+    }
+    text = str(text or "").strip()
+    if not text or text.lower() in existing:
+        return
+    semantic_spec.setdefault("unmeasurable", []).append(
+        {"raw_text": text, "reason": reason})
+
+
+def _build_sys_prompt():
+    return (
+        "你是水面无人艇（USV）协同围捕任务的语义解析器（CLARA 风格）。\n"
+        "你只输出一个 JSON 对象，不要输出 markdown 代码块或任何解释文字。\n\n"
+        "【最高原则】\n"
+        "1. 你只做语义解析，严禁猜测物理可行性，严禁输出 infeasible 或任何可行性结论。\n"
+        "2. status 只能是以下三者之一：\n"
+        '   - "clear"：任务明确，且所有物理要求都能映射到 7 个白名单谓词；\n'
+        '   - "ambiguous"：指代不明（例如“按上次的来”）、缺少关键信息或逻辑自相矛盾；\n'
+        '   - "unmeasurable"：任务包含白名单之外、当前体系无法测量的物理要求。\n'
+        "3. 白名单谓词只有 7 个，禁止发明新 metric：\n"
+        "   capture_time（秒，越小越好，<=）、sector_gap（度，扇区角间隙越小越好，<=）、\n"
+        "   path_length（米，越小越好，<=）、collision_steps（步，越小越好，<=）、\n"
+        "   thrust_peak（度，越小越好，<=，需用户确认）、turn_time（秒，越小越好，<=）、\n"
+        "   min_pair_dist（米，越大越好，>=）。\n"
+        "4. 若任务包含声学噪声/分贝、横倾/翻船、浅滩/水深、雷达/隐蔽、垂荡加速度等\n"
+        "   白名单之外的物理要求，必须判 status=\"unmeasurable\"，并在\n"
+        "   semantic_spec.unmeasurable 中逐条列出原文（{\"raw_text\": 原文, \"reason\": 原因}）。\n"
+        "   禁止静默丢弃，禁止私自替换成 thrust_peak 等白名单谓词。\n"
+        "5. 若任务指代不明或自相矛盾，必须判 status=\"ambiguous\"，并给出简洁中文\n"
+        "   clarification_question。\n"
+        "6. status=\"clear\" 时必须给出 scenario 与 semantic_spec。\n\n"
+        "【semantic_spec 字段】\n"
+        "- constraints: [{\"metric\": 白名单谓词, \"level\": \"high|medium|low\", "
+        "\"dir\": \"<=\" 或 \">=\", \"threshold\": 可选数值}]\n"
+        "- objectives: [{\"metric\": 白名单谓词, \"level\": \"high|medium|low\"}]\n"
+        "- priority: [metric, ...]，严格按中文隐含的重要性从高到低排序\n"
+        "- user_numbers: {metric: 数值}，显式数值必须换算成标准单位 s / m / deg\n"
+        "- unmeasurable: [{\"raw_text\": 原文, \"reason\": 原因}]\n"
+        "- hard_no_collision: true / false\n\n"
+        "【输出示例】\n"
+        "{\"status\": \"clear\", \"scenario\": \"greedy\", \"semantic_spec\": "
+        "{\"constraints\": [{\"metric\": \"capture_time\", \"level\": \"high\", "
+        "\"dir\": \"<=\", \"threshold\": 90}], \"objectives\": [], "
+        "\"priority\": [\"capture_time\"], \"user_numbers\": {\"capture_time\": 90}, "
+        "\"unmeasurable\": [], \"hard_no_collision\": true}, "
+        "\"clarification_question\": \"\", \"reason\": \"任务明确\"}"
+    )
+
+
+def _ask_json(client, system, user, tag):
+    """兼容不同测试桩的 ask_json 签名。"""
+    try:
+        return client.ask_json(system, user, tag=tag)
+    except TypeError:
+        return client.ask_json(system, user)
 
 
 def parse_mission(text, client=None, scenario=None, default_scenario="straight"):
-    """解析自由中文任务描述，返回结构化 ParseResult（绝不让 LLM 猜测物理可行性）。"""
-    raise NotImplementedError
+    """解析自由中文任务描述，返回结构化 ParseResult。"""
+    started = time.perf_counter()
+    text = text or ""
+    scenario_info = infer_scenario(text, explicit_scenario=scenario)
+    surface = extract_surface_assertions(text)
+
+    raw = None
+    if client is None:
+        try:
+            client = LLMClient(temperature=0.0, use_cache=True)
+        except Exception as exc:
+            raw = {"status": "ambiguous",
+                   "reason": "语义解析器初始化失败：{}".format(exc)}
+
+    user_msg = "任务原文：\n{}\n\n显式场景提示：{}\n请只输出 JSON。".format(
+        text, scenario if scenario else "无")
+
+    if raw is None:
+        try:
+            raw = _ask_json(client, _build_sys_prompt(), user_msg, "upstream_parse")
+        except Exception as exc:  # 网络或接口异常时退回歧义态，交由人工补充
+            raw = {"status": "ambiguous", "reason": "语义解析器调用失败：{}".format(exc)}
+
+    if isinstance(raw, str):
+        try:
+            raw = json.loads(raw)
+        except (ValueError, TypeError):
+            raw = {"status": "ambiguous", "reason": "语义解析器返回非 JSON 文本"}
+    if not isinstance(raw, dict):
+        raw = {"status": "ambiguous", "reason": "语义解析器返回格式非法"}
+
+    spec_raw = raw.get("semantic_spec")
+    if spec_raw is None and any(
+            key in raw for key in ("constraints", "objectives", "priority",
+                                   "user_numbers", "unmeasurable")):
+        spec_raw = raw
+    semantic_spec = schema.normalize_semantic_spec(spec_raw)
+
+    # 表面独立抽取到的不可测线索必须进入不可测清单，禁止静默丢弃。
+    for cue in surface.get("unmeasurable_cues") or []:
+        _merge_unmeasurable(semantic_spec, cue, "surface_unmeasurable")
+
+    merged_numbers = dict(surface.get("user_numbers") or {})
+    merged_numbers.update(semantic_spec.get("user_numbers") or {})
+    for constraint in semantic_spec.get("constraints") or []:
+        metric = constraint.get("metric")
+        if "threshold" in constraint:
+            merged_numbers[metric] = constraint["threshold"]
+        elif metric in merged_numbers:
+            constraint["threshold"] = merged_numbers[metric]
+    semantic_spec["user_numbers"] = merged_numbers
+
+    status = _norm_status(raw.get("status"), semantic_spec)
+    if status == "clear" and semantic_spec.get("unmeasurable") \
+            and not semantic_spec.get("constraints"):
+        status = "unmeasurable"
+    if status == "unmeasurable" and not semantic_spec.get("unmeasurable"):
+        _merge_unmeasurable(
+            semantic_spec,
+            raw.get("reason") or "任务包含当前白名单之外的不可测物理要求",
+            "llm_unmeasurable")
+
+    llm_scenario = raw.get("scenario")
+    if llm_scenario not in getattr(config, "SCENARIOS", ()):
+        llm_scenario = None
+    if scenario in getattr(config, "SCENARIOS", ()):
+        resolved_scenario = scenario
+        scenario_source = "explicit"
+    elif scenario_info.get("scenario"):
+        resolved_scenario = scenario_info["scenario"]
+        scenario_source = "rule"
+    elif llm_scenario:
+        resolved_scenario = llm_scenario
+        scenario_source = "llm"
+    else:
+        resolved_scenario = default_scenario
+        scenario_source = "default"
+
+    expected_constraints = {}
+    expected_levels = {}
+    expected_dirs = {}
+    for constraint in semantic_spec.get("constraints") or []:
+        metric = constraint.get("metric")
+        value = constraint.get("threshold")
+        if value is None:
+            value = merged_numbers.get(metric)
+        if value is not None:
+            expected_constraints[metric] = float(value)
+        expected_levels[metric] = constraint.get("level")
+        expected_dirs[metric] = constraint.get("dir")
+
+    cues = list(surface.get("unmeasurable_cues") or [])
+    for item in semantic_spec.get("unmeasurable") or []:
+        cue = str(item.get("raw_text", "")).strip()
+        if cue and cue not in cues:
+            cues.append(cue)
+
+    assertions = schema.normalize_assertions({
+        "expected_constraints": expected_constraints,
+        "expected_levels": expected_levels,
+        "expected_priority": semantic_spec.get("priority") or [],
+        "expected_dirs": expected_dirs,
+        "unmeasurable_cues": cues,
+        "user_numbers": merged_numbers,
+    })
+
+    clarification = raw.get("clarification_question") or raw.get("question") or ""
+    if status == "ambiguous" and not clarification:
+        clarification = "请补充任务细节：您希望优先保证哪项指标，以及是否有明确的数值阈值？"
+
+    elapsed_ms = round((time.perf_counter() - started) * 1000.0, 3)
+    return {
+        "status": status,
+        "scenario": resolved_scenario,
+        "scenario_source": scenario_source,
+        "semantic_spec": semantic_spec,
+        "assertions": assertions,
+        "surface_assertions": surface,
+        "clarification_question": clarification if status == "ambiguous" else "",
+        "reason": raw.get("reason") or "",
+        "raw_llm": raw,
+        "ms": elapsed_ms,
+    }
