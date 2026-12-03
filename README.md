@@ -9,6 +9,7 @@ ship_code/
 ├── config.py                 # 全局统一配置（仿真物理常数、7 项谓词白名单、标定路径与 .env 读取）
 ├── llm_client.py             # 统一 DeepSeek JSON 客户端（含 SHA256 本地缓存与重试）
 ├── demo_cli.py               # 命令行交互 / 单次演示入口
+├── demo_visual.py            # 可视化 Web 演示台与离线 2D 雷达围捕动画导出入口
 ├── data/                     # 官方冻结标定档案（B2/B3 × ideal/pid_aw_lpf）与控制器参数
 ├── downstream/               # 自包含下游求解与闭环仿真层
 │   ├── sim_core/             # 纯 Python 2D USV 围捕物理内核与安全层
@@ -50,4 +51,12 @@ ship_code/
 5. **交互式命令行模式**：
    ```bash
    python demo_cli.py --interactive --fidelity B2 --budget 10
+   ```
+6. **可视化 Web 演示台（自动弹出浏览器播放 2D 围捕雷达动画）**：
+   ```bash
+   # 交互式 Web 演示台（推荐：自由输入中文、切换 B2/B3、实时播放动画、一键导出离线 HTML）
+   python demo_visual.py
+
+   # 单次生成策略并自动弹出离线可视化回放页
+   python demo_visual.py "目标横穿过来，尽量省电，一分钟左右围住就行，安全第一" --fidelity B2 --budget 12
    ```

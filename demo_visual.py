@@ -1,0 +1,1083 @@
+# -*- coding: utf-8 -*-
+"""可视化交互演示入口（纯标准库，零额外依赖，自动弹出浏览器界面）。
+
+支持两种演示方式：
+  1. 交互式 Web 演示台（推荐）：
+       python demo_visual.py
+     自动启动本地服务并在浏览器打开深海雷达演示台：输入自由中文 -> 实时生成策略 -> 播放 2D 围捕动画 + 4 阶段审计卡片 + 支持澄清续接与 B2/B3 切换。
+
+  2. 单次一键生成并弹窗回放（同时导出离线可双击回放的 HTML）：
+       python demo_visual.py "目标横穿过来，尽量省电，一分钟左右围住就行，安全第一" --fidelity B2 --budget 12
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import socket
+import sys
+import threading
+import webbrowser
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+import config
+from downstream import sim_env
+from upstream.pipeline import run_mission
+
+_PRESETS = [
+    ("B2 贪心躲避 + 多目标 + 防撞", "B2", "ideal",
+     "目标会主动贪心躲避，要求七十秒内抓住，队形尽量铺开，安全间距第一，千万别撞船"),
+    ("B2 横穿 + 省电 + 一分钟左右", "B2", "ideal",
+     "目标横穿过来，尽量省电，一分钟左右围住就行，安全第一"),
+    ("B3 跨环境物理越界拦截", "B3", "ideal",
+     "目标直线逃跑，90秒内抓住，但艇间最小安全间距全程不能低于8.5米"),
+    ("不可测要求显式拒识（80分贝）", "B2", "ideal",
+     "要求静音航行，水下噪声不能超过80分贝，同时尽快合围"),
+    ("歧义指令主动追问澄清", "B2", "ideal",
+     "就按上次咱们商量好的老方案抓吧"),
+]
+
+
+def _parse_seeds(text):
+    out = []
+    for piece in str(text or "").replace(";", ",").split(","):
+        piece = piece.strip()
+        if not piece:
+            continue
+        try:
+            out.append(int(piece))
+        except ValueError:
+            continue
+    return tuple(out) if out else (0, 1, 2)
+
+
+def run_with_replay(text, fidelity="B2", executor="ideal", scenario=None,
+                    bo_budget=12, eval_seeds=(0, 1, 2), solve=True):
+    """运行完整主干，并为胜出策略录制逐帧 2D 闭环围捕轨迹。"""
+    resp = run_mission(
+        text,
+        fidelity=fidelity,
+        executor=executor,
+        scenario=scenario,
+        solve=solve,
+        bo_budget=int(bo_budget),
+        eval_seeds=tuple(eval_seeds),
+        enable_tier2_judge=False,
+        default_scenario="straight",
+    )
+
+    replays = []
+    dn = resp.get("downstream") or {}
+    best_strat = dn.get("best_strategy")
+    best_params = dn.get("best_params")
+    resolved_scn = resp.get("scenario") or "straight"
+    if best_strat and isinstance(best_params, dict):
+        for sd in tuple(eval_seeds):
+            rec = sim_env.rollout(
+                resolved_scn,
+                int(sd),
+                best_params,
+                strategy=best_strat,
+                fidelity=fidelity,
+                executor=executor,
+                record_frames=True,
+                frame_every_s=0.2,
+            )
+            replays.append({
+                "seed": int(sd),
+                "captured": bool(rec.get("captured")),
+                "capture_time": round(float(rec.get("capture_time", 0.0)), 2),
+                "min_pair_dist": round(float(rec.get("min_pair_dist", 0.0)), 2),
+                "sector_gap": round(float(rec.get("sector_gap", 0.0)), 1),
+                "path_length": round(float(rec.get("path_length", 0.0)), 1),
+                "collision_steps": int(rec.get("collision_steps", 0)),
+                "world": rec.get("world", [0, 150, 0, 150]),
+                "capture_r": float(rec.get("capture_r", 15.0)),
+                "capture_sectors": int(rec.get("capture_sectors", 4)),
+                "capture_hold": float(rec.get("capture_hold", 3.0)),
+                "frames": rec.get("frames", []),
+            })
+
+    return {
+        "mission_text": text,
+        "response": resp,
+        "replays": replays,
+        "config": {
+            "fidelity": fidelity,
+            "executor": executor,
+            "scenario": scenario or "auto",
+            "budget": int(bo_budget),
+            "seeds": list(eval_seeds),
+            "solve": bool(solve),
+        },
+    }
+
+
+def _html_template(initial_payload=None, interactive_server=True):
+    init_json = json.dumps(initial_payload, ensure_ascii=False, default=str) if initial_payload else "null"
+    presets_json = json.dumps(_PRESETS, ensure_ascii=False)
+    server_flag = "true" if interactive_server else "false"
+    # Prevent </script> injection inside embedded JSON
+    init_json = init_json.replace("</", "<\\/")
+    presets_json = presets_json.replace("</", "<\\/")
+
+    return f"""<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>多 USV 协同围捕 · 自由自然语言智能决策演示台</title>
+<style>
+  :root {{
+    --bg: #08121e;
+    --panel: #0e1d2f;
+    --panel2: #12263d;
+    --border: #1f3b5c;
+    --text: #e6f0fa;
+    --muted: #8aa4c1;
+    --cyan: #38bdf8;
+    --green: #34d399;
+    --amber: #fbbf24;
+    --red: #f87171;
+    --purple: #a78bfa;
+  }}
+  * {{ box-sizing: border-box; margin: 0; padding: 0; }}
+  body {{
+    font-family: "Microsoft YaHei", "PingFang SC", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    background: radial-gradient(circle at 20% 0%, #10263f 0%, var(--bg) 55%);
+    color: var(--text);
+    min-height: 100vh;
+    line-height: 1.5;
+  }}
+  header {{
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 14px 24px; border-bottom: 1px solid var(--border);
+    background: rgba(8, 18, 30, 0.88); backdrop-filter: blur(8px);
+    position: sticky; top: 0; z-index: 20;
+  }}
+  header h1 {{ font-size: 18px; font-weight: 700; letter-spacing: 0.4px; }}
+  header h1 span {{ color: var(--cyan); }}
+  .pill {{
+    font-size: 12px; padding: 4px 10px; border-radius: 999px;
+    border: 1px solid var(--border); background: var(--panel); color: var(--muted);
+  }}
+  .layout {{
+    display: grid;
+    grid-template-columns: 360px 1fr;
+    gap: 16px;
+    padding: 16px 20px 28px;
+    max-width: 1520px;
+    margin: 0 auto;
+  }}
+  @media (max-width: 1080px) {{
+    .layout {{ grid-template-columns: 1fr; }}
+  }}
+  .card {{
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 14px 16px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+  }}
+  .card h2 {{
+    font-size: 14px; font-weight: 700; color: var(--cyan);
+    margin-bottom: 10px; display: flex; align-items: center; justify-content: space-between;
+  }}
+  .left-col {{ display: flex; flex-direction: column; gap: 14px; }}
+  .right-col {{ display: flex; flex-direction: column; gap: 14px; }}
+  textarea {{
+    width: 100%; min-height: 92px; resize: vertical;
+    background: #091524; color: var(--text);
+    border: 1px solid var(--border); border-radius: 8px;
+    padding: 10px 12px; font-size: 14px; font-family: inherit;
+    outline: none; transition: border-color 0.2s;
+  }}
+  textarea:focus {{ border-color: var(--cyan); }}
+  .controls-grid {{
+    display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px;
+  }}
+  label.field {{ display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }}
+  select, input[type="number"] {{
+    background: #091524; color: var(--text); border: 1px solid var(--border);
+    border-radius: 6px; padding: 6px 8px; font-size: 13px;
+  }}
+  .btn-primary {{
+    margin-top: 12px; width: 100%; padding: 10px 14px; border: none; border-radius: 8px;
+    background: linear-gradient(135deg, #0ea5e9, #2563eb);
+    color: white; font-weight: 700; font-size: 14px; cursor: pointer;
+    transition: opacity 0.2s, transform 0.1s;
+  }}
+  .btn-primary:hover {{ opacity: 0.92; }}
+  .btn-primary:disabled {{ opacity: 0.45; cursor: not-allowed; }}
+  .btn-secondary {{
+    padding: 6px 10px; border-radius: 6px; border: 1px solid var(--border);
+    background: var(--panel2); color: var(--text); font-size: 12px; cursor: pointer;
+  }}
+  .btn-secondary:hover {{ border-color: var(--cyan); color: var(--cyan); }}
+  .btn-secondary.active {{ background: #164e63; border-color: var(--cyan); color: #e0f2fe; }}
+  .preset-list {{ display: flex; flex-direction: column; gap: 6px; }}
+  .preset-btn {{
+    text-align: left; padding: 8px 10px; border-radius: 8px;
+    border: 1px solid var(--border); background: #0a1829; color: var(--text);
+    cursor: pointer; font-size: 12px; transition: border-color 0.15s, background 0.15s;
+  }}
+  .preset-btn:hover {{ border-color: var(--cyan); background: #10243b; }}
+  .preset-btn .pt {{ color: var(--cyan); font-weight: 600; display: block; margin-bottom: 2px; }}
+  .preset-btn .pq {{ color: var(--muted); display: block; font-size: 11px; }}
+  .clarify-box {{
+    margin-top: 10px; padding: 10px 12px; border-radius: 8px;
+    background: rgba(251, 191, 36, 0.12); border: 1px solid rgba(251, 191, 36, 0.5);
+    font-size: 13px; display: none;
+  }}
+  .clarify-box.show {{ display: block; }}
+  .stage-wrap {{
+    display: grid; grid-template-columns: minmax(420px, 560px) 1fr; gap: 14px; align-items: start;
+  }}
+  @media (max-width: 1320px) {{
+    .stage-wrap {{ grid-template-columns: 1fr; }}
+  }}
+  .canvas-box {{
+    position: relative; background: #06101b; border: 1px solid var(--border);
+    border-radius: 10px; padding: 10px;
+  }}
+  canvas#radar {{
+    width: 100%; height: auto; aspect-ratio: 1 / 1; display: block; border-radius: 6px;
+  }}
+  .hud-row {{
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 8px;
+  }}
+  .hud {{
+    background: #0a1829; border: 1px solid var(--border); border-radius: 6px;
+    padding: 6px 8px; text-align: center;
+  }}
+  .hud .k {{ font-size: 11px; color: var(--muted); }}
+  .hud .v {{ font-size: 15px; font-weight: 700; color: var(--text); margin-top: 2px; }}
+  .player-bar {{
+    display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px;
+  }}
+  .player-bar input[type="range"] {{ flex: 1; min-width: 120px; accent-color: var(--cyan); }}
+  .badge {{
+    display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: 12px; font-weight: 700;
+  }}
+  .b-pass {{ background: rgba(52, 211, 153, 0.16); color: var(--green); border: 1px solid rgba(52, 211, 153, 0.45); }}
+  .b-warn {{ background: rgba(251, 191, 36, 0.16); color: var(--amber); border: 1px solid rgba(251, 191, 36, 0.45); }}
+  .b-block {{ background: rgba(248, 113, 113, 0.16); color: var(--red); border: 1px solid rgba(248, 113, 113, 0.45); }}
+  .b-info {{ background: rgba(56, 189, 248, 0.16); color: var(--cyan); border: 1px solid rgba(56, 189, 248, 0.45); }}
+  .audit-grid {{
+    display: grid; grid-template-columns: 1fr 1fr; gap: 12px;
+  }}
+  @media (max-width: 900px) {{
+    .audit-grid {{ grid-template-columns: 1fr; }}
+  }}
+  .kv-list {{ font-size: 13px; display: flex; flex-direction: column; gap: 6px; }}
+  .kv-item b {{ color: var(--muted); font-weight: 600; }}
+  table.mtbl {{
+    width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 6px;
+  }}
+  table.mtbl th, table.mtbl td {{
+    padding: 6px 8px; border-bottom: 1px solid var(--border); text-align: left;
+  }}
+  table.mtbl th {{ color: var(--muted); font-weight: 600; }}
+  pre.card-pre {{
+    white-space: pre-wrap; font-family: inherit; font-size: 12px;
+    background: #091524; border: 1px solid var(--border); border-radius: 8px;
+    padding: 10px; color: #dbeafe; margin-top: 6px;
+  }}
+  .spinner {{
+    display: none; align-items: center; gap: 8px; margin-top: 10px;
+    font-size: 13px; color: var(--cyan);
+  }}
+  .spinner.show {{ display: flex; }}
+  .dot {{
+    width: 10px; height: 10px; border-radius: 50%; background: var(--cyan);
+    animation: pulse 0.9s infinite alternate;
+  }}
+  @keyframes pulse {{ from {{ opacity: 0.3; transform: scale(0.8); }} to {{ opacity: 1; transform: scale(1.2); }} }}
+  .legend {{
+    display: flex; flex-wrap: wrap; gap: 12px; font-size: 11px; color: var(--muted);
+    margin-top: 8px; align-items: center;
+  }}
+  .lg-dot {{ width: 9px; height: 9px; border-radius: 50%; display: inline-block; margin-right: 4px; }}
+  .empty-overlay {{
+    position: absolute; inset: 10px; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; text-align: center;
+    background: rgba(6, 16, 27, 0.82); border-radius: 6px; padding: 24px;
+    color: var(--muted); font-size: 14px;
+  }}
+  .empty-overlay.hidden {{ display: none; }}
+</style>
+</head>
+<body>
+<header>
+  <h1>多 USV 协同围捕 · <span>自由自然语言智能决策演示台</span></h1>
+  <div style="display:flex;gap:8px;align-items:center;">
+    <span class="pill" id="modePill">自包含主干 ship_code</span>
+    <button class="btn-secondary" id="exportBtn" style="display:none;" onclick="exportHtml()">导出离线 HTML</button>
+  </div>
+</header>
+
+<div class="layout">
+  <!-- 左侧输入与控制 -->
+  <div class="left-col">
+    <div class="card" id="inputCard">
+      <h2>任务下达与环境配置</h2>
+      <textarea id="missionInput" placeholder="输入自由中文围捕任务，例如：目标横穿过来，尽量省电，一分钟左右围住就行，安全第一"></textarea>
+      <div class="clarify-box" id="clarifyBox">
+        <div style="color:var(--amber);font-weight:700;margin-bottom:4px;">需要补充澄清：</div>
+        <div id="clarifyQuestion"></div>
+        <div style="margin-top:8px;display:flex;gap:6px;">
+          <input id="clarifyReply" type="text" placeholder="输入你的补充回答..." style="flex:1;background:#091524;color:var(--text);border:1px solid var(--border);border-radius:6px;padding:6px 8px;font-size:12px;" />
+          <button class="btn-secondary active" onclick="submitClarify()">补充并重跑</button>
+        </div>
+      </div>
+      <div class="controls-grid">
+        <label class="field">物理保真度
+          <select id="fidelitySel">
+            <option value="B2">B2（名义运动学）</option>
+            <option value="B3">B3（延迟+丢包+噪声）</option>
+          </select>
+        </label>
+        <label class="field">底层执行器
+          <select id="executorSel">
+            <option value="ideal">ideal（一阶运动学）</option>
+            <option value="pid_aw_lpf">pid_aw_lpf（Nomoto 抗饱和）</option>
+          </select>
+        </label>
+        <label class="field">目标场景
+          <select id="scenarioSel">
+            <option value="auto">auto（自动识别）</option>
+            <option value="straight">straight（直线逃逸）</option>
+            <option value="greedy">greedy（贪心躲避）</option>
+            <option value="cross">cross（侧向横穿）</option>
+          </select>
+        </label>
+        <label class="field">BO 优化预算
+          <input id="budgetInp" type="number" min="4" max="40" value="12" />
+        </label>
+      </div>
+      <button class="btn-primary" id="runBtn" onclick="runCurrent()">生成围捕策略并可视化演示</button>
+      <div class="spinner" id="spinner"><div class="dot"></div><span>正在解析语义、运行 0% FPR 证伪电池并执行闭环优化...</span></div>
+    </div>
+
+    <div class="card" id="presetCard">
+      <h2>一键体验典型场景</h2>
+      <div class="preset-list" id="presetList"></div>
+    </div>
+  </div>
+
+  <!-- 右侧动画舞台 + 4 阶段审计 -->
+  <div class="right-col">
+    <div class="card">
+      <h2>
+        <span>实时 2D 围捕仿真与策略评估</span>
+        <span id="overallBadge" class="badge b-info">等待任务</span>
+      </h2>
+      <div class="stage-wrap">
+        <div class="canvas-box">
+          <canvas id="radar" width="600" height="600"></canvas>
+          <div class="empty-overlay" id="emptyOverlay">
+            <div style="font-size:16px;color:var(--text);font-weight:700;margin-bottom:6px;" id="overlayTitle">准备就绪</div>
+            <div id="overlayDesc">在左侧输入自由中文围捕任务或点击内置示例，点击「生成围捕策略并可视化演示」即可自动播放围捕过程。</div>
+          </div>
+          <div class="hud-row">
+            <div class="hud"><div class="k">仿真时间</div><div class="v" id="hudT">0.0 s</div></div>
+            <div class="hud"><div class="k">实时最小间距</div><div class="v" id="hudSep">-</div></div>
+            <div class="hud"><div class="k">实时角间隙</div><div class="v" id="hudGap">-</div></div>
+            <div class="hud"><div class="k">捕获保持</div><div class="v" id="hudHold">0.0 / 3.0 s</div></div>
+          </div>
+          <div class="player-bar">
+            <button class="btn-secondary active" id="playBtn" onclick="togglePlay()">暂停</button>
+            <button class="btn-secondary" onclick="restartAnim()">重播</button>
+            <input type="range" id="scrubber" min="0" max="0" value="0" oninput="scrubTo(this.value)" />
+            <span id="speedBtns" style="display:flex;gap:4px;">
+              <button class="btn-secondary" data-spd="1" onclick="setSpeed(1)">1×</button>
+              <button class="btn-secondary active" data-spd="2" onclick="setSpeed(2)">2×</button>
+              <button class="btn-secondary" data-spd="4" onclick="setSpeed(4)">4×</button>
+              <button class="btn-secondary" data-spd="8" onclick="setSpeed(8)">8×</button>
+            </span>
+          </div>
+          <div class="player-bar" id="seedBar" style="margin-top:6px;"></div>
+          <div class="legend">
+            <span><i class="lg-dot" style="background:#38bdf8;"></i>USV-1</span>
+            <span><i class="lg-dot" style="background:#34d399;"></i>USV-2</span>
+            <span><i class="lg-dot" style="background:#a78bfa;"></i>USV-3</span>
+            <span><i class="lg-dot" style="background:#f87171;"></i>目标船（红虚圈=15m捕获圈，亮绿=已占扇区）</span>
+          </div>
+        </div>
+
+        <div style="display:flex;flex-direction:column;gap:12px;">
+          <div class="card" style="background:#0a1829;">
+            <h2>④ 规约确认卡（确定性中文反译）</h2>
+            <pre class="card-pre" id="confirmCard">暂无规约确认卡</pre>
+          </div>
+          <div class="card" style="background:#0a1829;">
+            <h2>⑤ 闭环指标达标对照</h2>
+            <div class="kv-list" id="solveHead" style="margin-bottom:6px;"></div>
+            <table class="mtbl" id="metricsTable">
+              <thead><tr><th>指标</th><th>实测均值</th><th>约束要求</th><th>判定</th></tr></thead>
+              <tbody><tr><td colspan="4" style="color:var(--muted);">尚未执行闭环求解</td></tr></tbody>
+            </table>
+            <div id="attribBox" style="margin-top:8px;font-size:12px;color:var(--muted);"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="audit-grid">
+      <div class="card">
+        <h2>① 语义解析（场景 + 标定解耦 CLARA）</h2>
+        <div class="kv-list" id="parsePanel"><span style="color:var(--muted);">等待运行</span></div>
+      </div>
+      <div class="card">
+        <h2>② 标定落地与静态物理门控 &amp; ③ 两级证伪防线</h2>
+        <div class="kv-list" id="gateVerifPanel"><span style="color:var(--muted);">等待运行</span></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const SERVER_MODE = {server_flag};
+const PRESETS = {presets_json};
+const INITIAL_PAYLOAD = {init_json};
+
+const CN_NAME = {{
+  capture_time: "捕获时间", min_pair_dist: "最小安全间距", sector_gap: "扇区角间隙",
+  path_length: "总航程", collision_steps: "碰撞步数", thrust_peak: "推力峰值", turn_time: "转向时间"
+}};
+const UNIT = {{
+  capture_time: "s", min_pair_dist: "m", sector_gap: "°",
+  path_length: "m", collision_steps: "步", thrust_peak: "°", turn_time: "s"
+}};
+const BETTER = {{
+  capture_time: "min", min_pair_dist: "max", sector_gap: "min",
+  path_length: "min", collision_steps: "min", thrust_peak: "min", turn_time: "min"
+}};
+const USV_COLORS = ["#38bdf8", "#34d399", "#a78bfa"];
+
+let currentPayload = null;
+let currentSeedIdx = 0;
+let frameIdx = 0;
+let playing = false;
+let speedMult = 2;
+let lastTs = 0;
+let accMs = 0;
+let pendingClarifyText = null;
+
+const canvas = document.getElementById("radar");
+const ctx = canvas.getContext("2d");
+
+function initUI() {{
+  if (!SERVER_MODE) {{
+    document.getElementById("modePill").textContent = "离线演示快照（单文件可回放）";
+    document.getElementById("runBtn").disabled = true;
+    document.getElementById("runBtn").textContent = "离线静态展示模式（请运行 python demo_visual.py 启动交互台）";
+    document.getElementById("presetCard").style.display = "none";
+  }} else {{
+    document.getElementById("exportBtn").style.display = "inline-block";
+    const list = document.getElementById("presetList");
+    PRESETS.forEach(([title, fid, exec, text]) => {{
+      const btn = document.createElement("button");
+      btn.className = "preset-btn";
+      btn.innerHTML = `<span class="pt">${{title}}</span><span class="pq">「${{text}}」</span>`;
+      btn.onclick = () => {{
+        document.getElementById("missionInput").value = text;
+        document.getElementById("fidelitySel").value = fid;
+        document.getElementById("executorSel").value = exec;
+        document.getElementById("scenarioSel").value = "auto";
+        pendingClarifyText = null;
+        document.getElementById("clarifyBox").classList.remove("show");
+        runCurrent();
+      }};
+      list.appendChild(btn);
+    }});
+  }}
+  if (INITIAL_PAYLOAD) {{
+    document.getElementById("missionInput").value = INITIAL_PAYLOAD.mission_text || "";
+    if (INITIAL_PAYLOAD.config) {{
+      document.getElementById("fidelitySel").value = INITIAL_PAYLOAD.config.fidelity || "B2";
+      document.getElementById("executorSel").value = INITIAL_PAYLOAD.config.executor || "ideal";
+      document.getElementById("scenarioSel").value = INITIAL_PAYLOAD.config.scenario || "auto";
+      document.getElementById("budgetInp").value = INITIAL_PAYLOAD.config.budget || 12;
+    }}
+    renderPayload(INITIAL_PAYLOAD);
+  }} else {{
+    drawBlankGrid();
+  }}
+  requestAnimationFrame(animLoop);
+}}
+
+async function runMissionText(text) {{
+  const btn = document.getElementById("runBtn");
+  const sp = document.getElementById("spinner");
+  btn.disabled = true;
+  sp.classList.add("show");
+  try {{
+    const body = {{
+      mission: text,
+      fidelity: document.getElementById("fidelitySel").value,
+      executor: document.getElementById("executorSel").value,
+      scenario: document.getElementById("scenarioSel").value,
+      budget: parseInt(document.getElementById("budgetInp").value || "12", 10),
+    }};
+    const res = await fetch("/api/run", {{
+      method: "POST",
+      headers: {{ "Content-Type": "application/json" }},
+      body: JSON.stringify(body),
+    }});
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || "请求失败");
+    renderPayload(data);
+  }} catch (err) {{
+    alert("运行出错：" + err.message);
+  }} finally {{
+    btn.disabled = false;
+    sp.classList.remove("show");
+  }}
+}}
+
+function runCurrent() {{
+  const text = document.getElementById("missionInput").value.trim();
+  if (!text) return;
+  pendingClarifyText = null;
+  document.getElementById("clarifyBox").classList.remove("show");
+  runMissionText(text);
+}}
+
+function submitClarify() {{
+  const reply = document.getElementById("clarifyReply").value.trim();
+  if (!reply || !pendingClarifyText) return;
+  const merged = pendingClarifyText + "（补充说明：" + reply + "）";
+  document.getElementById("missionInput").value = merged;
+  document.getElementById("clarifyReply").value = "";
+  pendingClarifyText = null;
+  document.getElementById("clarifyBox").classList.remove("show");
+  runMissionText(merged);
+}}
+
+async function exportHtml() {{
+  if (!currentPayload) return;
+  const res = await fetch("/api/export", {{ method: "POST" }});
+  const data = await res.json();
+  if (data.path) alert("已导出离线可回放演示页：\\n" + data.path);
+}}
+
+function fmtNum(v, d=2) {{
+  if (v === null || v === undefined || Number.isNaN(Number(v))) return "-";
+  const n = Number(v);
+  return Math.abs(n - Math.round(n)) < 1e-6 ? String(Math.round(n)) : n.toFixed(d).replace(/\\.?0+$/, "");
+}}
+
+function fmtMs(ms) {{
+  if (ms === null || ms === undefined) return "-";
+  const v = Number(ms);
+  return v >= 1000 ? (v / 1000).toFixed(2) + " s" : v.toFixed(1) + " ms";
+}}
+
+function renderPayload(payload) {{
+  currentPayload = payload;
+  const resp = payload.response || {{}};
+  const st = resp.status || "unknown";
+  const badge = document.getElementById("overallBadge");
+  const badgeMap = {{
+    solved: ["求解通过", "b-pass"],
+    solve_failed: ["上游通过 · 闭环未达标", "b-warn"],
+    verified_ready: ["上游认证通过", "b-info"],
+    infeasible: ["物理不可行 · 门控拦截", "b-block"],
+    unmeasurable: ["包含不可测项 · 显式拒识", "b-block"],
+    needs_clarification: ["任务歧义 · 需澄清", "b-warn"],
+    verification_failed: ["Tier-1 证伪拦截", "b-block"],
+  }};
+  const [btxt, bcls] = badgeMap[st] || [st, "b-info"];
+  badge.textContent = btxt;
+  badge.className = "badge " + bcls;
+
+  // Clarify box
+  const cbox = document.getElementById("clarifyBox");
+  if (st === "needs_clarification" && SERVER_MODE) {{
+    pendingClarifyText = payload.mission_text;
+    document.getElementById("clarifyQuestion").textContent = (resp.parse && resp.parse.clarification_question) || "请补充具体要求。";
+    cbox.classList.add("show");
+  }} else {{
+    cbox.classList.remove("show");
+  }}
+
+  // Panel 1: Parse
+  const p = resp.parse || {{}};
+  const sem = p.semantic_spec || {{}};
+  const cons = (sem.constraints || []).map(c => {{
+    const m = c.metric;
+    const sym = String(c.dir || "<=").startsWith("<") ? "≤" : "≥";
+    const thr = c.threshold !== undefined && c.threshold !== null ? `${{fmtNum(c.threshold)}} ${{UNIT[m] || ""}}` : `定性等级 ${{c.level || "medium"}}`;
+    return `${{CN_NAME[m] || m}} ${{c.threshold != null ? sym + " " : ""}}${{thr}}`;
+  }}).join("；") || "无";
+  const unm = (sem.unmeasurable || []).map(u => typeof u === "string" ? u : (u.raw_text || "")).filter(Boolean).join("；");
+  const t = resp.timings_ms || {{}};
+  document.getElementById("parsePanel").innerHTML = `
+    <div class="kv-item"><b>分类状态：</b>${{p.status || "-"}} ｜ <b>目标场景：</b>${{p.scenario || "-"}}（${{p.scenario_source || "-"}}）</div>
+    <div class="kv-item"><b>解析说明：</b>${{p.reason || "-"}}</div>
+    <div class="kv-item"><b>抽取约束：</b>${{cons}}</div>
+    <div class="kv-item"><b>优先级序：</b>${{(sem.priority || []).map(m => CN_NAME[m] || m).join(" > ") || "-"}}</div>
+    ${{unm ? `<div class="kv-item" style="color:var(--red);"><b>不可测拒识：</b>${{unm}}</div>` : ""}}
+    ${{p.clarification_question ? `<div class="kv-item" style="color:var(--amber);"><b>澄清追问：</b>${{p.clarification_question}}</div>` : ""}}
+    <div class="kv-item"><b>阶段耗时：</b>总计 ${{fmtMs(t.total)}}（解析 ${{fmtMs(t.parse)}} | 门控 ${{fmtMs(t.grounding)}} | 证伪 ${{fmtMs(t.verification)}} | 求解 ${{fmtMs(t.solve)}}）</div>
+  `;
+
+  // Panel 2 & 3: Grounding + Verification
+  const g = resp.grounding;
+  const v = resp.verification;
+  let gvHtml = "";
+  if (g) {{
+    const rep = g.static_report || {{}};
+    const rate = rep.joint_rate != null ? (Number(rep.joint_rate) * 100).toFixed(1) + "%" : "-";
+    gvHtml += `<div class="kv-item"><b>② 标定门控：</b>${{g.status}}（${{g.feasible ? "物理可行" : "不可行拦截"}}）｜ 样本命中 ${{rep.joint_hits ?? "-"}} / ${{rep.total_feasible_samples ?? "-"}}（${{rate}}）</div>`;
+    if (g.gap_summary) gvHtml += `<div class="kv-item" style="color:var(--red);"><b>缺口诊断：</b>${{g.gap_summary}}</div>`;
+  }} else {{
+    gvHtml += `<div class="kv-item" style="color:var(--muted);">② 标定门控：上游提前拦截，未进入（0 仿真开销）</div>`;
+  }}
+  if (v) {{
+    const bg = v.binding_gate || {{}};
+    const t1 = v.tier1_report || {{}};
+    gvHtml += `<div class="kv-item"><b>③ Binding Gate：</b>${{bg.consistent ? "绑定一致" : "存在偏差（降级）"}} ｜ <b>Tier-1 证伪电池：</b><span style="color:${{t1.flagged ? "var(--red)" : "var(--green)"}};font-weight:700;">${{t1.flagged ? "FLAGGED" : "PASS"}}</span>（${{fmtMs(t1.ms)}}）</div>`;
+    if (t1.convictions && t1.convictions.length) {{
+      gvHtml += `<div class="kv-item" style="color:var(--red);"><b>反证详情：</b>${{t1.convictions.map(x => `[${{x.class}}] ${{x.detail}}`).join("；")}}</div>`;
+    }}
+  }}
+  document.getElementById("gateVerifPanel").innerHTML = gvHtml;
+
+  // Panel 4: Confirmation card
+  document.getElementById("confirmCard").textContent = resp.confirmation_card || "（任务未通过门控/解析，未生成确认卡）";
+
+  // Panel 5: Downstream metrics
+  const dn = resp.downstream;
+  const tbody = document.querySelector("#metricsTable tbody");
+  const headEl = document.getElementById("solveHead");
+  const attrEl = document.getElementById("attribBox");
+  if (dn && dn.metrics) {{
+    headEl.innerHTML = `<div class="kv-item"><b>最优策略：</b><span style="color:var(--cyan);font-weight:700;">${{dn.best_strategy}}</span> ｜ <b>累计评估：</b>${{dn.total_evals ?? "-"}} 次 ｜ <b>全程捕获：</b>${{dn.metrics.captured ? "是" : "否"}}</div>`;
+    const thrs = (g && g.thresholds) || {{}};
+    const order = ["capture_time", "min_pair_dist", "sector_gap", "path_length", "collision_steps"];
+    tbody.innerHTML = order.map(k => {{
+      const val = dn.metrics[k];
+      if (val === undefined) return "";
+      const thr = thrs[k];
+      let req = "—", statusCell = `<span style="color:var(--muted);">观测</span>`;
+      if (thr !== undefined) {{
+        const sym = BETTER[k] === "min" ? "≤" : "≥";
+        req = `${{sym}} ${{fmtNum(thr)}} ${{UNIT[k]}}`;
+        const ok = BETTER[k] === "min" ? Number(val) <= Number(thr) + 1e-6 : Number(val) >= Number(thr) - 1e-6;
+        statusCell = ok ? `<span style="color:var(--green);font-weight:700;">PASS</span>` : `<span style="color:var(--red);font-weight:700;">FAIL</span>`;
+      }}
+      return `<tr><td>${{CN_NAME[k]}}</td><td><b>${{fmtNum(val)}} ${{UNIT[k]}}</b></td><td>${{req}}</td><td>${{statusCell}}</td></tr>`;
+    }}).join("");
+    const att = dn.attribution;
+    attrEl.textContent = att && typeof att === "object"
+      ? `归因：根因=${{att.root_cause || "无"}} | 卡点=${{att.stuck_metric || "无"}} | 建议=${{att.recommended_action || "无"}}`
+      : "";
+  }} else {{
+    headEl.innerHTML = "";
+    tbody.innerHTML = `<tr><td colspan="4" style="color:var(--muted);">未进入下游闭环求解（${{btxt}}）</td></tr>`;
+    attrEl.textContent = "";
+  }}
+
+  // Replays
+  const replays = payload.replays || [];
+  const seedBar = document.getElementById("seedBar");
+  seedBar.innerHTML = "";
+  const overlay = document.getElementById("emptyOverlay");
+  if (replays.length > 0 && replays[0].frames && replays[0].frames.length > 0) {{
+    overlay.classList.add("hidden");
+    replays.forEach((rp, idx) => {{
+      const b = document.createElement("button");
+      b.className = "btn-secondary" + (idx === 0 ? " active" : "");
+      b.textContent = `Seed ${{rp.seed}} (${{rp.captured ? rp.capture_time + "s" : "未捕获"}})`;
+      b.onclick = () => selectSeed(idx);
+      seedBar.appendChild(b);
+    }});
+    selectSeed(0);
+  }} else {{
+    playing = false;
+    drawBlankGrid();
+    overlay.classList.remove("hidden");
+    document.getElementById("overlayTitle").textContent = btxt;
+    document.getElementById("overlayDesc").textContent = resp.user_summary || "本次运行在进入闭环仿真前已安全终止。";
+    document.getElementById("scrubber").max = 0;
+    document.getElementById("scrubber").value = 0;
+  }}
+}}
+
+function selectSeed(idx) {{
+  currentSeedIdx = idx;
+  frameIdx = 0;
+  accMs = 0;
+  playing = true;
+  document.getElementById("playBtn").textContent = "暂停";
+  const btns = document.querySelectorAll("#seedBar button");
+  btns.forEach((b, i) => b.classList.toggle("active", i === idx));
+  const rp = currentPayload.replays[idx];
+  const sc = document.getElementById("scrubber");
+  sc.max = Math.max(0, rp.frames.length - 1);
+  sc.value = 0;
+  drawCurrentFrame();
+}}
+
+function togglePlay() {{
+  if (!currentPayload || !(currentPayload.replays || []).length) return;
+  const rp = currentPayload.replays[currentSeedIdx];
+  if (!playing && frameIdx >= rp.frames.length - 1) frameIdx = 0;
+  playing = !playing;
+  document.getElementById("playBtn").textContent = playing ? "暂停" : "播放";
+}}
+
+function restartAnim() {{
+  if (!currentPayload || !(currentPayload.replays || []).length) return;
+  frameIdx = 0; accMs = 0; playing = true;
+  document.getElementById("playBtn").textContent = "暂停";
+  drawCurrentFrame();
+}}
+
+function scrubTo(val) {{
+  if (!currentPayload || !(currentPayload.replays || []).length) return;
+  frameIdx = Math.max(0, Math.min(parseInt(val, 10) || 0, currentPayload.replays[currentSeedIdx].frames.length - 1));
+  drawCurrentFrame();
+}}
+
+function setSpeed(s) {{
+  speedMult = s;
+  document.querySelectorAll("#speedBtns button").forEach(b => b.classList.toggle("active", Number(b.dataset.spd) === s));
+}}
+
+function animLoop(ts) {{
+  if (!lastTs) lastTs = ts;
+  const dtMs = Math.min(100, ts - lastTs);
+  lastTs = ts;
+  if (playing && currentPayload && (currentPayload.replays || []).length) {{
+    const rp = currentPayload.replays[currentSeedIdx];
+    const stepMs = 200 / speedMult;  // 0.2s sim frame
+    accMs += dtMs;
+    while (accMs >= stepMs) {{
+      accMs -= stepMs;
+      if (frameIdx < rp.frames.length - 1) {{
+        frameIdx++;
+      }} else {{
+        playing = false;
+        document.getElementById("playBtn").textContent = "重播";
+        break;
+      }}
+    }}
+    document.getElementById("scrubber").value = frameIdx;
+    drawCurrentFrame();
+  }}
+  requestAnimationFrame(animLoop);
+}}
+
+function drawBlankGrid() {{
+  const W = canvas.width, H = canvas.height;
+  ctx.fillStyle = "#06101b";
+  ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = "rgba(56, 189, 248, 0.12)";
+  ctx.lineWidth = 1;
+  for (let i = 0; i <= 150; i += 15) {{
+    const p = (i / 150) * W;
+    ctx.beginPath(); ctx.moveTo(p, 0); ctx.lineTo(p, H); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(0, p); ctx.lineTo(W, p); ctx.stroke();
+  }}
+}}
+
+function toPx(x, y, world) {{
+  const pad = 26;
+  const W = canvas.width - 2 * pad;
+  const H = canvas.height - 2 * pad;
+  const [x0, x1, y0, y1] = world;
+  const px = pad + ((x - x0) / (x1 - x0)) * W;
+  const py = canvas.height - pad - ((y - y0) / (y1 - y0)) * H;
+  return [px, py];
+}}
+
+function drawBoat(px, py, headingRad, color, label, isTarget=false) {{
+  ctx.save();
+  ctx.translate(px, py);
+  // canvas Y points down so negate heading
+  ctx.rotate(-headingRad);
+  ctx.beginPath();
+  if (isTarget) {{
+    ctx.moveTo(11, 0); ctx.lineTo(-8, -7); ctx.lineTo(-5, 0); ctx.lineTo(-8, 7);
+  }} else {{
+    ctx.moveTo(10, 0); ctx.lineTo(-7, -6); ctx.lineTo(-4, 0); ctx.lineTo(-7, 6);
+  }}
+  ctx.closePath();
+  ctx.fillStyle = color;
+  ctx.fill();
+  ctx.strokeStyle = "#ffffff";
+  ctx.lineWidth = 1.2;
+  ctx.stroke();
+  ctx.restore();
+
+  ctx.fillStyle = color;
+  ctx.font = "bold 11px sans-serif";
+  ctx.fillText(label, px + 10, py - 8);
+}}
+
+function drawCurrentFrame() {{
+  const rp = currentPayload.replays[currentSeedIdx];
+  const frames = rp.frames;
+  const fr = frames[frameIdx];
+  const world = rp.world || [0, 150, 0, 150];
+  const scale = (canvas.width - 52) / (world[1] - world[0]);
+
+  // Background + grid
+  ctx.fillStyle = "#06101b";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  const [bx0, by1] = toPx(world[0], world[2], world);
+  const [bx1, by0] = toPx(world[1], world[3], world);
+  ctx.strokeStyle = "rgba(56, 189, 248, 0.10)";
+  ctx.lineWidth = 1;
+  for (let g = 0; g <= 150; g += 15) {{
+    const [gx] = toPx(g, 0, world);
+    const [, gy] = toPx(0, g, world);
+    ctx.beginPath(); ctx.moveTo(gx, by0); ctx.lineTo(gx, by1); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(bx0, gy); ctx.lineTo(bx1, gy); ctx.stroke();
+  }}
+  ctx.strokeStyle = "rgba(56, 189, 248, 0.35)";
+  ctx.strokeRect(bx0, by0, bx1 - bx0, by1 - by0);
+
+  // Target capture circle + 4 sectors
+  const [tx, ty] = toPx(fr.tg.x, fr.tg.y, world);
+  const capR = (rp.capture_r || 15.0) * scale;
+  const nSec = rp.capture_sectors || 4;
+  const occSet = new Set(fr.occ || []);
+  for (let s = 0; s < nSec; s++) {{
+    // env.sectors(): idx = int((ang + pi)/(2*pi)*n) -> math angle from -pi + s*(2pi/n)
+    const a0 = -Math.PI + (s * 2 * Math.PI) / nSec;
+    const a1 = -Math.PI + ((s + 1) * 2 * Math.PI) / nSec;
+    // canvas angles are negated and anticlockwise
+    ctx.beginPath();
+    ctx.moveTo(tx, ty);
+    ctx.arc(tx, ty, capR, -a0, -a1, true);
+    ctx.closePath();
+    ctx.fillStyle = occSet.has(s) ? "rgba(52, 211, 153, 0.22)" : "rgba(248, 113, 113, 0.05)";
+    ctx.fill();
+    ctx.strokeStyle = occSet.has(s) ? "rgba(52, 211, 153, 0.5)" : "rgba(248, 113, 113, 0.2)";
+    ctx.lineWidth = 1;
+    ctx.stroke();
+  }}
+  ctx.save();
+  ctx.setLineDash([5, 4]);
+  ctx.beginPath(); ctx.arc(tx, ty, capR, 0, Math.PI * 2);
+  ctx.strokeStyle = fr.captured ? "#34d399" : "rgba(248, 113, 113, 0.7)";
+  ctx.lineWidth = 1.6;
+  ctx.stroke();
+  ctx.restore();
+
+  // Trails (Target + 3 USVs)
+  ctx.beginPath();
+  for (let i = 0; i <= frameIdx; i++) {{
+    const [px, py] = toPx(frames[i].tg.x, frames[i].tg.y, world);
+    if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+  }}
+  ctx.strokeStyle = "rgba(248, 113, 113, 0.55)";
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  fr.usvs.forEach((u, ui) => {{
+    ctx.beginPath();
+    for (let i = 0; i <= frameIdx; i++) {{
+      const fu = frames[i].usvs[ui];
+      const [px, py] = toPx(fu.x, fu.y, world);
+      if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    }}
+    ctx.strokeStyle = USV_COLORS[ui % USV_COLORS.length] + "88";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  }});
+
+  // Pairwise distance lines (warn if < 3.5m)
+  for (let i = 0; i < fr.usvs.length; i++) {{
+    for (let j = i + 1; j < fr.usvs.length; j++) {{
+      const u1 = fr.usvs[i], u2 = fr.usvs[j];
+      const d = Math.hypot(u1.x - u2.x, u1.y - u2.y);
+      if (d < 18) {{
+        const [x1, y1] = toPx(u1.x, u1.y, world);
+        const [x2, y2] = toPx(u2.x, u2.y, world);
+        ctx.save();
+        ctx.setLineDash([3, 3]);
+        ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2);
+        ctx.strokeStyle = d < 3.0 ? "#f87171" : "rgba(255,255,255,0.22)";
+        ctx.lineWidth = d < 3.0 ? 2 : 1;
+        ctx.stroke();
+        ctx.restore();
+      }}
+    }}
+  }}
+
+  // Draw vessels
+  drawBoat(tx, ty, fr.tg.h, "#f87171", "Target", true);
+  fr.usvs.forEach((u, ui) => {{
+    const [ux, uy] = toPx(u.x, u.y, world);
+    drawBoat(ux, uy, u.h, USV_COLORS[ui % USV_COLORS.length], `U${{u.id}}`, false);
+  }});
+
+  // Capture banner on canvas
+  if (fr.captured) {{
+    ctx.fillStyle = "rgba(16, 185, 129, 0.90)";
+    ctx.fillRect(canvas.width / 2 - 110, 34, 220, 30);
+    ctx.fillStyle = "#042f2e";
+    ctx.font = "bold 14px sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(`围捕成功！耗时 ${{fr.t.toFixed(1)}} s`, canvas.width / 2, 54);
+    ctx.textAlign = "left";
+  }}
+
+  // Update HUD
+  document.getElementById("hudT").textContent = fr.t.toFixed(1) + " s";
+  document.getElementById("hudSep").textContent = fr.min_sep.toFixed(2) + " m";
+  document.getElementById("hudSep").style.color = fr.min_sep < 2.5 ? "var(--red)" : "var(--text)";
+  document.getElementById("hudGap").textContent = fr.gap.toFixed(1) + "°";
+  const holdMax = rp.capture_hold || 3.0;
+  document.getElementById("hudHold").textContent = `${{Math.min(fr.hold, holdMax).toFixed(1)}} / ${{holdMax.toFixed(1)}} s`;
+  document.getElementById("hudHold").style.color = fr.captured ? "var(--green)" : "var(--amber)";
+}}
+
+initUI();
+</script>
+</body>
+</html>"""
+
+
+def _find_free_port(preferred=8765):
+    for port in (preferred, preferred + 1, preferred + 2, 0):
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+            try:
+                s.bind(("127.0.0.1", port))
+                return s.getsockname()[1]
+            except OSError:
+                continue
+    return 0
+
+
+def _serve_interactive(port=8765, open_browser=True, initial_payload=None):
+    state = {"last_payload": initial_payload}
+    page_html = _html_template(initial_payload=initial_payload, interactive_server=True).encode("utf-8")
+
+    class Handler(BaseHTTPRequestHandler):
+        def log_message(self, fmt, *args):
+            pass
+
+        def _send(self, code, content_type, data):
+            self.send_response(code)
+            self.send_header("Content-Type", content_type)
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+
+        def do_GET(self):
+            if self.path in ("/", "/index.html"):
+                self._send(200, "text/html; charset=utf-8", page_html)
+            else:
+                self._send(404, "text/plain; charset=utf-8", b"Not Found")
+
+        def do_POST(self):
+            length = int(self.headers.get("Content-Length", "0") or 0)
+            raw = self.rfile.read(length) if length > 0 else b"{}"
+            if self.path == "/api/run":
+                try:
+                    req = json.loads(raw.decode("utf-8"))
+                    mission = str(req.get("mission", "")).strip()
+                    fidelity = str(req.get("fidelity", "B2"))
+                    executor = str(req.get("executor", "ideal"))
+                    scn = req.get("scenario")
+                    if scn in (None, "", "auto"):
+                        scn = None
+                    budget = max(4, min(40, int(req.get("budget", 12))))
+                    print(f"[VisualDemo] 运行任务 ({fidelity}/{executor}, budget={budget}): {mission}")
+                    payload = run_with_replay(
+                        mission, fidelity=fidelity, executor=executor,
+                        scenario=scn, bo_budget=budget, eval_seeds=(0, 1, 2), solve=True,
+                    )
+                    state["last_payload"] = payload
+                    data = json.dumps(payload, ensure_ascii=False, default=str).encode("utf-8")
+                    self._send(200, "application/json; charset=utf-8", data)
+                except Exception as exc:
+                    err = json.dumps({"error": str(exc)}, ensure_ascii=False).encode("utf-8")
+                    self._send(500, "application/json; charset=utf-8", err)
+            elif self.path == "/api/export":
+                if not state["last_payload"]:
+                    self._send(400, "application/json; charset=utf-8", b'{"error":"no payload"}')
+                    return
+                out_path = os.path.join(config.OUTPUTS_DIR, "visual_demo_export.html")
+                html = _html_template(initial_payload=state["last_payload"], interactive_server=False)
+                with open(out_path, "w", encoding="utf-8") as fh:
+                    fh.write(html)
+                resp = json.dumps({"path": out_path}, ensure_ascii=False).encode("utf-8")
+                self._send(200, "application/json; charset=utf-8", resp)
+            else:
+                self._send(404, "application/json; charset=utf-8", b'{"error":"not found"}')
+
+    real_port = _find_free_port(port)
+    server = ThreadingHTTPServer(("127.0.0.1", real_port), Handler)
+    url = f"http://127.0.0.1:{real_port}/"
+    print("=" * 72)
+    print(f"  USV 可视化演示台已启动：{url}")
+    print("  在浏览器中输入自由中文即可生成策略并实时播放 2D 围捕动画。")
+    print("  按 Ctrl+C 停止服务。")
+    print("=" * 72)
+    if open_browser:
+        threading.Timer(0.5, lambda: webbrowser.open(url)).start()
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        print("\n演示服务已关闭。")
+    finally:
+        server.server_close()
+
+
+def _build_parser():
+    cli = argparse.ArgumentParser(
+        description="多 USV 协同围捕可视化演示：生成策略并自动弹出浏览器 2D 雷达动画界面")
+    cli.add_argument("mission", nargs="?", default=None,
+                     help="可选：单次运行一句自由中文任务并直接生成离线可视化网页打开（省略则启动交互式 Web 演示台）")
+    cli.add_argument("--fidelity", choices=("B2", "B3"), default="B2")
+    cli.add_argument("--executor", choices=("ideal", "pid_aw_lpf"), default="ideal")
+    cli.add_argument("--scenario", choices=config.SCENARIOS, default=None)
+    cli.add_argument("--budget", type=int, default=12)
+    cli.add_argument("--seeds", default="0,1,2")
+    cli.add_argument("--port", type=int, default=8765, help="交互式 Web 演示台端口（默认 8765）")
+    cli.add_argument("--out", default=None, help="单次模式输出 HTML 路径（默认 results/visual_demo.html）")
+    cli.add_argument("--no-browser", action="store_true", help="生成/启动时不自动弹出浏览器")
+    return cli
+
+
+def main():
+    args = _build_parser().parse_args()
+    if args.mission:
+        seeds = _parse_seeds(args.seeds)
+        print(f"正在生成策略并录制 2D 闭环轨迹：{args.mission}")
+        payload = run_with_replay(
+            args.mission,
+            fidelity=args.fidelity,
+            executor=args.executor,
+            scenario=args.scenario,
+            bo_budget=args.budget,
+            eval_seeds=seeds,
+            solve=True,
+        )
+        out_path = args.out or os.path.join(config.OUTPUTS_DIR, "visual_demo.html")
+        os.makedirs(os.path.dirname(os.path.abspath(out_path)), exist_ok=True)
+        html = _html_template(initial_payload=payload, interactive_server=False)
+        with open(out_path, "w", encoding="utf-8") as fh:
+            fh.write(html)
+        st = payload["response"].get("status")
+        n_frames = len(payload["replays"][0]["frames"]) if payload["replays"] else 0
+        print(f"完成！状态={st} | 已录制 {len(payload['replays'])} 个种子（Seed 0 共 {n_frames} 帧）")
+        print(f"离线可视化演示页：{out_path}")
+        if not args.no_browser:
+            webbrowser.open("file:///" + os.path.abspath(out_path).replace("\\", "/"))
+        return 0
+
+    _serve_interactive(port=args.port, open_browser=not args.no_browser)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -135,7 +135,8 @@ def _controllers_summary(executors):
 # ----------------------------------------------------------------------
 def rollout(scenario, seed, params, strategy="sector_lock",
             fidelity="B2", executor="ideal", T=config.T_SIM,
-            ctrl_params=None, kt=None, disturbance=None, noise_std=None):
+            ctrl_params=None, kt=None, disturbance=None, noise_std=None,
+            record_frames=False, frame_every_s=0.2):
     """运行单个围捕 episode 并返回完整指标字典。
 
     参数：
@@ -227,6 +228,37 @@ def rollout(scenario, seed, params, strategy="sector_lock",
 
     steps_per_dec = max(1, int(round(
         float(sim.get("decide_every", DECIDE_EVERY)) / dt)))
+    frame_stride = max(1, int(round(float(frame_every_s) / dt)))
+    frames = []
+
+    def _capture_frame():
+        frames.append({
+            "t": round(float(env.t), 2),
+            "usvs": [
+                {
+                    "id": int(u.uid),
+                    "x": round(float(u.x), 2),
+                    "y": round(float(u.y), 2),
+                    "h": round(float(u.heading), 3),
+                    "v": round(float(u.v), 2),
+                }
+                for u in env.usvs
+            ],
+            "tg": {
+                "x": round(float(env.target.x), 2),
+                "y": round(float(env.target.y), 2),
+                "h": round(float(env.target.heading), 3),
+                "v": round(float(env.target.v), 2),
+            },
+            "occ": sorted(int(s) for s in env.sectors()),
+            "hold": round(float(env.hold), 2),
+            "min_sep": round(float(env.min_pair_dist()), 2),
+            "gap": round(float(_sector_gap(env.usvs, env.target)), 1),
+            "captured": bool(env.captured),
+        })
+
+    if record_frames:
+        _capture_frame()
 
     def _step_pid():
         for u in env.usvs:
@@ -347,6 +379,9 @@ def rollout(scenario, seed, params, strategy="sector_lock",
                 last_gap = gap
                 valid_gaps.append(gap)
 
+            if record_frames and (env.step_idx % frame_stride == 0 or env.captured or env.t >= T - 1e-9):
+                _capture_frame()
+
             if env.captured or env.t >= T - 1e-9:
                 break
 
@@ -388,4 +423,10 @@ def rollout(scenario, seed, params, strategy="sector_lock",
         "executor": str(executor),
         "strategy": str(strategy),
     }
+    if record_frames:
+        out["frames"] = frames
+        out["world"] = [float(v) for v in env.bounds]
+        out["capture_r"] = float(sim["capture_r"])
+        out["capture_sectors"] = int(sim["capture_sectors"])
+        out["capture_hold"] = float(sim["capture_hold"])
     return out
