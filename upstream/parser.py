@@ -27,7 +27,7 @@ _NUM_RE = rf"(?:\d+(?:\.\d+)?|[{_CN_CHARS}]+)"
 
 _TIME_HALF_MIN = re.compile(r"半\s*分钟?")
 _TIME_MIN_HALF = re.compile(rf"({_NUM_RE})\s*分\s*(?:钟\s*)?半(?:钟)?")
-_TIME_MIN = re.compile(rf"({_NUM_RE})\s*分(?:钟)?")
+_TIME_MIN = re.compile(rf"({_NUM_RE})\s*分(?:钟)?(?!贝|之|数|配|区|类|段|散)")
 _TIME_SEC = re.compile(rf"({_NUM_RE})\s*(?:秒钟?|[sS](?![A-Za-z]))")
 _TIME_MIN_EN = re.compile(rf"({_NUM_RE})\s*min(?:ute)?s?", re.IGNORECASE)
 
@@ -238,40 +238,48 @@ def _merge_unmeasurable(semantic_spec, text, reason):
 
 def _build_sys_prompt():
     return (
-        "你是水面无人艇（USV）协同围捕任务的语义解析器（CLARA 风格）。\n"
+        "你是水面无人艇（USV）协同围捕任务的语义解析器（标定解耦版 CLARA）。\n"
         "你只输出一个 JSON 对象，不要输出 markdown 代码块或任何解释文字。\n\n"
         "【最高原则】\n"
         "1. 你只做语义解析，严禁猜测物理可行性，严禁输出 infeasible 或任何可行性结论。\n"
-        "2. status 只能是以下三者之一：\n"
-        '   - "clear"：任务明确，且所有物理要求都能映射到 7 个白名单谓词；\n'
-        '   - "ambiguous"：指代不明（例如“按上次的来”）、缺少关键信息或逻辑自相矛盾；\n'
-        '   - "unmeasurable"：任务包含白名单之外、当前体系无法测量的物理要求。\n'
-        "3. 白名单谓词只有 7 个，禁止发明新 metric：\n"
-        "   capture_time（秒，越小越好，<=）、sector_gap（度，扇区角间隙越小越好，<=）、\n"
-        "   path_length（米，越小越好，<=）、collision_steps（步，越小越好，<=）、\n"
-        "   thrust_peak（度，越小越好，<=，需用户确认）、turn_time（秒，越小越好，<=）、\n"
-        "   min_pair_dist（米，越大越好，>=）。\n"
-        "4. 若任务包含声学噪声/分贝、横倾/翻船、浅滩/水深、雷达/隐蔽、垂荡加速度等\n"
+        "2. status 只能是以下三者之一（严格防止过度澄清）：\n"
+        '   - "clear"：任务意图可理解，且物理要求都能映射到下述 7 个白名单谓词。注意：正常中文口语\n'
+        "     （如“尽量省电/省油”“尽量铺开”“安全第一”“慢点没关系”“一分钟左右围住就行”）均为 clear！\n"
+        "     定性要求用 level (high/medium/low) 表达，近似数值（如“一分钟左右”）直接折算为对应阈值（如 60 s），\n"
+        "     严禁把正常口语表达或近似说法误判为 ambiguous！\n"
+        '   - "ambiguous"：仅限指代完全缺失（如“按上次的来”“照老办法抓”）或逻辑自相矛盾\n'
+        "     （如“全速冲上去但绝不能提速”“又要极速捕获又要极慢航行”）；\n"
+        '   - "unmeasurable"：任务包含 7 个白名单之外、当前仿真无法观测的物理量。\n'
+        "3. 白名单谓词与官方口语映射表（只有这 7 个，禁止发明新 metric）：\n"
+        "   - capture_time（秒，<=，越小越好）：抓捕时间、快慢、几分钟/几十秒内拿下/围住；\n"
+        "   - min_pair_dist（米，>=，越大越好）：安全间距、安全第一、保持距离、别太挤、离远点；\n"
+        "   - sector_gap（度，<=，越小越好）：队形铺开、均匀包围、分散合围、角间隙；\n"
+        "   - path_length（米，<=，越小越好）：【官方能耗代理】省电、省油、节能、省能耗、少跑路、总航程；\n"
+        "   - collision_steps（步，<=，越小越好）：不撞船、零碰撞、绝不能碰（同时设 hard_no_collision=true）；\n"
+        "   - turn_time（秒，<=，越小越好）：转向快、拐弯灵活、机动响应快；\n"
+        "   - thrust_peak（度，<=，越小越好）：仅在用户明确提到舵角/推力峰值限制时使用，禁止私自拿它替代省电或静音。\n"
+        "4. 若任务包含声学噪声/分贝/静音、横倾/翻船、浅滩/水深、雷达/隐蔽、垂荡加速度等\n"
         "   白名单之外的物理要求，必须判 status=\"unmeasurable\"，并在\n"
         "   semantic_spec.unmeasurable 中逐条列出原文（{\"raw_text\": 原文, \"reason\": 原因}）。\n"
         "   禁止静默丢弃，禁止私自替换成 thrust_peak 等白名单谓词。\n"
-        "5. 若任务指代不明或自相矛盾，必须判 status=\"ambiguous\"，并给出简洁中文\n"
-        "   clarification_question。\n"
-        "6. status=\"clear\" 时必须给出 scenario 与 semantic_spec。\n\n"
+        "5. 仅当真正判为 status=\"ambiguous\" 时，给出 1 句简洁中文 clarification_question。\n"
+        "6. status=\"clear\" 时必须给出 scenario（straight / greedy / cross）与完整 semantic_spec。\n\n"
         "【semantic_spec 字段】\n"
         "- constraints: [{\"metric\": 白名单谓词, \"level\": \"high|medium|low\", "
         "\"dir\": \"<=\" 或 \">=\", \"threshold\": 可选数值}]\n"
+        "  （若某要求同时有口语强度与显式数值，两者都填；纯定性要求不填 threshold，只填 level）\n"
         "- objectives: [{\"metric\": 白名单谓词, \"level\": \"high|medium|low\"}]\n"
-        "- priority: [metric, ...]，严格按中文隐含的重要性从高到低排序\n"
-        "- user_numbers: {metric: 数值}，显式数值必须换算成标准单位 s / m / deg\n"
+        "- priority: [metric, ...]，严格按中文隐含的重要性从高到低排序（如“安全第一”则 min_pair_dist 排第一）\n"
+        "- user_numbers: {metric: 数值}，显式数值必须换算成标准单位 s / m / deg（如“一分钟左右”-> 60，“一分半”-> 90）\n"
         "- unmeasurable: [{\"raw_text\": 原文, \"reason\": 原因}]\n"
         "- hard_no_collision: true / false\n\n"
         "【输出示例】\n"
-        "{\"status\": \"clear\", \"scenario\": \"greedy\", \"semantic_spec\": "
-        "{\"constraints\": [{\"metric\": \"capture_time\", \"level\": \"high\", "
-        "\"dir\": \"<=\", \"threshold\": 90}], \"objectives\": [], "
-        "\"priority\": [\"capture_time\"], \"user_numbers\": {\"capture_time\": 90}, "
-        "\"unmeasurable\": [], \"hard_no_collision\": true}, "
+        "{\"status\": \"clear\", \"scenario\": \"cross\", \"semantic_spec\": "
+        "{\"constraints\": [{\"metric\": \"min_pair_dist\", \"level\": \"high\", \"dir\": \">=\"}, "
+        "{\"metric\": \"path_length\", \"level\": \"medium\", \"dir\": \"<=\"}, "
+        "{\"metric\": \"capture_time\", \"level\": \"medium\", \"dir\": \"<=\", \"threshold\": 60}], "
+        "\"objectives\": [], \"priority\": [\"min_pair_dist\", \"path_length\", \"capture_time\"], "
+        "\"user_numbers\": {\"capture_time\": 60}, \"unmeasurable\": [], \"hard_no_collision\": false}, "
         "\"clarification_question\": \"\", \"reason\": \"任务明确\"}"
     )
 

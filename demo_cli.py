@@ -341,6 +341,7 @@ def _print_help():
     print("  /budget <数字>        -> 调整下游 BO 优化预算（如 /budget 15）")
     print("  /solve on|off         -> 开启/关闭下游闭环求解（off 为极速纯上游体验）")
     print("  /verbose on|off       -> 开启/关闭详细原始 JSON 输出")
+    print("  /new                  -> 放弃当前待澄清对话，重新输入新任务")
     print("  /status               -> 查看当前会话配置")
     print("  /help                 -> 显示本帮助")
     print("  exit / quit / q / 退出 -> 退出程序")
@@ -469,10 +470,15 @@ def main():
     _print_examples()
     print("\n提示：直接输入中文任务，或输入 1~5 试跑示例；输入 /help 查看切换 B2/B3 等命令；输入 q 退出。")
 
+    pending_mission = None
+
     while True:
         scn_tag = state["scenario"] or "auto"
         solve_tag = f"solve:{state['budget']}" if state["solve"] else "no-solve"
-        prompt = f"\n[{state['fidelity']}|{state['executor']}|{scn_tag}|{solve_tag}] USV任务> "
+        if pending_mission:
+            prompt = f"\n[补充澄清 | 输入 /new 重新开始] 你的回答> "
+        else:
+            prompt = f"\n[{state['fidelity']}|{state['executor']}|{scn_tag}|{solve_tag}] USV任务> "
         try:
             text = input(prompt).strip()
         except (EOFError, KeyboardInterrupt):
@@ -482,14 +488,27 @@ def main():
             continue
         if text.lower() in ("exit", "quit", "q") or text == "退出":
             break
+        if text.lower() == "/new":
+            pending_mission = None
+            print("已重置，请输入新的 USV 任务。")
+            continue
         if text.startswith("/"):
             _handle_command(text, state)
             continue
-        if text.isdigit() and 1 <= int(text) <= len(_EXAMPLES):
+        if not pending_mission and text.isdigit() and 1 <= int(text) <= len(_EXAMPLES):
             _, text = _EXAMPLES[int(text) - 1]
+        if pending_mission:
+            full_text = f"{pending_mission}（补充说明：{text}）"
+        else:
+            full_text = text
         try:
-            _run_once(text, state)
+            resp = _run_once(full_text, state)
+            if resp.get("status") == "needs_clarification":
+                pending_mission = full_text
+            else:
+                pending_mission = None
         except Exception as exc:
+            pending_mission = None
             print(f"执行失败：{exc}", file=sys.stderr)
     return 0
 

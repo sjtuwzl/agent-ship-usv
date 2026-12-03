@@ -45,6 +45,10 @@ class TestUpstreamBackbone(unittest.TestCase):
         self.assertAlmostEqual(surf["user_numbers"].get("capture_time", -1), 90.0, places=1)
         self.assertAlmostEqual(surf["user_numbers"].get("min_pair_dist", -1), 4.5, places=1)
 
+        surf_db = parser.extract_surface_assertions("要求静音航行，水下噪声不能超过80分贝")
+        self.assertNotIn("capture_time", surf_db["user_numbers"])
+        self.assertIn("分贝", surf_db["unmeasurable_cues"])
+
     def test_cross_env_grounding_gate_b2_vs_b3(self):
         cal_b2 = grounding_gate.load_calib("B2", "ideal")
         cal_b3 = grounding_gate.load_calib("B3", "ideal")
