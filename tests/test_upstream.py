@@ -49,6 +49,9 @@ class TestUpstreamBackbone(unittest.TestCase):
         self.assertNotIn("capture_time", surf_db["user_numbers"])
         self.assertIn("分贝", surf_db["unmeasurable_cues"])
 
+        surf_delay = parser.extract_surface_assertions("两艘船先追，最后一艘10s后再动去追")
+        self.assertNotIn("capture_time", surf_delay["user_numbers"])
+
     def test_cross_env_grounding_gate_b2_vs_b3(self):
         cal_b2 = grounding_gate.load_calib("B2", "ideal")
         cal_b3 = grounding_gate.load_calib("B3", "ideal")

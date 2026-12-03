@@ -92,6 +92,10 @@ def _cn_to_float(text):
     return float(value) if value is not None else None
 
 
+_TIME_NON_CAPTURE_PRE = ("延迟", "延时", "等待", "等", "停留", "先停", "待命", "巡逻", "保持")
+_TIME_NON_CAPTURE_POST = ("后再", "后动", "后出发", "后起动", "后启动", "后去", "以后再", "之后再", "之后动")
+
+
 def _extract_time(text):
     candidates = []
     patterns = (
@@ -103,6 +107,10 @@ def _extract_time(text):
     )
     for pattern, priority, convert in patterns:
         for match in pattern.finditer(text):
+            pre = text[max(0, match.start() - 6):match.start()]
+            post = text[match.end():match.end() + 6]
+            if any(w in pre for w in _TIME_NON_CAPTURE_PRE) or any(w in post for w in _TIME_NON_CAPTURE_POST):
+                continue
             try:
                 value = convert(match)
             except (TypeError, ValueError):
@@ -258,10 +266,12 @@ def _build_sys_prompt():
         "   - collision_steps（步，<=，越小越好）：不撞船、零碰撞、绝不能碰（同时设 hard_no_collision=true）；\n"
         "   - turn_time（秒，<=，越小越好）：转向快、拐弯灵活、机动响应快；\n"
         "   - thrust_peak（度，<=，越小越好）：仅在用户明确提到舵角/推力峰值限制时使用，禁止私自拿它替代省电或静音。\n"
-        "4. 若任务包含声学噪声/分贝/静音、横倾/翻船、浅滩/水深、雷达/隐蔽、垂荡加速度等\n"
-        "   白名单之外的物理要求，必须判 status=\"unmeasurable\"，并在\n"
-        "   semantic_spec.unmeasurable 中逐条列出原文（{\"raw_text\": 原文, \"reason\": 原因}）。\n"
-        "   禁止静默丢弃，禁止私自替换成 thrust_peak 等白名单谓词。\n"
+        "4. 以下两类需求均超出当前系统观测/策略能力边界，必须判 status=\"unmeasurable\"，并在\n"
+        "   semantic_spec.unmeasurable 中逐条列出原文（{\"raw_text\": 原文, \"reason\": 原因}）：\n"
+        "   (a) 不可测物理量：声学噪声/分贝/静音、横倾/翻船、浅滩/水深、雷达/隐蔽、垂荡加速度等；\n"
+        "   (b) 异构单艇分工或分阶段时序编排：如“两艘船先追、最后一艘10秒后再动/延迟出发”、\n"
+        "       “1号艇诱敌、2号艇绕后”、“先巡逻20秒再合围”等（当前策略族仅支持三艇从 t=0 同步围捕）。\n"
+        "   【红线】禁止静默丢弃，禁止私自替换成 thrust_peak，更严禁把“延迟出发时间/等待时长”错绑成 capture_time！\n"
         "5. 仅当真正判为 status=\"ambiguous\" 时，给出 1 句简洁中文 clarification_question。\n"
         "6. status=\"clear\" 时必须给出 scenario（straight / greedy / cross）与完整 semantic_spec。\n\n"
         "【semantic_spec 字段】\n"
