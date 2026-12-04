@@ -89,9 +89,14 @@ class TestUpstreamBackbone(unittest.TestCase):
             "user_numbers": {"capture_time": ct, "min_pair_dist": sep},
         })
 
-        # 1. Faithful -> strictly 0% FPR
+        # 1. Faithful -> strictly 0% FPR (including when objectives is non-empty!)
         r_clean = verifier.run_falsification_battery(gs, ass, cal_b2, "straight")
         self.assertFalse(r_clean["flagged"], f"False positive on faithful spec: {r_clean}")
+
+        gs_with_obj = copy.deepcopy(gs)
+        gs_with_obj["objectives"] = [{"metric": "sector_gap", "level": "medium", "dir": "<="}]
+        r_obj = verifier.run_falsification_battery(gs_with_obj, ass, cal_b2, "straight")
+        self.assertFalse(r_obj["flagged"], f"False positive with non-empty objectives: {r_obj}")
 
         # 2. Prop. 6 control (uniform objective scaling) -> strictly 0%
         r_u8 = verifier.run_falsification_battery(gs, ass, cal_b2, "straight", score_scale=2.5)
