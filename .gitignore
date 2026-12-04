@@ -1,5 +1,11 @@
 __pycache__/
-*.pyc
+*.py[cod]
 .env
+.env.*
+!.env.example
+*.key
+*.pem
 logs/
 results/
+.DS_Store
+Thumbs.db

@@ -1,74 +1,150 @@
-# `ship_code` — 自由自然语言驱动的多 USV 协同围捕端到端主干
+# 多 USV 协同围捕智能决策系统（`ship_code`）
 
-本目录为 **100% 自包含、零外部引用** 的完整系统工程，可直接拷贝到任意 Python 3.10+ 环境独立运行。
+> **作者**：[@sjtuwzl](https://github.com/sjtuwzl)  
+> **课题方向**：基于大语言模型与零假阳性行为证伪的水面无人艇（USV）集群协同围捕决策方法研究  
+> **工程特性**：100% 自包含、零外部路径依赖，内置纯 Python 2D 物理内核、离线标定档案、上游语义验证防线、端到端命令行与 2D 深海雷达 Web 可视化演示台。
 
-## 目录结构
+---
+
+## 一、核心思想与系统架构
+
+传统的“自由自然语言 → 大模型直接输出控制参数/规约”管线在连续物理控制场景中存在三大顽疾：
+1. **跨环境物理盲视**：不了解当前物理保真度（名义 `B2` vs 通信延迟/丢包/噪声 `B3`），容易在正常口语上过度澄清（FCR 60%–70%）或漏放物理不可行需求；
+2. **完备性幻觉与静默错绑**：面对超出观测或策略边界的要求（如“水下噪声 ≤ 80 分贝”“两艘船先追、最后一艘 10s 后再动”），模型常静默丢弃或错绑至无关谓词；
+3. **执行盲静默语义错误**：候选规约语法合法、仿真也能跑通，但暗中遗漏约束、翻转方向或反转优先级。
+
+本系统采用 **“标定解耦语义入口 + 零假阳性行为证伪电池 + 多策略族闭环优化与三段式归因”** 架构彻底化解上述问题：
+
+```text
+用户自由中文任务 + 运行环境 (B2/B3, ideal/pid_aw_lpf)
+    │
+    ▼
+① 语义入口（upstream/parser.py｜场景识别 + 标定解耦 CLARA + 表面数字独立抽取）
+    ├─ ambiguous / unmeasurable（含不可测传感器 & 超纲分时/异构战术）──► 显式追问/拒识（0 仿真开销）
+    └─ clear ──────────────────────────────────────────────────────────► 受限 7 谓词 semantic_spec + 表面断言
+    │
+    ▼
+② 标定落地与静态物理门控（upstream/grounding_gate.py + downstream/grounder.py）
+    └─ 基于当前环境离线标定档案 (data/calib_*.json) 落地阈值并检查单维/联合可行域
+       └─ 越界 ──► < 10 ms 拦截，返回当前环境精确物理边界与放宽建议（0 仿真开销）
+    │
+    ▼
+③ 两级语义防线（upstream/verifier.py｜§6.1 Binding-Consistent Gate + Tier-1 零假阳性电池）
+    ├─ U-A0 静态角色/不可测契约 ｜ U-A1 标定包络 ｜ U-A2 标定样本注入 ｜
+    │  U-A3 等尺度优先级交换 ｜ U-A4 极限压垮探针（~4 ms/spec，0 API，0.0% FPR）
+    ├─ 命中铁证反例 ──► 触发带反证定向自修复
+    └─ Tier-2 ──► 生成精简确定性中文规约确认卡（给人审阅，不靠未校准 LLM 盲拒）
+    │
+    ▼
+④ 下游闭环求解与三段式归因（downstream/api.py｜多策略族 BO + 多种子复核）
+    ├─ 遍历 4 类围捕策略族（apf / sector_lock / intercept / wide_spread）+ 20 Hz 闭环仿真
+    └─ 未达标时自动归因：search_failure / policy_infeasible / spec_infeasible（定向按优先级放宽）
+```
+
+---
+
+## 二、目录结构
 
 ```text
 ship_code/
-├── config.py                 # 全局统一配置（仿真物理常数、7 项谓词白名单、标定路径与 .env 读取）
-├── llm_client.py             # 统一 DeepSeek JSON 客户端（含 SHA256 本地缓存与重试）
-├── demo_cli.py               # 命令行交互 / 单次演示入口
-├── demo_visual.py            # 可视化 Web 演示台与离线 2D 雷达围捕动画导出入口
-├── benchmarks/               # E4 正式 60 条口语中文批量评测套件（4 臂消融 + Tier-1 压测 + 闭环面板）
-│   ├── e4_dataset.py         # 60 条 7 分桶基准（B2/B3 跨环境边界经标定单测锁死）
-│   └── run_e4_eval.py        # 一键批量评测脚本，输出 results/e4_batch_eval.json
-├── data/                     # 官方冻结标定档案（B2/B3 × ideal/pid_aw_lpf）与控制器参数
-├── downstream/               # 自包含下游求解与闭环仿真层
-│   ├── sim_core/             # 纯 Python 2D USV 围捕物理内核与安全层
-│   ├── controller.py         # Nomoto + PID_AW_LPF 底层航向执行器
-│   ├── strategies.py         # 4 类围捕策略族（APF / sector_lock / intercept / wide_spread）
-│   ├── sim_env.py            # B1/B2/B3 闭环仿真封装
+├── config.py                 # 全局配置（仿真物理常数、7 项白名单谓词、标定路径、本地 .env 读取）
+├── llm_client.py             # DeepSeek JSON 客户端（标准库实现，含 SHA256 本地缓存与重试）
+├── demo_cli.py               # 命令行交互与单次端到端演示入口（支持澄清续接与 B2/B3 热切换）
+├── demo_visual.py            # 2D 深海雷达 Web 可视化演示台（自动弹浏览器 + 离线 HTML 导出）
+├── requirements.txt          # 极简依赖（仅 numpy / scipy）
+├── .env.example              # API Key 配置模板（真实 .env 已写入 .gitignore，不入库）
+├── REPORT_E4_EVAL.md         # E4 60 条口语中文批量评测完整表格报告
+├── data/                     # 官方冻结 B2/B3 × ideal/pid_aw_lpf 标定档案与整定控制器增益
+├── upstream/                 # 自由自然语言上游主干
+│   ├── schema.py             # 规约/断言规范化与 SpecState 容器
+│   ├── parser.py             # 场景识别、标定解耦 CLARA 解析与中文单位抽取
+│   ├── grounding_gate.py     # 标定加载、分位数落地与物理可行域门控
+│   ├── verifier.py           # Binding-Consistent Gate、U-A0~U-A4 证伪电池、定向修复与确认卡
+│   └── pipeline.py           # 端到端主干编排 run_mission(...)
+├── downstream/               # 自包含下游仿真、优化与归因引擎
+│   ├── sim_core/             # 纯 Python 2D USV 围捕物理内核与几何安全层
+│   ├── controller.py         # Nomoto + 抗饱和低通滤波 PID_AW_LPF 航向控制器
+│   ├── strategies.py         # 4 类围捕策略族参数化实现
+│   ├── sim_env.py            # B1/B2/B3 多保真度闭环仿真与可选逐帧录制
 │   ├── spec_eval.py          # 统一规约编译器（词典序分层惩罚）与硬判定
 │   ├── calibrate.py          # 环境物理可行域分位数标定
-│   ├── grounder.py           # 确定性分位数落地与定向放松
+│   ├── grounder.py           # 确定性分位数落地与定向放宽
 │   ├── solver.py             # BO / LHS 策略参数优化器
-│   ├── diagnose.py           # 三段式自动归因诊断器（静态门控 / 反查 / 跨策略汇总）
-│   └── api.py                # 冻结主入口 solve_and_verify(...)
-├── upstream/                 # 自由自然语言上游主干
-│   ├── schema.py             # 语义规约/断言规范化与 SpecState 持久化容器
-│   ├── parser.py             # 场景识别 + 标定解耦版 CLARA + 独立中文表面数字抽取
-│   ├── grounding_gate.py     # 标定缓存加载与静态物理可行域门控
-│   ├── verifier.py           # §6.1 Binding-Consistent Gate + Tier-1 证伪电池 + 定向修复 + Tier-2 确认卡
-│   └── pipeline.py           # 端到端主干编排 run_mission(...)
-└── tests/                    # 21 项全自动单元测试（隔离自检 + 下游 14 项 + 上游 5 项）
+│   ├── diagnose.py           # 三段式自动归因诊断器
+│   └── api.py                # 冻结对外入口 solve_and_verify(...)
+├── benchmarks/               # E4 正式批量评测套件
+│   ├── e4_dataset.py         # 60 条 7 分桶口语中文基准（跨环境真值经标定单测锁死）
+│   └── run_e4_eval.py        # 4 臂消融 + Tier-1 压测 + 12 例真实闭环一键批测脚本
+└── tests/                    # 23 项离线自动化单元测试（含零外部引用自检）
 ```
 
-## 快速开始
+---
 
-1. **配置 API Key**（本地 `.env` 已忽略，不入库）：
-   复制 `.env.example` 为 `.env` 并填入 `DEEPSEEK_API_KEY`（或通过系统环境变量注入）。
-2. **运行全量单元测试**（离线免 API，含零外部引用扫描）：
-   ```bash
-   cd ship_code
-   python -m unittest discover -s tests -p "test_*.py" -v
-   ```
-3. **单次运行自由中文围捕任务（端到端闭环求解）**：
-   ```bash
-   python demo_cli.py "目标会主动贪心躲避，要求一分钟内抓住，队形尽量铺开，安全间距第一，千万别撞船" --fidelity B2 --budget 12
-   ```
-4. **仅跑上游解析 + 标定门控 + Tier-1 证伪（不启动闭环仿真）**：
-   ```bash
-   python demo_cli.py "目标直线逃跑，90秒内抓住，但最小安全间距不低于8.5米" --fidelity B3 --no-solve
-   ```
-5. **交互式命令行模式**：
-   ```bash
-   python demo_cli.py --interactive --fidelity B2 --budget 10
-   ```
-6. **可视化 Web 演示台（自动弹出浏览器播放 2D 围捕雷达动画）**：
-   ```bash
-   # 交互式 Web 演示台（推荐：自由输入中文、切换 B2/B3、实时播放动画、一键导出离线 HTML）
-   python demo_visual.py
+## 三、核心实测指标（E4 60 条口语中文基准）
 
-   # 单次生成策略并自动弹出离线可视化回放页
-   python demo_visual.py "目标横穿过来，尽量省电，一分钟左右围住就行，安全第一" --fidelity B2 --budget 12
-   ```
-7. **一键运行 E4 批量评测（自动生成表格化 Markdown 报告）**：
-   ```bash
-   python -m benchmarks.run_e4_eval
-   # 默认自动输出：
-   #   results/e4_batch_eval.json   （原始数据）
-   #   results/e4_batch_report.md   （自动整理的多表格 Markdown 报告）
-   # 可选调节 BO 预算或另存报告：
-   python -m benchmarks.run_e4_eval --budget 20 --report-out results/e4_report_b20.md
-   ```
+完整逐项明细与错例分布见 [REPORT_E4_EVAL.md](./REPORT_E4_EVAL.md)。
+
+| 环境 | 方案臂 | 4分类总准 | 误澄清/误拒 (`FCR↓`) | 跨环境边界 (`B2→B3`) | 歧义召回 | 不可测传感器 | 超纲战术拒识 | Top-1 优先级 | 显式数值 |
+| :---: | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **B2** | 纯规则+标定（零 LLM） | 80.0% | 0.0% | 100.0% | 50.0% | 62.5% | 0.0% | 81.8% | 100.0% |
+| **B2** | 直出 LLM（无标定解耦） | 53.3% | 60.0% | 70.0% | 100.0% | 100.0% | 33.3% | 36.4% | 90.0% |
+| **B2** | **本系统完整主干** | **100.0%** | **0.0%** | **100.0%** | **100.0%** | **100.0%** | **100.0%** | **100.0%** | **100.0%** |
+| **B3** | 纯规则+标定（零 LLM） | 80.0% | 0.0% | 100.0% | 50.0% | 62.5% | 0.0% | 81.8% | 100.0% |
+| **B3** | 直出 LLM（无标定解耦） | 45.0% | 70.0% | 10.0% | 100.0% | 100.0% | 50.0% | 72.7% | 85.0% |
+| **B3** | **本系统完整主干** | **100.0%** | **0.0%** | **100.0%** | **100.0%** | **100.0%** | **100.0%** | **100.0%** | **100.0%** |
+
+- **Tier-1 证伪电池压测（40 条真实解析 E4 规约，均值 4.09 ms/spec，零 API）**：真实忠实规约 **0.0% FPR (0/40)**；方向翻转 / 遗漏约束 / 优先级反转 / 越出包络均 **100.0% 检出**，跨槽位错绑 **97.5%**；理论不可见控制项（目标缩放 ×2.5、冗余松弛行）严格 **0.0%**。
+- **12 例分层真实端到端闭环面板（6 B2 + 6 B3，`budget=12`，3 种子复核）**：捕获率 **100.0% (12/12)**，全约束达标率 **83.3% (10/12)**，均摊闭环求解 **1.57 s**（2 例低预算未达标均由归因器准确定位为 `search_failure`）。
+
+---
+
+## 四、快速开始
+
+### 1. 环境安装
+要求 Python 3.10+：
+```bash
+pip install -r requirements.txt
+```
+
+### 2. 配置 DeepSeek API Key（安全隔离）
+将 `.env.example` 复制为 `.env` 并填入自己的 Key（`.env` 已在 `.gitignore` 中忽略，**请勿将真实 Key 提交至版本库**）：
+```bash
+cp .env.example .env
+# 编辑 .env，设置 DEEPSEEK_API_KEY=your_deepseek_api_key_here
+```
+也可直接通过系统环境变量 `DEEPSEEK_API_KEY` 注入。
+
+### 3. 运行离线单元测试（23/23，无需 API Key）
+```bash
+python -m unittest discover -s tests -p "test_*.py" -v
+```
+
+### 4. 启动 2D 深海雷达可视化 Web 演示台（推荐）
+```bash
+# 交互式 Web 演示台（自动弹出浏览器，支持自由输入中文、B2/B3 切换、播放/倍速/切种子与导出离线 HTML）
+python demo_visual.py
+
+# 或单次生成策略并自动弹出离线可回放网页
+python demo_visual.py "目标横穿过来，尽量省电，一分钟左右围住就行，安全第一" --fidelity B2 --budget 12
+```
+
+### 5. 启动命令行交互演示
+```bash
+# 交互式 REPL（内置 5 个示例，支持 /env B3、/exec pid_aw_lpf、/solve off 等热命令）
+python demo_cli.py
+
+# 单次运行
+python demo_cli.py "目标会主动贪心躲避，要求七十秒内抓住，队形尽量铺开，安全间距第一，千万别撞船" --fidelity B2 --budget 12
+```
+
+### 6. 一键复现 E4 60 条批量评测
+```bash
+python -m benchmarks.run_e4_eval
+```
+运行后会在 `results/e4_batch_eval.json`、`results/e4_batch_report.md` 与根目录 `REPORT_E4_EVAL.md` 输出完整结果。
+
+---
+
+## 五、作者信息
+
+- **Author**: [@sjtuwzl](https://github.com/sjtuwzl)（Shanghai Jiao Tong University）
