@@ -63,3 +63,12 @@ ship_code/
    # 单次生成策略并自动弹出离线可视化回放页
    python demo_visual.py "目标横穿过来，尽量省电，一分钟左右围住就行，安全第一" --fidelity B2 --budget 12
    ```
+7. **一键运行 E4 批量评测（自动生成表格化 Markdown 报告）**：
+   ```bash
+   python -m benchmarks.run_e4_eval
+   # 默认自动输出：
+   #   results/e4_batch_eval.json   （原始数据）
+   #   results/e4_batch_report.md   （自动整理的多表格 Markdown 报告）
+   # 可选调节 BO 预算或另存报告：
+   python -m benchmarks.run_e4_eval --budget 20 --report-out results/e4_report_b20.md
+   ```

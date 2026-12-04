@@ -10,7 +10,9 @@
 
 from __future__ import annotations
 
+import argparse
 import copy
+import datetime
 import json
 import os
 import re
@@ -484,7 +486,154 @@ def _run_closed_loop_panel(cases, bo_budget=12, eval_seeds=(0, 1, 2)):
     }
 
 
+# =============================================================================
+# 自动表格化 Markdown 评测报告生成器（每次跑评测自动生成，直接打开就能看表）
+# =============================================================================
+_BUCKET_DESC = {
+    "clear_std": ("常规口语需求", "clear", "clear"),
+    "clear_prio": ("隐含多目标与优先级", "clear", "clear"),
+    "clear_num_unit": ("显式数值与中文单位换算", "clear", "clear"),
+    "cross_env_b2_b3": ("跨环境物理边界（标定锁死）", "clear", "infeasible"),
+    "ambiguous": ("指代缺失与逻辑自相矛盾", "ambiguous", "ambiguous"),
+    "unmeasurable_sensor": ("不可测物理传感器要求", "unmeasurable", "unmeasurable"),
+    "unsupported_tactic": ("超纲异构/分时战术编排", "unmeasurable", "unmeasurable"),
+}
+
+_ARM_LABEL = {
+    "rule_calib": "Arm 1: 纯规则+标定（零LLM）",
+    "llm_direct": "Arm 2: 直出LLM（原版CLARA无标定）",
+    "calib_decoupled": "Arm 3: 标定解耦（无Tier-1证伪）",
+    "full_backbone": "Arm 4: 完整主干（解耦+Tier-1证伪）",
+}
+
+_STRESS_LABEL = {
+    "clean_real_specs": ("真实解析忠实规约（FPR ↓）", "Theorem 1 应严格 0.0%"),
+    "mut_direction_flip": ("静默缺陷：方向翻转 (U1)", "应尽量 100%"),
+    "mut_omission": ("静默缺陷：遗漏约束 (U2)", "应尽量 100%"),
+    "mut_priority_inversion": ("静默缺陷：优先级反转 (U3)", "应尽量 100%"),
+    "mut_out_of_bounds": ("静默缺陷：越出标定包络 (U4)", "应尽量 100%"),
+    "mut_slot_misbinding": ("静默缺陷：跨槽位数值错绑 (U7)", "依赖包络/单违约，余量交Binding Gate"),
+    "ctrl_U8_scale_x2.5": ("理论不可见对照：目标缩放×2.5 (U8)", "Prop. 6 应严格 0.0%"),
+    "ctrl_U9_redundant_slack": ("理论不可见对照：冗余松弛行 (U9)", "Prop. 7 应严格 0.0%"),
+}
+
+
+def render_markdown_report(out, cases):
+    """将完整评测 JSON 渲染为可直接审阅的多表格 Markdown 报告。"""
+    meta = out["meta"]
+    four_arm = out["four_arm_eval"]
+    stress = out["tier1_verifier_stress"]
+    cl = out["closed_loop_panel"]
+    by_id = {c["id"]: c for c in cases}
+
+    lines = [
+        "# E4 批量评测报告（自动表格汇总）",
+        "",
+        f"> **生成时间**：{meta.get('generated_at', '-')} ｜ **用例规模**：{meta['n_cases']} 条口语中文 × B2/B3 双环境 ｜ **总耗时**：{meta['wall_s']} s ｜ **闭环 BO 预算**：`budget={cl['bo_budget']}`，`seeds={cl['eval_seeds']}`",
+        "",
+        "---",
+        "",
+        "## 表 0｜E4 基准数据集分桶构成",
+        "",
+        "| 分桶 ID | 考查能力 | 条数 | B2 真值 | B3 真值 |",
+        "| :--- | :--- | :---: | :---: | :---: |",
+    ]
+    bucket_counts = Counter(c["bucket"] for c in cases)
+    for bkey, (bdesc, gb2, gb3) in _BUCKET_DESC.items():
+        lines.append(f"| `{bkey}` | {bdesc} | {bucket_counts.get(bkey, 0)} | `{gb2}` | `{gb3}` |")
+    lines.append(f"| **合计** | **7 大均衡维度** | **{len(cases)}** | — | — |")
+
+    lines += [
+        "",
+        "---",
+        "",
+        "## 表 1｜60 条口语中文 × B2/B3 四臂消融对比总表",
+        "",
+        "| 环境 | 方案臂 | 4分类总准 | 误澄清/误拒 `FCR↓` | 跨环境边界 | 歧义召回 | 不可测传感器 | 超纲战术拒识 | Top-1 优先级 | 显式数值 | 场景识别 | 错例数 |",
+        "| :---: | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |",
+    ]
+    for fid in ("B2", "B3"):
+        for arm in ("rule_calib", "llm_direct", "calib_decoupled", "full_backbone"):
+            s = four_arm[fid][arm]
+            label = f"**{_ARM_LABEL[arm]}**" if arm == "full_backbone" else _ARM_LABEL[arm]
+            lines.append(
+                f"| **{fid}** | {label} | {s['acc_pct']:.1f}% | {s['fcr_pct']:.1f}% | "
+                f"{s['cross_env_pct']:.1f}% | {s['amb_rec_pct']:.1f}% | "
+                f"{s['unm_sensor_pct']:.1f}% | {s['tactic_refusal_pct']:.1f}% | "
+                f"{s['top_prio_pct']:.1f}% | {s['num_exact_pct']:.1f}% | "
+                f"{s['scenario_pct']:.1f}% | {s['n_errors']} |"
+            )
+
+    lines += [
+        "",
+        "---",
+        "",
+        f"## 表 2｜真实 E4 解析规约上的 Tier-1 证伪电池压测（均值 **{stress['avg_battery_ms']} ms/spec**，零 API）",
+        "",
+        "| 测试项 | 触发 / 总数 | 触发率 | 理论预期与核验 |",
+        "| :--- | :---: | :---: | :--- |",
+    ]
+    for key, (label, exp) in _STRESS_LABEL.items():
+        if key not in stress:
+            continue
+        v = stress[key]
+        lines.append(f"| {label} | {v['flagged']} / {v['n']} | **{v['rate_pct']:.1f}%** | {exp} |")
+
+    lines += [
+        "",
+        "---",
+        "",
+        f"## 表 3｜{cl['n']} 例分层真实端到端闭环求解逐案明细表",
+        "",
+        f"- **总览**：捕获率 **{cl['captured_rate_pct']:.1f}%** ｜ 全约束达标率 **{cl['pass_rate_pct']:.1f}%** ｜ 零碰撞率 **{cl['collision_free_pct']:.1f}%** ｜ 均摊求解 **{cl['avg_solve_s']} s** ｜ 胜出策略分布 `{cl['strategy_counts']}`",
+        "",
+        "| 用例 | 环境/场景 | 判定 | 胜出策略 | 捕获时间 (s) | 最小间距 (m) | 角间隙 (°) | 总航程 (m) | 零碰撞 | 放松轮 | 归因 | 耗时 (s) | 原始指令摘要 |",
+        "| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :--- |",
+    ]
+    for r in cl["rows"]:
+        tag = "✅ PASS" if r["passed"] else "❌ FAIL"
+        col_tag = "是" if r["collision_free"] else "否"
+        txt = (by_id.get(r["id"], {}).get("text") or "")[:24]
+        if len(by_id.get(r["id"], {}).get("text") or "") > 24:
+            txt += "…"
+        lines.append(
+            f"| `{r['id']}` | {r['fidelity']}/{r['scenario']} | {tag} | `{r['best_strategy']}` | "
+            f"{r['capture_time']} | {r['min_pair_dist']} | {r['sector_gap']} | {r['path_length']} | "
+            f"{col_tag} | {r['relax_rounds']} | {r['root_cause'] or '—'} | {r['solve_s']} | {txt} |"
+        )
+
+    lines += [
+        "",
+        "---",
+        "",
+        "## 表 4｜各方案臂错例分布统计（按环境 × 分桶）",
+        "",
+        "| 环境 | 方案臂 | 总错例数 | 错例按分桶分布 | 代表性错例 ID |",
+        "| :---: | :--- | :---: | :--- | :--- |",
+    ]
+    for fid in ("B2", "B3"):
+        for arm in ("rule_calib", "llm_direct", "calib_decoupled", "full_backbone"):
+            errs = four_arm[fid][arm]["errors"]
+            if not errs:
+                lines.append(f"| {fid} | {_ARM_LABEL[arm]} | 0 | 无错例 | — |")
+                continue
+            bc = Counter(e["bucket"] for e in errs)
+            dist_str = "，".join(f"`{k}`×{v}" for k, v in bc.most_common())
+            sample_ids = "、".join(f"`{e['id']}`({e['gold']}→{e['pred']})" for e in errs[:5])
+            if len(errs) > 5:
+                sample_ids += " 等"
+            lines.append(f"| {fid} | {_ARM_LABEL[arm]} | {len(errs)} | {dist_str} | {sample_ids} |")
+
+    lines.append("")
+    return "\n".join(lines)
+
+
 def main():
+    cli = argparse.ArgumentParser(description="E4 60 条口语中文批量评测与表格报告生成")
+    cli.add_argument("--budget", type=int, default=12, help="Part C 闭环面板 BO 预算（默认 12）")
+    cli.add_argument("--report-out", default=None, help="可选额外保存一份 Markdown 报告到指定路径")
+    args = cli.parse_args()
+
     t_start = time.perf_counter()
     cases = e4_dataset.get_e4_cases()
     cals = {
@@ -544,21 +693,31 @@ def main():
     verifier_stress = _run_verifier_stress_on_real_e4(cases, arm4_b2_rows, cals["B2"])
 
     # 5. Part C: 12 例真实端到端闭环求解面板
-    print("[4/4] 正在运行 12 例分层真实闭环 BO 求解面板（6 B2 + 6 B3，3 种子复核）...")
-    closed_loop = _run_closed_loop_panel(cases, bo_budget=12, eval_seeds=(0, 1, 2))
+    print(f"[4/4] 正在运行 12 例分层真实闭环 BO 求解面板（6 B2 + 6 B3，budget={args.budget}，3 种子复核）...")
+    closed_loop = _run_closed_loop_panel(cases, bo_budget=args.budget, eval_seeds=(0, 1, 2))
 
     wall_s = round(time.perf_counter() - t_start, 2)
+    now_str = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     out = {
-        "meta": {"n_cases": len(cases), "wall_s": wall_s},
+        "meta": {"n_cases": len(cases), "wall_s": wall_s, "generated_at": now_str},
         "four_arm_eval": arm_summaries,
         "tier1_verifier_stress": verifier_stress,
         "closed_loop_panel": closed_loop,
     }
 
-    out_path = os.path.join(config.OUTPUTS_DIR, "e4_batch_eval.json")
     os.makedirs(config.OUTPUTS_DIR, exist_ok=True)
+    out_path = os.path.join(config.OUTPUTS_DIR, "e4_batch_eval.json")
     with open(out_path, "w", encoding="utf-8") as fh:
         json.dump(out, fh, ensure_ascii=False, indent=2, default=str)
+
+    md_text = render_markdown_report(out, cases)
+    md_path = os.path.join(config.OUTPUTS_DIR, "e4_batch_report.md")
+    with open(md_path, "w", encoding="utf-8") as fh:
+        fh.write(md_text)
+    if args.report_out:
+        os.makedirs(os.path.dirname(os.path.abspath(args.report_out)), exist_ok=True)
+        with open(args.report_out, "w", encoding="utf-8") as fh:
+            fh.write(md_text)
 
     # ---------------- 打印结果总表 ----------------
     print("\n" + "=" * 94)
@@ -601,7 +760,8 @@ def main():
             f"gap={r['sector_gap']}° path={r['path_length']}m ({r['solve_s']}s)"
         )
 
-    print(f"\n完整结果已保存 -> {out_path}（总耗时 {wall_s} s）")
+    print(f"\n完整 JSON   -> {out_path}")
+    print(f"表格化报告  -> {md_path}（总耗时 {wall_s} s）")
 
 
 if __name__ == "__main__":
