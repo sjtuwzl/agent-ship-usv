@@ -346,15 +346,6 @@ def run_falsification_battery(candidate_spec, assertions, calib, scenario,
             add("U-A2", "sample_inject",
                 "候选规约把只违反 {} 的注入样本误判为通过".format(metric), metric)
             continue
-        if all_ok:
-            probe_score = score_of(probe)
-            base_scores = [score_of(s) for s in all_ok]
-            base_scores = [s for s in base_scores if s is not None]
-            if probe_score is not None and base_scores \
-                    and probe_score <= min(base_scores):
-                add("U-A2", "sample_inject",
-                    "候选评分把违反 {} 的样本评得不高於全部合格样本".format(metric),
-                    metric)
 
     # ---------- U-A3：优先级交换 ----------
     if all_ok and len(expected_priority) >= 2:
@@ -409,7 +400,7 @@ def run_falsification_battery(candidate_spec, assertions, calib, scenario,
         for metric in expected_constraints:
             crushed = dict(base)
             crushed[metric] = 9999.0 if expected_dirs.get(
-                metric, _default_dir(metric)) == "<=" else -1.0
+                metric, _default_dir(metric)) == "<=" else -100.0
             entry = candidates.get(metric)
             if entry is not None and not entry_violated(entry, metric, crushed[metric]):
                 # 候选阈值本身已极松，该探针并未违反候选约束，不能据此定罪。

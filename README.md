@@ -10,6 +10,9 @@ ship_code/
 ├── llm_client.py             # 统一 DeepSeek JSON 客户端（含 SHA256 本地缓存与重试）
 ├── demo_cli.py               # 命令行交互 / 单次演示入口
 ├── demo_visual.py            # 可视化 Web 演示台与离线 2D 雷达围捕动画导出入口
+├── benchmarks/               # E4 正式 60 条口语中文批量评测套件（4 臂消融 + Tier-1 压测 + 闭环面板）
+│   ├── e4_dataset.py         # 60 条 7 分桶基准（B2/B3 跨环境边界经标定单测锁死）
+│   └── run_e4_eval.py        # 一键批量评测脚本，输出 results/e4_batch_eval.json
 ├── data/                     # 官方冻结标定档案（B2/B3 × ideal/pid_aw_lpf）与控制器参数
 ├── downstream/               # 自包含下游求解与闭环仿真层
 │   ├── sim_core/             # 纯 Python 2D USV 围捕物理内核与安全层
