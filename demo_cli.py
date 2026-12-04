@@ -498,7 +498,8 @@ def main():
         if not pending_mission and text.isdigit() and 1 <= int(text) <= len(_EXAMPLES):
             _, text = _EXAMPLES[int(text) - 1]
         if pending_mission:
-            full_text = f"{pending_mission}（补充说明：{text}）"
+            base_text = pending_mission.split("\n【用户澄清】")[0].split("（补充说明：")[0].strip()
+            full_text = f"{base_text}\n【用户澄清】：以本补充说明为准——{text}"
         else:
             full_text = text
         try:

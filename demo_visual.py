@@ -195,10 +195,11 @@ def _html_template(initial_payload=None, interactive_server=True):
   }}
   textarea:focus {{ border-color: var(--cyan); }}
   .controls-grid {{
-    display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px;
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; margin-top: 10px;
   }}
-  label.field {{ display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }}
+  label.field {{ display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); min-width: 0; }}
   select, input[type="number"] {{
+    width: 100%; min-width: 0;
     background: #091524; color: var(--text); border: 1px solid var(--border);
     border-radius: 6px; padding: 6px 8px; font-size: 13px;
   }}
@@ -548,7 +549,8 @@ function runCurrent() {{
 function submitClarify() {{
   const reply = document.getElementById("clarifyReply").value.trim();
   if (!reply || !pendingClarifyText) return;
-  const merged = pendingClarifyText + "（补充说明：" + reply + "）";
+  const baseText = pendingClarifyText.split("\\n【用户澄清】")[0].split("（补充说明：")[0].trim();
+  const merged = baseText + "\\n【用户澄清】：以本补充说明为准——" + reply;
   document.getElementById("missionInput").value = merged;
   document.getElementById("clarifyReply").value = "";
   pendingClarifyText = null;
