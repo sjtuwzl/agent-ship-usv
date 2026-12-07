@@ -137,13 +137,22 @@ python demo_visual.py
 python demo_mid_replan.py
 ```
 
-### 5. 启动命令行交互演示
+### 5. 启动命令行交互演示（含自定义地图 `--map` 模式）
 ```bash
 # 交互式 REPL（内置 5 个示例，支持 /env B3、/refine 增量追改、/undo 回退、/solve off）
 python demo_cli.py
+
+# 自定义多目标/障碍物沙盘 CLI 模式（支持预设名或 JSON 地图文件）
+python demo_cli.py --map island_dual --alloc milp "1号必须追T1，120秒内把两个目标都围住，安全第一，别撞船"
+python demo_cli.py --map force_limited_seq --alloc milp "先抓东边那艘，140秒内全部围住，千万别撞礁石"
 ```
 
-### 6. 一键复现 E4 与 P1 批量评测
+### 6. 自定义多目标战术沙盘（`sandbox/`，Web 端点击顶栏「自定义战术沙盘」）
+- **交互式画布编辑**：点击放置任意数量我方 USV / 敌方目标船（`greedy`/`straight`/`patrol`），拖拽绘制圆形岛礁障碍物，支持 JSON 导入导出与 3 套内置复杂地形（`island_dual` 6v2、`strait_blockade` 4v1、`force_limited_seq` 4v2 兵力受限序贯转火）。
+- **传统分配引擎对比**：内置 `MILP`（全局最优 + 自然语言局部硬指派）、`Hungarian`（扇区槽位防交叉）与 `Greedy`（就近贪心基线）实时对比总代价与航线交叉数；兵力不足（$N < 3M$）自动启动**优先级序贯转火**。
+- **在线极速微标定 + 完整复用证伪防线**：针对任意自定义地形自动跑轻量 LHS 在线微标定（`live_calib`），无缝复用静态物理门控、Tier-1 零假阳性证伪与中文确认卡，并在 20 Hz 步进中同时护航友艇、目标船与圆形岛礁防撞（35 项单测含沙盘套件全部通过）。
+
+### 7. 一键复现 E4 与 P1 批量评测
 ```bash
 python -m benchmarks.run_e4_eval
 python -m benchmarks.run_p1_experiments

@@ -8,6 +8,9 @@ import json
 import sys
 
 import config
+from sandbox import allocator as sb_allocator
+from sandbox import map_spec as sb_map_spec
+from sandbox import planner as sb_planner
 from upstream.pipeline import run_mission
 from upstream.refiner import refine_mission, rollback_spec_state
 
@@ -443,13 +446,93 @@ def _build_parser():
                      help="打印完整原始下游 JSON")
     cli.add_argument("--save", default=None,
                      help="将单次运行结果完整 JSON 保存至指定路径")
+    cli.add_argument("--map", dest="map_arg", default=None,
+                     help="可选：自定义地图预设名（island_dual/strait_blockade/force_limited_seq）或 JSON 地图文件路径")
+    cli.add_argument("--alloc", choices=("milp", "hungarian", "greedy"), default="milp",
+                     help="自定义地图传统任务分配算法（默认 milp）")
     cli.add_argument("--interactive", "-i", action="store_true",
                      help="执行完单次任务后继续进入交互模式")
     return cli
 
 
+def _run_sandbox_cli(map_arg, mission, args):
+    presets = set(sb_map_spec.list_preset_maps())
+    if map_arg in presets:
+        mspec = sb_map_spec.get_preset_map(map_arg)
+    else:
+        mspec = sb_map_spec.load_map_file(map_arg)
+    if not mission:
+        print(f"已加载自定义地图：{mspec.get('name')}（USV={len(mspec['usvs'])} | 目标={len(mspec['targets'])} | 障碍物={len(mspec['obstacles'])}）")
+        mission = input("请输入自然语言围捕指令> ").strip()
+    if not mission:
+        print("未输入任务指令，退出。")
+        return 0
+
+    print("\n" + _bar("="))
+    print(f"自定义地图沙盘：{mspec.get('name')} | 分配算法={args.alloc} | 环境={args.fidelity}/{args.executor}")
+    print(f"输入任务：{mission}")
+    print(_bar("="))
+
+    resp = sb_planner.run_sandbox_mission(
+        mspec,
+        mission,
+        alloc_method=args.alloc,
+        fidelity=args.fidelity,
+        executor=args.executor,
+        bo_budget=args.budget,
+        micro_calib_per_strat=5,
+        T=150.0,
+        seed=0,
+        solve=not args.no_solve,
+        compare_alloc=True,
+    )
+    alloc = resp.get("allocation") or {}
+    _title("① 传统任务分配（谁追谁）与 3 算法对照")
+    print(f"  分配模式  : {alloc.get('mode')}（方法={alloc.get('method')}，总代价={_fmt_num(alloc.get('total_cost'))}，交叉={alloc.get('path_crossings')}）")
+    for g in alloc.get("groups") or []:
+        print(f"    - {g.get('group_id')}: 目标 {g.get('target_id')} <- USV {g.get('usv_ids')}（{g.get('role')}）")
+    cmp_rows = (resp.get("alloc_comparison") or {}).get("rows") or []
+    if cmp_rows:
+        print("  算法对比  : " + " | ".join(
+            f"{r['method']}(代价={_fmt_num(r.get('total_cost'))},交叉={r.get('path_crossings')})"
+            for r in cmp_rows
+        ))
+
+    _title("② 在线微标定 + 静态门控 + Tier-1 证伪")
+    mc = resp.get("micro_calib_summary") or {}
+    if mc:
+        print(f"  在线微标定: 捕获率={_fmt_num(mc.get('capture_rate', 0.0) * 100.0, 1)}%（样本={mc.get('n_samples')}，耗时={_fmt_ms(mc.get('ms'))}）")
+    _print_grounding(resp)
+    _print_verification(resp)
+    _print_card(resp)
+
+    dn = resp.get("downstream") or {}
+    if dn and dn.get("metrics"):
+        m = dn["metrics"]
+        _title("③ 多目标避障闭环求解结果")
+        print(f"  闭环判定  : {'通过' if dn.get('passed') else '未全部达标'} | 捕获={m.get('captured_count')}/{m.get('total_targets')} | 总耗时={_fmt_num(m.get('capture_time'))} s")
+        print(f"  安全净空  : 最小艇间距={_fmt_num(m.get('min_pair_dist'))} m | 最近距目标={_fmt_num(m.get('min_target_dist'))} m | 最近距障碍={_fmt_num(m.get('min_obstacle_dist'))} m")
+        print(f"  碰撞步数  : 总计={int(m.get('collision_steps', 0))}（友艇={int(m.get('pair_collision_steps', 0))}, 目标={int(m.get('target_collision_steps', 0))}, 障碍={int(m.get('obstacle_collision_steps', 0))}）")
+        if m.get("capture_times"):
+            print(f"  各目标耗时: {m['capture_times']}")
+        if m.get("switch_events"):
+            print(f"  序贯转火  : {len(m['switch_events'])} 次 -> {m['switch_events']}")
+
+    _title("④ 总结与阶段耗时")
+    tm = resp.get("timings_ms") or {}
+    print(f"  最终状态  : {_STATUS_BADGE.get(resp.get('status'), resp.get('status'))}")
+    print(f"  阶段耗时  : 总计 {_fmt_ms(tm.get('total'))}（分配 {_fmt_ms(tm.get('alloc'))} | 微标定 {_fmt_ms(tm.get('micro_calib'))} | 门控 {_fmt_ms(tm.get('gate'))} | 证伪 {_fmt_ms(tm.get('verify'))} | 求解 {_fmt_ms(tm.get('solve'))}）")
+    if args.save:
+        with open(args.save, "w", encoding="utf-8") as fh:
+            json.dump(resp, fh, ensure_ascii=False, indent=2, default=str)
+        print(f"  已保存结果 JSON -> {args.save}")
+    return 0
+
+
 def main():
     args = _build_parser().parse_args()
+    if args.map_arg:
+        return _run_sandbox_cli(args.map_arg, args.mission, args)
     state = {
         "fidelity": args.fidelity,
         "executor": args.executor,
