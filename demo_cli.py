@@ -347,6 +347,8 @@ def _print_help():
     print("  /verbose on|off       -> 开启/关闭详细原始 JSON 输出")
     print("  /refine <修改要求>    -> 在当前规约上增量追改（如 /refine 时间放宽到85秒，队形再铺开）")
     print("  /undo                 -> 回退到上一版本规约")
+    print("  /map <preset|json_path|off> -> 切换自定义地图沙盘（/map 列出 3 套内置预设）")
+    print("  /alloc milp|hungarian|greedy -> 切换沙盘传统任务分配算法（默认 milp）")
     print("  /new                  -> 放弃当前待澄清对话，重新输入新任务")
     print("  /status               -> 查看当前会话配置")
     print("  /help                 -> 显示本帮助")
@@ -370,9 +372,36 @@ def _handle_command(cmd_line, state):
     elif cmd in ("/examples", "/ex"):
         _print_examples()
     elif cmd == "/status":
+        map_name = (state.get("current_map") or {}).get("name") or "off"
         print(f"当前配置：fidelity={state['fidelity']} | executor={state['executor']} | "
               f"scenario={state['scenario'] or 'auto'} | solve={'ON' if state['solve'] else 'OFF'} | "
-              f"budget={state['budget']} | seeds={state['seeds']} | verbose={'ON' if state['verbose'] else 'OFF'}")
+              f"budget={state['budget']} | seeds={state['seeds']} | verbose={'ON' if state['verbose'] else 'OFF'} | "
+              f"map={map_name} | alloc={state.get('alloc', 'milp')}")
+    elif cmd == "/map":
+        raw_arg = cmd_line.strip().split(None, 1)[1].strip() if len(parts) > 1 else ""
+        if not raw_arg:
+            _print_map_list()
+        elif raw_arg.lower() in ("off", "none"):
+            state["current_map"] = None
+            print("已退出自定义地图沙盘模式，恢复原生端到端流程。")
+        else:
+            try:
+                mspec = _load_map_arg(raw_arg)
+            except Exception as exc:  # noqa: BLE001 - 输入错误时给出可读提示
+                print(f"地图载入失败：{exc}")
+                print("用法：/map island_dual | /map my_map.json | /map off")
+            else:
+                state["current_map"] = mspec
+                print(f"已进入自定义地图沙盘模式：{mspec.get('name')}"
+                      f"（USV={len(mspec['usvs'])} | 目标={len(mspec['targets'])} | "
+                      f"障碍物={len(mspec['obstacles'])}）")
+                print("直接输入中文围捕任务即可运行；/map off 退出沙盘模式。")
+    elif cmd == "/alloc":
+        if arg in ("milp", "hungarian", "greedy"):
+            state["alloc"] = arg
+            print(f"已切换沙盘任务分配算法为：{state['alloc']}")
+        else:
+            print("用法：/alloc milp | /alloc hungarian | /alloc greedy")
     elif cmd == "/env":
         if arg.upper() in ("B2", "B3"):
             state["fidelity"] = arg.upper()
@@ -455,12 +484,120 @@ def _build_parser():
     return cli
 
 
-def _run_sandbox_cli(map_arg, mission, args):
-    presets = set(sb_map_spec.list_preset_maps())
-    if map_arg in presets:
-        mspec = sb_map_spec.get_preset_map(map_arg)
+def _print_sandbox_response(resp, alloc_method="milp", save_path=None):
+    """打印自定义地图沙盘：① 任务分配 ② 标定/门控/证伪 ③ 多目标闭环实测。"""
+    mspec = resp.get("map_spec") or {}
+    alloc = resp.get("allocation") or {}
+    method = resp.get("alloc_method") or alloc_method
+
+    _title("① 传统任务分配（编组 / 角色 / 三算法对比）")
+    if mspec:
+        print(f"  地图      : {mspec.get('name')}（USV={len(mspec.get('usvs') or [])} | "
+              f"目标={len(mspec.get('targets') or [])} | "
+              f"障碍物={len(mspec.get('obstacles') or [])}）")
+    print(f"  分配算法  : {method}（请求={alloc.get('requested_method', method)}）")
+    if alloc.get("mode"):
+        print(f"  分配模式  : {alloc.get('mode')}（方法={alloc.get('method')}，"
+              f"总代价={_fmt_num(alloc.get('total_cost'))}，"
+              f"交叉={alloc.get('path_crossings')}）")
+        if alloc.get("queued_targets"):
+            print("  后续转火  : " + ", ".join(
+                str(t) for t in alloc.get("queued_targets") or []))
+        for g in alloc.get("groups") or []:
+            print(f"    - {g.get('group_id')}: 目标 {g.get('target_id')} <- "
+                  f"USV {g.get('usv_ids')}（{g.get('role')}）")
     else:
-        mspec = sb_map_spec.load_map_file(map_arg)
+        print(f"  分配结果  : 未生成（状态={resp.get('status')}）")
+
+    cmp_rows = (resp.get("alloc_comparison") or {}).get("rows") or []
+    if cmp_rows:
+        print("  算法对比  : Greedy vs Hungarian vs MILP -> " + " | ".join(
+            f"{r['method']}(代价={_fmt_num(r.get('total_cost'))},"
+            f"交叉={r.get('path_crossings')})"
+            for r in cmp_rows))
+        best = (resp.get("alloc_comparison") or {}).get("best_method")
+        if best:
+            print(f"  最优算法  : {best}")
+
+    _title("② 在线微标定 + 静态门控 + Tier-1 证伪")
+    mc = resp.get("micro_calib_summary") or {}
+    if mc:
+        rate = mc.get("capture_rate")
+        rate_txt = f"{float(rate) * 100.0:.1f}%" if rate is not None else "-"
+        print(f"  在线微标定: 捕获率={rate_txt}（样本={mc.get('n_samples')}，"
+              f"耗时={_fmt_ms(mc.get('ms'))}）")
+    else:
+        print("  在线微标定: 未执行（前置校验未通过）")
+    _print_grounding(resp)
+    _print_verification(resp)
+    _print_card(resp)
+
+    dn = resp.get("downstream") or {}
+    m = dn.get("metrics") or {}
+    _title("③ 多目标避障闭环实测")
+    if m:
+        print(f"  闭环判定  : {'通过' if dn.get('passed') else '未全部达标'} | "
+              f"捕获={m.get('captured_count')}/{m.get('total_targets')} | "
+              f"总耗时={_fmt_num(m.get('capture_time'))} s")
+        print(f"  安全净空  : 最小艇间距={_fmt_num(m.get('min_pair_dist'))} m | "
+              f"最近距目标={_fmt_num(m.get('min_target_dist'))} m | "
+              f"最近距障碍={_fmt_num(m.get('min_obstacle_dist'))} m")
+        print(f"  碰撞步数  : 总计={int(m.get('collision_steps', 0))}"
+              f"（友艇={int(m.get('pair_collision_steps', 0))}, "
+              f"目标={int(m.get('target_collision_steps', 0))}, "
+              f"障碍={int(m.get('obstacle_collision_steps', 0))}）")
+        ct = m.get("capture_times") or {}
+        if isinstance(ct, dict) and ct:
+            print("  各目标耗时: " + " | ".join(
+                f"{k}={_fmt_num(v, 2)} s" for k, v in ct.items()))
+        sw = m.get("switch_events") or []
+        if sw:
+            print(f"  序贯转火  : 发生 {len(sw)} 次 -> " + " | ".join(
+                f"t={_fmt_num(e.get('t'), 2)}s 捕获 {e.get('captured_target')}"
+                for e in sw))
+        else:
+            print("  序贯转火  : 未发生")
+    else:
+        print(f"  闭环实测  : 未执行（状态={resp.get('status')}）")
+        if dn.get("error"):
+            print(f"  求解异常  : {dn.get('error')}")
+        for v in dn.get("violations") or []:
+            print(f"    - {v}")
+
+    _title("④ 总结与阶段耗时")
+    tm = resp.get("timings_ms") or {}
+    print(f"  最终状态  : {_STATUS_BADGE.get(resp.get('status'), resp.get('status'))}")
+    if resp.get("user_summary"):
+        print(f"  结果摘要  : {resp.get('user_summary')}")
+    print(f"  阶段耗时  : 总计 {_fmt_ms(tm.get('total'))}（分配 {_fmt_ms(tm.get('alloc'))} | "
+          f"微标定 {_fmt_ms(tm.get('micro_calib'))} | 门控 {_fmt_ms(tm.get('gate'))} | "
+          f"证伪 {_fmt_ms(tm.get('verify'))} | 求解 {_fmt_ms(tm.get('solve'))}）")
+    if save_path:
+        with open(save_path, "w", encoding="utf-8") as fh:
+            json.dump(resp, fh, ensure_ascii=False, indent=2, default=str)
+        print(f"  已保存结果 JSON -> {save_path}")
+
+
+def _print_map_list():
+    print("\n内置自定义地图预设（/map <名称> 载入，也支持 /map <json路径>）：")
+    for name in sb_map_spec.list_preset_maps():
+        m = sb_map_spec.get_preset_map(name)
+        print(f"  - {name:<18s} {m.get('name')}（USV={len(m['usvs'])} | "
+              f"目标={len(m['targets'])} | 障碍物={len(m['obstacles'])}）")
+    print("  /map off -> 退出沙盘模式，恢复原生端到端流程")
+
+
+def _load_map_arg(raw_arg):
+    """预设名（不区分大小写）或 JSON 文件路径 -> 规范化地图。"""
+    key = str(raw_arg)
+    presets = set(sb_map_spec.list_preset_maps())
+    if key.lower() in presets:
+        return sb_map_spec.get_preset_map(key.lower())
+    return sb_map_spec.load_map_file(key)
+
+
+def _run_sandbox_cli(map_arg, mission, args):
+    mspec = _load_map_arg(map_arg)
     if not mission:
         print(f"已加载自定义地图：{mspec.get('name')}（USV={len(mspec['usvs'])} | 目标={len(mspec['targets'])} | 障碍物={len(mspec['obstacles'])}）")
         mission = input("请输入自然语言围捕指令> ").strip()
@@ -486,47 +623,34 @@ def _run_sandbox_cli(map_arg, mission, args):
         solve=not args.no_solve,
         compare_alloc=True,
     )
-    alloc = resp.get("allocation") or {}
-    _title("① 传统任务分配（谁追谁）与 3 算法对照")
-    print(f"  分配模式  : {alloc.get('mode')}（方法={alloc.get('method')}，总代价={_fmt_num(alloc.get('total_cost'))}，交叉={alloc.get('path_crossings')}）")
-    for g in alloc.get("groups") or []:
-        print(f"    - {g.get('group_id')}: 目标 {g.get('target_id')} <- USV {g.get('usv_ids')}（{g.get('role')}）")
-    cmp_rows = (resp.get("alloc_comparison") or {}).get("rows") or []
-    if cmp_rows:
-        print("  算法对比  : " + " | ".join(
-            f"{r['method']}(代价={_fmt_num(r.get('total_cost'))},交叉={r.get('path_crossings')})"
-            for r in cmp_rows
-        ))
-
-    _title("② 在线微标定 + 静态门控 + Tier-1 证伪")
-    mc = resp.get("micro_calib_summary") or {}
-    if mc:
-        print(f"  在线微标定: 捕获率={_fmt_num(mc.get('capture_rate', 0.0) * 100.0, 1)}%（样本={mc.get('n_samples')}，耗时={_fmt_ms(mc.get('ms'))}）")
-    _print_grounding(resp)
-    _print_verification(resp)
-    _print_card(resp)
-
-    dn = resp.get("downstream") or {}
-    if dn and dn.get("metrics"):
-        m = dn["metrics"]
-        _title("③ 多目标避障闭环求解结果")
-        print(f"  闭环判定  : {'通过' if dn.get('passed') else '未全部达标'} | 捕获={m.get('captured_count')}/{m.get('total_targets')} | 总耗时={_fmt_num(m.get('capture_time'))} s")
-        print(f"  安全净空  : 最小艇间距={_fmt_num(m.get('min_pair_dist'))} m | 最近距目标={_fmt_num(m.get('min_target_dist'))} m | 最近距障碍={_fmt_num(m.get('min_obstacle_dist'))} m")
-        print(f"  碰撞步数  : 总计={int(m.get('collision_steps', 0))}（友艇={int(m.get('pair_collision_steps', 0))}, 目标={int(m.get('target_collision_steps', 0))}, 障碍={int(m.get('obstacle_collision_steps', 0))}）")
-        if m.get("capture_times"):
-            print(f"  各目标耗时: {m['capture_times']}")
-        if m.get("switch_events"):
-            print(f"  序贯转火  : {len(m['switch_events'])} 次 -> {m['switch_events']}")
-
-    _title("④ 总结与阶段耗时")
-    tm = resp.get("timings_ms") or {}
-    print(f"  最终状态  : {_STATUS_BADGE.get(resp.get('status'), resp.get('status'))}")
-    print(f"  阶段耗时  : 总计 {_fmt_ms(tm.get('total'))}（分配 {_fmt_ms(tm.get('alloc'))} | 微标定 {_fmt_ms(tm.get('micro_calib'))} | 门控 {_fmt_ms(tm.get('gate'))} | 证伪 {_fmt_ms(tm.get('verify'))} | 求解 {_fmt_ms(tm.get('solve'))}）")
-    if args.save:
-        with open(args.save, "w", encoding="utf-8") as fh:
-            json.dump(resp, fh, ensure_ascii=False, indent=2, default=str)
-        print(f"  已保存结果 JSON -> {args.save}")
+    _print_sandbox_response(resp, args.alloc, save_path=args.save)
     return 0
+
+
+def _run_sandbox_once(text, state):
+    """沙盘模式下交互运行一条中文任务。"""
+    mspec = state.get("current_map")
+    alloc_method = state.get("alloc") or "milp"
+    print("\n" + _bar("="))
+    print(f"自定义地图沙盘：{mspec.get('name')} | 分配算法={alloc_method} | "
+          f"环境={state['fidelity']}/{state['executor']}")
+    print(f"输入任务：{text}")
+    print(_bar("="))
+    resp = sb_planner.run_sandbox_mission(
+        mspec,
+        text,
+        alloc_method=alloc_method,
+        fidelity=state["fidelity"],
+        executor=state["executor"],
+        bo_budget=state["budget"],
+        micro_calib_per_strat=5,
+        T=150.0,
+        seed=0,
+        solve=state["solve"],
+        compare_alloc=True,
+    )
+    _print_sandbox_response(resp, alloc_method, save_path=state.get("save_path"))
+    return resp
 
 
 def main():
@@ -543,6 +667,8 @@ def main():
         "tier2_judge": bool(args.tier2_judge),
         "verbose": bool(args.verbose),
         "save_path": args.save,
+        "current_map": None,
+        "alloc": args.alloc,
     }
 
     if args.mission:
@@ -563,10 +689,11 @@ def main():
         scn_tag = state["scenario"] or "auto"
         solve_tag = f"solve:{state['budget']}" if state["solve"] else "no-solve"
         rev_tag = f"|v{active_state['revision']}" if active_state else ""
+        map_tag = "|沙盘" if state.get("current_map") is not None else ""
         if pending_mission:
             prompt = "\n[补充澄清 | 输入 /new 重新开始] 你的回答> "
         else:
-            prompt = f"\n[{state['fidelity']}|{state['executor']}|{scn_tag}|{solve_tag}{rev_tag}] USV任务> "
+            prompt = f"\n[{state['fidelity']}|{state['executor']}|{scn_tag}|{solve_tag}{rev_tag}{map_tag}] USV任务> "
         try:
             text = input(prompt).strip()
         except (EOFError, KeyboardInterrupt):
@@ -611,6 +738,15 @@ def main():
             continue
         if text.startswith("/"):
             _handle_command(text, state)
+            continue
+        if state.get("current_map") is not None:
+            # 沙盘模式：中文任务直接走自定义地图规划链路（原有端到端流程不受影响）
+            if text.isdigit() and 1 <= int(text) <= len(_EXAMPLES):
+                _, text = _EXAMPLES[int(text) - 1]
+            try:
+                _run_sandbox_once(text, state)
+            except Exception as exc:  # noqa: BLE001 - 单次失败不退出交互
+                print(f"沙盘执行失败：{exc}", file=sys.stderr)
             continue
         if not pending_mission and text.isdigit() and 1 <= int(text) <= len(_EXAMPLES):
             _, text = _EXAMPLES[int(text) - 1]

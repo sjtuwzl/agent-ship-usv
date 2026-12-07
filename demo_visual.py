@@ -1046,6 +1046,745 @@ function sbDrawPlayFrame() {
 """
 
 
+def _sandbox_panel_html():
+    """自定义地图沙盘的左侧控制面板（复用右侧 radar 画布与审计卡片）。"""
+    return """
+<div class="left-col" id="sandboxLeftPanel" style="display:none;">
+  <div class="card">
+    <h2>
+      <span>🗺️ 地图构建与画布工具</span>
+      <span class="pill" id="sbCountBadge">6 USV · 2 目标 · 3 障碍</span>
+    </h2>
+    <div class="sb-preset-grid">
+      <button class="btn-secondary" onclick="sbLoadPreset('island_dual')">岛礁双目标 (6艇2目标)</button>
+      <button class="btn-secondary" onclick="sbLoadPreset('strait_blockade')">海峡拦截 (4艇1目标)</button>
+      <button class="btn-secondary" onclick="sbLoadPreset('force_limited_seq')">兵力受限转火 (4艇2目标)</button>
+      <button class="btn-secondary" onclick="sbClearMap()">清空画布</button>
+    </div>
+    <div style="display:flex;gap:6px;margin-top:8px;">
+      <button class="btn-secondary" style="flex:1;" onclick="sbExportJson()">导出地图 JSON</button>
+      <button class="btn-secondary" style="flex:1;" onclick="document.getElementById('sbImportFile').click()">导入地图 JSON</button>
+      <input id="sbImportFile" type="file" accept=".json" style="display:none;" onchange="sbImportJson(event)" />
+    </div>
+    <div class="sb-tool-grid" id="sbToolBar">
+      <button class="btn-secondary active" data-tool="place_usv" onclick="sbSetTool('place_usv')">✚ 放 USV</button>
+      <button class="btn-secondary" data-tool="place_target" onclick="sbSetTool('place_target')">✚ 放目标船</button>
+      <button class="btn-secondary" data-tool="draw_obs" onclick="sbSetTool('draw_obs')">◯ 拖拽画岛礁</button>
+      <button class="btn-secondary" data-tool="delete" onclick="sbSetTool('delete')">✕ 删除元素</button>
+      <button class="btn-secondary" data-tool="view" onclick="sbSetTool('view')">👁 仅浏览</button>
+    </div>
+    <label class="field" style="margin-top:8px;">放置目标时的逃逸模式
+      <select id="sbTgPolicy">
+        <option value="greedy">greedy（主动躲避）</option>
+        <option value="straight">straight（直线航行）</option>
+        <option value="patrol">patrol（大圆巡航）</option>
+      </select>
+    </label>
+    <div class="sb-stat" id="sbMapStat">USV: 6 | 目标: 2 | 障碍物: 3</div>
+    <button class="btn-secondary" id="sbBackToEditBtn" style="width:100%;margin-top:6px;" onclick="sbBackToEdit()">⟲ 返回编辑地图</button>
+    <div class="sb-hint" id="sbToolHint">当前工具：点击画布放置我方 USV（自动递增编号）。</div>
+  </div>
+
+  <div class="card">
+    <h2>🎯 传统任务分配（谁追谁）与环境配置</h2>
+    <label class="field">分配算法
+      <select id="sbAllocSel" onchange="sbOnAllocChange()">
+        <option value="milp">milp（MILP 全局最优 + 硬约束）</option>
+        <option value="hungarian">hungarian（匈牙利槽位防交叉）</option>
+        <option value="greedy">greedy（就近贪心基线）</option>
+      </select>
+    </label>
+    <div class="controls-grid" style="margin-top:8px;">
+      <label class="field">物理保真度
+        <select id="sbFidelitySel">
+          <option value="B2">B2（名义运动学）</option>
+          <option value="B3">B3（延迟+丢包+噪声）</option>
+        </select>
+      </label>
+      <label class="field">底层执行器
+        <select id="sbExecutorSel" onchange="sbOnExecChange()">
+          <option value="ideal">ideal（一阶运动学）</option>
+          <option value="pid_aw_lpf">pid_aw_lpf（Nomoto 抗饱和）</option>
+        </select>
+      </label>
+    </div>
+    <label class="field" style="margin-top:8px;">BO 预算（每策略）
+      <input id="sbBudgetInp" type="number" min="4" max="25" value="8" />
+    </label>
+    <div id="sbExecNote" class="sb-note" style="display:none;">提示：二阶执行器耗时较长约 20~35s，请耐心等待。</div>
+    <div class="sb-mini-title">三算法对比（总代价 / 航线交叉）</div>
+    <table class="mtbl sb-mini-tbl" id="sbAllocMini">
+      <thead><tr><th>算法</th><th>总代价</th><th>交叉</th><th>耗时</th></tr></thead>
+      <tbody><tr><td colspan="4" style="color:var(--muted);">等待分配预览</td></tr></tbody>
+    </table>
+    <div class="sb-hint" id="sbAllocHint">切换算法或编辑地图后，自动刷新「谁追谁」彩色虚线预览。</div>
+  </div>
+
+  <div class="card">
+    <h2>🧠 自然语言战术指令（咋追 + 优先级 + 局部硬指派）</h2>
+    <textarea id="sbMissionInput" style="min-height:88px;">先抓T2，1号追T1，要求110秒内全部合围，安全间距第一，千万别撞船和礁石</textarea>
+    <div style="display:flex;flex-direction:column;gap:4px;margin-top:6px;">
+      <button class="preset-btn" onclick="sbPickSample('island_dual','先抓T2，1号追T1，要求110秒内全部合围，安全间距第一，千万别撞船和礁石')">
+        <span class="pt">示例 1：岛礁双目标 + 优先级 + 硬指派 (1号→T1)</span>
+        <span class="pq">「先抓T2，1号追T1，要求110秒内全部合围，安全间距第一，千万别撞船和礁石」</span>
+      </button>
+      <button class="preset-btn" onclick="sbPickSample(null,'要求静音低于80分贝，同时110秒内全部合围')">
+        <span class="pt">示例 2：不可测拒识（80 分贝）</span>
+        <span class="pq">「要求静音低于80分贝，同时110秒内全部合围」</span>
+      </button>
+    </div>
+    <button class="btn-primary" id="sbRunBtn" onclick="sbRunMission()">在线微标定 + 生成多目标围捕方案并演示</button>
+    <div class="spinner" id="sbSpinner"><div class="dot"></div><span>正在在线微标定 → 静态门控 → Tier-1 证伪 → 多目标闭环求解（约 6~12 秒；二阶执行器 20~35 秒）...</span></div>
+  </div>
+</div>
+"""
+
+
+def _sandbox_panel_script():
+    """自定义地图沙盘前端控制器：编辑/预览/回放全部复用 radar 画布与标准审计卡片。"""
+    return """
+// ==================== 自定义地图沙盘（复用 radar 画布 + 右侧审计卡片） ====================
+let sbInitialized = false;
+let sbActive = false;
+let sbMap = null;
+let sbTool = "place_usv";
+let sbDraggingObs = null;
+let sbPreviewAllocation = null;
+let sbAllocComparison = null;
+let sbMode = "edit";            // edit | play | result
+let sbLastPayload = null;
+let sbPlayPayload = null;
+let sbServerPresets = null;
+let sbStdBackup = null;
+let sbPreviewSeq = 0;
+
+function sbClone(x) { return JSON.parse(JSON.stringify(x)); }
+function sbWorld() { return (sbMap && sbMap.world) || [0, 180, 0, 180]; }
+
+function sbToPx(x, y, world) {
+  world = world || sbWorld();
+  const pad = 26, W = canvas.width - 2 * pad, H = canvas.height - 2 * pad;
+  const [x0, x1, y0, y1] = world;
+  return [pad + ((x - x0) / (x1 - x0)) * W, canvas.height - pad - ((y - y0) / (y1 - y0)) * H];
+}
+
+function sbFromPx(clientX, clientY) {
+  const rect = canvas.getBoundingClientRect();
+  const px = (clientX - rect.left) * (canvas.width / rect.width);
+  const py = (clientY - rect.top) * (canvas.height / rect.height);
+  const pad = 26, W = canvas.width - 2 * pad, H = canvas.height - 2 * pad;
+  const [x0, x1, y0, y1] = sbWorld();
+  const wx = x0 + ((px - pad) / W) * (x1 - x0);
+  const wy = y0 + ((canvas.height - pad - py) / H) * (y1 - y0);
+  return [Math.max(x0 + 2, Math.min(x1 - 2, wx)), Math.max(y0 + 2, Math.min(y1 - 2, wy))];
+}
+
+function sbUpdateCounts() {
+  const nU = sbMap ? (sbMap.usvs || []).length : 0;
+  const nT = sbMap ? (sbMap.targets || []).length : 0;
+  const nO = sbMap ? (sbMap.obstacles || []).length : 0;
+  const badge = document.getElementById("sbCountBadge");
+  if (badge) badge.textContent = `${nU} USV · ${nT} 目标 · ${nO} 障碍`;
+  const stat = document.getElementById("sbMapStat");
+  if (stat) stat.textContent = `USV: ${nU} | 目标: ${nT} | 障碍物: ${nO}`;
+}
+
+function sbResetPlayer() {
+  playing = false;
+  currentPayload = null;
+  const seedBar = document.getElementById("seedBar");
+  if (seedBar) seedBar.innerHTML = "";
+  const sc = document.getElementById("scrubber");
+  if (sc) { sc.max = 0; sc.value = 0; }
+  const pb = document.getElementById("playBtn");
+  if (pb) pb.textContent = "暂停";
+}
+
+function sbFetchPresets() {
+  return fetch("/api/sandbox/presets").then(r => r.json()).then(d => {
+    sbServerPresets = (d && d.presets) || null;
+  });
+}
+
+function switchAppMode(mode) {
+  const isSb = (mode === "sandbox");
+  if (isSb === sbActive) return;
+  const stdPanel = document.getElementById("stdLeftPanel");
+  const sbPanel = document.getElementById("sandboxLeftPanel");
+  const tabStd = document.getElementById("tabStd");
+  const tabSb = document.getElementById("tabSandbox");
+  const overlay = document.getElementById("emptyOverlay");
+  if (isSb) {
+    sbStdBackup = { payload: currentPayload, frameIdx: frameIdx, playing: playing, seedIdx: currentSeedIdx };
+    sbActive = true;
+    sbResetPlayer();
+    stdPanel.style.display = "none";
+    sbPanel.style.display = "flex";
+    tabStd.classList.remove("active");
+    tabSb.classList.add("active");
+    document.getElementById("modePill").textContent = "自定义地图沙盘 · 多目标 + 障碍物";
+    overlay.classList.add("hidden");
+    if (!sbInitialized) {
+      sbInitialized = true;
+      sbInitCanvasEvents();
+      sbFetchPresets().then(() => { if (sbActive) sbLoadPreset("island_dual"); })
+        .catch(() => { if (sbActive) sbLoadPreset("island_dual"); });
+    } else if (sbMode === "play" && sbPlayPayload) {
+      const keepFrame = frameIdx;
+      currentPayload = sbPlayPayload;
+      renderPayload(sbPlayPayload);
+      const playFrames = (sbPlayPayload.replays[0] || {}).frames || [];
+      frameIdx = Math.max(0, Math.min(keepFrame, playFrames.length - 1));
+      playing = true;
+      document.getElementById("playBtn").textContent = "暂停";
+      overlay.classList.add("hidden");
+      drawCurrentFrame();
+    } else {
+      sbDrawEdit();
+      if (SERVER_MODE) sbPreviewAlloc();
+    }
+  } else {
+    sbActive = false;
+    stdPanel.style.display = "flex";
+    sbPanel.style.display = "none";
+    tabStd.classList.add("active");
+    tabSb.classList.remove("active");
+    document.getElementById("modePill").textContent = "自包含主干 ship_code";
+    if (sbStdBackup && sbStdBackup.payload) {
+      currentPayload = sbStdBackup.payload;
+      renderPayload(currentPayload);
+      currentSeedIdx = sbStdBackup.seedIdx || 0;
+      frameIdx = sbStdBackup.frameIdx || 0;
+      playing = !!sbStdBackup.playing;
+      document.getElementById("playBtn").textContent = playing ? "暂停" : "播放";
+      if ((currentPayload.replays || []).length) {
+        overlay.classList.add("hidden");
+        drawCurrentFrame();
+      }
+    } else {
+      currentPayload = null;
+      playing = false;
+      drawBlankGrid();
+      overlay.classList.remove("hidden");
+      document.getElementById("overlayTitle").textContent = "准备就绪";
+      document.getElementById("overlayDesc").textContent = "在左侧输入自由中文围捕任务或点击内置示例，点击「生成围捕策略并可视化演示」即可自动播放围捕过程。";
+    }
+    const rb = document.getElementById("refineBox");
+    if (rb) rb.style.display = (currentPayload && currentPayload.response && currentPayload.response.spec_state) ? "block" : "none";
+  }
+}
+
+function sbLoadPreset(name) {
+  if (!sbActive) return;
+  const src = (sbServerPresets && sbServerPresets[name]) || (SB_PRESETS && SB_PRESETS[name]);
+  if (!src) { alert("未找到预设地图：" + name); return; }
+  sbMap = sbClone(src);
+  sbPreviewAllocation = null;
+  sbAllocComparison = null;
+  sbMode = "edit";
+  sbResetPlayer();
+  const overlay = document.getElementById("emptyOverlay");
+  if (overlay) overlay.classList.add("hidden");
+  sbUpdateCounts();
+  sbDrawEdit();
+  if (SERVER_MODE) sbPreviewAlloc();
+}
+
+function sbClearMap() {
+  sbMap = { name: "custom_empty", world: [0, 180, 0, 180], usvs: [], targets: [], obstacles: [] };
+  sbPreviewAllocation = null;
+  sbAllocComparison = null;
+  sbMode = "edit";
+  sbResetPlayer();
+  const overlay = document.getElementById("emptyOverlay");
+  if (overlay) overlay.classList.add("hidden");
+  sbUpdateCounts();
+  sbDrawEdit();
+  if (SERVER_MODE) sbPreviewAlloc();
+}
+
+function sbSetTool(t) {
+  sbTool = t;
+  document.querySelectorAll("#sbToolBar button").forEach(b => b.classList.toggle("active", b.dataset.tool === t));
+  const hints = {
+    place_usv: "当前工具：点击画布空白处放置我方 USV（自动递增编号）。",
+    place_target: "当前工具：点击画布放置敌方目标船（逃逸模式取上方下拉）。",
+    draw_obs: "当前工具：在画布上按下定圆心、拖动拉半径、松手生成圆形岛礁。",
+    delete: "当前工具：点击画布上的 USV / 目标船 / 障碍物将其删除。",
+    view: "当前工具：仅浏览，不修改地图；仍可查看分配连线预览。",
+  };
+  document.getElementById("sbToolHint").textContent = hints[t] || "";
+}
+
+function sbPickSample(presetName, text) {
+  if (presetName) sbLoadPreset(presetName);
+  document.getElementById("sbMissionInput").value = text;
+  document.getElementById("sbSpinner").classList.remove("show");
+}
+
+function sbOnExecChange() {
+  const ex = document.getElementById("sbExecutorSel").value;
+  document.getElementById("sbExecNote").style.display = (ex === "pid_aw_lpf") ? "block" : "none";
+}
+
+function sbOnAllocChange() {
+  if (SERVER_MODE) sbPreviewAlloc();
+}
+
+function sbExportJson() {
+  if (!sbMap) return;
+  const blob = new Blob([JSON.stringify(sbMap, null, 2)], { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = (sbMap.name || "custom_map") + ".json";
+  a.click();
+}
+
+function sbImportJson(ev) {
+  const f = ev.target.files && ev.target.files[0];
+  if (!f) return;
+  const r = new FileReader();
+  r.onload = () => {
+    try {
+      const obj = JSON.parse(r.result);
+      if (!obj || !Array.isArray(obj.usvs) || !Array.isArray(obj.targets)) throw new Error("缺少 usvs/targets 字段");
+      sbMap = obj;
+      if (!Array.isArray(sbMap.obstacles)) sbMap.obstacles = [];
+      if (!Array.isArray(sbMap.world)) sbMap.world = [0, 180, 0, 180];
+      sbPreviewAllocation = null;
+      sbAllocComparison = null;
+      sbMode = "edit";
+      sbResetPlayer();
+      const overlay = document.getElementById("emptyOverlay");
+      if (overlay) overlay.classList.add("hidden");
+      sbUpdateCounts();
+      sbDrawEdit();
+      if (SERVER_MODE) sbPreviewAlloc();
+    } catch (e) { alert("导入地图 JSON 失败：" + e.message); }
+  };
+  r.readAsText(f);
+  ev.target.value = "";
+}
+
+function sbAfterMapEdit() {
+  sbUpdateCounts();
+  sbDrawEdit();
+  if (SERVER_MODE) sbPreviewAlloc();
+}
+
+function sbInitCanvasEvents() {
+  canvas.addEventListener("mousedown", e => {
+    if (!sbActive || sbMode !== "edit" || !sbMap) return;
+    e.preventDefault();
+    const [wx, wy] = sbFromPx(e.clientX, e.clientY);
+    if (sbTool === "view") return;
+    if (sbTool === "place_usv") {
+      const nextId = sbMap.usvs.reduce((m, u) => Math.max(m, Number(u.id) || 0), 0) + 1;
+      sbMap.usvs.push({ id: nextId, x: Math.round(wx * 10) / 10, y: Math.round(wy * 10) / 10, heading: 0.0, v_max: 4.0 });
+      sbAfterMapEdit();
+    } else if (sbTool === "place_target") {
+      const used = new Set(sbMap.targets.map(t => String(t.id)));
+      let k = 1;
+      while (used.has("T" + k)) k++;
+      const pol = document.getElementById("sbTgPolicy").value || "greedy";
+      sbMap.targets.push({ id: "T" + k, x: Math.round(wx * 10) / 10, y: Math.round(wy * 10) / 10, heading: 0.0, v: 1.5, policy: pol });
+      sbAfterMapEdit();
+    } else if (sbTool === "draw_obs") {
+      sbDraggingObs = { x: wx, y: wy, r: 5.0 };
+      sbDrawEdit();
+    } else if (sbTool === "delete") {
+      let bestType = null, bestIdx = -1, bestD = 9.0;
+      sbMap.usvs.forEach((u, i) => {
+        const d = Math.hypot(u.x - wx, u.y - wy);
+        if (d < bestD) { bestD = d; bestType = "u"; bestIdx = i; }
+      });
+      sbMap.targets.forEach((t, i) => {
+        const d = Math.hypot(t.x - wx, t.y - wy);
+        if (d < bestD) { bestD = d; bestType = "t"; bestIdx = i; }
+      });
+      sbMap.obstacles.forEach((o, i) => {
+        const d = Math.hypot(o.x - wx, o.y - wy);
+        if (d <= Number(o.r || 0) + 3.0) { bestD = 0; bestType = "o"; bestIdx = i; }
+      });
+      if (bestType === "u") sbMap.usvs.splice(bestIdx, 1);
+      else if (bestType === "t") sbMap.targets.splice(bestIdx, 1);
+      else if (bestType === "o") sbMap.obstacles.splice(bestIdx, 1);
+      if (bestType) sbAfterMapEdit();
+    }
+  });
+  canvas.addEventListener("mousemove", e => {
+    if (!sbActive || sbMode !== "edit" || !sbDraggingObs) return;
+    const [wx, wy] = sbFromPx(e.clientX, e.clientY);
+    sbDraggingObs.r = Math.max(3.0, Math.min(40.0, Math.hypot(wx - sbDraggingObs.x, wy - sbDraggingObs.y)));
+    sbDrawEdit();
+  });
+  window.addEventListener("mouseup", () => {
+    if (!sbActive || sbMode !== "edit" || !sbDraggingObs || !sbMap) return;
+    const used = new Set(sbMap.obstacles.map(o => String(o.id)));
+    let k = 1;
+    while (used.has("O" + k)) k++;
+    sbMap.obstacles.push({
+      id: "O" + k,
+      x: Math.round(sbDraggingObs.x * 10) / 10,
+      y: Math.round(sbDraggingObs.y * 10) / 10,
+      r: Math.round(sbDraggingObs.r * 10) / 10,
+    });
+    sbDraggingObs = null;
+    sbAfterMapEdit();
+  });
+}
+
+function sbDrawBase(world) {
+  const W = canvas.width, H = canvas.height;
+  ctx.fillStyle = "#06101b";
+  ctx.fillRect(0, 0, W, H);
+  const [bx0, by1] = sbToPx(world[0], world[2], world);
+  const [bx1, by0] = sbToPx(world[1], world[3], world);
+  const span = Math.max(1e-6, world[1] - world[0]);
+  const step = Math.max(10, span / 12);
+  ctx.strokeStyle = "rgba(56, 189, 248, 0.10)";
+  ctx.lineWidth = 1;
+  for (let g = world[0]; g <= world[1] + 1e-6; g += step) {
+    const [gx] = sbToPx(g, world[2], world);
+    const [, gy] = sbToPx(world[0], g, world);
+    ctx.beginPath(); ctx.moveTo(gx, by0); ctx.lineTo(gx, by1); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(bx0, gy); ctx.lineTo(bx1, gy); ctx.stroke();
+  }
+  ctx.strokeStyle = "rgba(56, 189, 248, 0.35)";
+  ctx.strokeRect(bx0, by0, bx1 - bx0, by1 - by0);
+  return (canvas.width - 52) / span;
+}
+
+function sbDrawObstacles(obstacles, preview, world, scale) {
+  const list = (obstacles || []).slice();
+  list.forEach((o, i) => {
+    const [ox, oy] = sbToPx(o.x, o.y, world);
+    const rr = Math.max(2, Number(o.r || 0) * scale);
+    ctx.save();
+    ctx.setLineDash([4, 3]);
+    ctx.beginPath(); ctx.arc(ox, oy, rr + 3.2 * scale, 0, Math.PI * 2);
+    ctx.strokeStyle = "rgba(251, 146, 60, 0.48)";
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+    ctx.restore();
+    ctx.beginPath(); ctx.arc(ox, oy, rr, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(71, 85, 105, 0.82)";
+    ctx.fill();
+    ctx.strokeStyle = "#fb923c";
+    ctx.lineWidth = 1.8;
+    ctx.stroke();
+    ctx.fillStyle = "#fde68a";
+    ctx.font = "bold 11px sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(o.id || ("O" + (i + 1)), ox, oy + 4);
+    ctx.textAlign = "left";
+  });
+  if (preview) {
+    const [ox, oy] = sbToPx(preview.x, preview.y, world);
+    const rr = Math.max(3, preview.r * scale);
+    ctx.beginPath(); ctx.arc(ox, oy, rr, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(251, 146, 60, 0.22)";
+    ctx.fill();
+    ctx.strokeStyle = "rgba(251, 146, 60, 0.95)";
+    ctx.lineWidth = 1.6;
+    ctx.setLineDash([4, 3]);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+}
+
+function sbDrawEdit() {
+  if (!sbMap) return;
+  const world = sbWorld();
+  const scale = sbDrawBase(world);
+  sbDrawObstacles(sbMap.obstacles, sbDraggingObs, world, scale);
+
+  if (sbPreviewAllocation && Array.isArray(sbPreviewAllocation.groups)) {
+    const uById = {};
+    sbMap.usvs.forEach(u => { uById[Number(u.id)] = u; });
+    const tById = {};
+    sbMap.targets.forEach(t => { tById[String(t.id)] = t; });
+    sbPreviewAllocation.groups.forEach((g, gi) => {
+      const tg = tById[String(g.target_id)];
+      if (!tg) return;
+      const [ttx, tty] = sbToPx(tg.x, tg.y, world);
+      (g.usv_ids || []).forEach(uid => {
+        const u = uById[Number(uid)];
+        if (!u) return;
+        const [ux, uy] = sbToPx(u.x, u.y, world);
+        ctx.save();
+        ctx.setLineDash(g.role === "shadow" ? [2, 4] : [5, 4]);
+        ctx.beginPath(); ctx.moveTo(ux, uy); ctx.lineTo(ttx, tty);
+        ctx.strokeStyle = g.role === "shadow" ? "rgba(251, 191, 36, 0.72)" : (SB_COLORS[gi % SB_COLORS.length] + "cc");
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+        ctx.restore();
+      });
+    });
+  }
+
+  sbMap.targets.forEach(t => {
+    const [ttx, tty] = sbToPx(t.x, t.y, world);
+    ctx.save();
+    ctx.setLineDash([5, 4]);
+    ctx.beginPath(); ctx.arc(ttx, tty, 15.0 * scale, 0, Math.PI * 2);
+    ctx.strokeStyle = "rgba(248, 113, 113, 0.55)";
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+    ctx.restore();
+    drawBoat(ttx, tty, ((Number(t.heading) || 0) * Math.PI / 180), "#f87171", `${t.id} (${t.policy || "greedy"})`, true);
+  });
+  sbMap.usvs.forEach((u, i) => {
+    const [ux, uy] = sbToPx(u.x, u.y, world);
+    drawBoat(ux, uy, ((Number(u.heading) || 0) * Math.PI / 180), SB_COLORS[i % SB_COLORS.length], `U${u.id}`, false);
+  });
+
+  document.getElementById("hudT").textContent = "0.0 s";
+  document.getElementById("hudSep").textContent = "-";
+  document.getElementById("hudSep").style.color = "var(--text)";
+  document.getElementById("hudGap").textContent = "-";
+  document.getElementById("hudGap").style.color = "var(--text)";
+  const tot = sbMap.targets.length;
+  const holdEl = document.getElementById("hudHold");
+  holdEl.textContent = `已捕获 0 / ${tot}`;
+  holdEl.style.color = "var(--amber)";
+  const tgEl = document.getElementById("hudTg");
+  tgEl.textContent = "-";
+  tgEl.style.color = "var(--text)";
+}
+
+function sbRenderAllocMini(alloc, cmp, validation) {
+  const tbody = document.querySelector("#sbAllocMini tbody");
+  const hint = document.getElementById("sbAllocHint");
+  if (!tbody) return;
+  if (validation && validation.valid === false) {
+    const errs = (validation.errors || []).join("；") || "地图非法";
+    tbody.innerHTML = `<tr><td colspan="4" style="color:var(--red);">${errs}</td></tr>`;
+    if (hint) hint.innerHTML = `<span style="color:var(--red);">${errs}</span>`;
+    return;
+  }
+  const rows = (cmp && (cmp.rows || cmp.table)) || [];
+  if (!rows.length) {
+    tbody.innerHTML = `<tr><td colspan="4" style="color:var(--muted);">暂无对比数据</td></tr>`;
+    return;
+  }
+  const order = ["greedy", "hungarian", "milp"];
+  const byMethod = {};
+  rows.forEach(r => { byMethod[r.method] = r; });
+  const label = { greedy: "Greedy", hungarian: "Hungarian", milp: "MILP" };
+  tbody.innerHTML = order.map(name => {
+    const r = byMethod[name];
+    if (!r) return "";
+    const active = (alloc && (alloc.method === name || alloc.requested_method === name))
+      || (cmp && cmp.best_method === name);
+    const style = active ? ' style="background:rgba(56,189,248,0.12);"' : "";
+    return `<tr${style}><td><b>${label[name]}</b></td><td>${r.feasible ? fmtNum(r.total_cost, 1) : "不可行"}</td><td>${r.path_crossings ?? "-"}</td><td>${fmtNum(r.ms, 1)} ms</td></tr>`;
+  }).join("");
+  if (hint && alloc) {
+    if (alloc.feasible === false) {
+      hint.innerHTML = `<span style="color:var(--red);">${alloc.reason || "分配不可行"}</span>`;
+    } else {
+      const gs = (alloc.groups || []).map(g => `<b>${g.target_id}</b>←U[${(g.usv_ids || []).join(",")}]`).join(" ｜ ");
+      const q = (alloc.queued_targets || []).length ? ` ｜ 转火队列 ${alloc.queued_targets.join("→")}` : "";
+      hint.innerHTML = `当前 <b>${String(alloc.method || "").toUpperCase()}</b>：${gs || "-"}${q}`;
+    }
+  }
+}
+
+async function sbPreviewAlloc() {
+  if (!sbActive || !SERVER_MODE || !sbMap) return;
+  const seq = ++sbPreviewSeq;
+  try {
+    const method = document.getElementById("sbAllocSel").value || "milp";
+    const res = await fetch("/api/sandbox/alloc_preview", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ map_spec: sbMap, alloc_method: method }),
+    });
+    const data = await res.json();
+    if (seq !== sbPreviewSeq || !sbActive) return;
+    if (!res.ok) throw new Error(data.error || "分配预览失败");
+    const val = data.validation || {};
+    sbAllocComparison = data.comparison || null;
+    if (val.valid === false) {
+      sbPreviewAllocation = null;
+      sbRenderAllocMini(null, sbAllocComparison, val);
+    } else {
+      sbPreviewAllocation = data.allocation || null;
+      sbRenderAllocMini(sbPreviewAllocation, sbAllocComparison, val);
+    }
+    if (sbMode === "edit") sbDrawEdit();
+  } catch (err) {
+    if (seq !== sbPreviewSeq || !sbActive) return;
+    const hint = document.getElementById("sbAllocHint");
+    if (hint) hint.innerHTML = `<span style="color:var(--red);">分配预览失败：${err.message}</span>`;
+  }
+}
+
+async function sbRunMission() {
+  if (!sbActive || !SERVER_MODE || !sbMap) return;
+  const mission = document.getElementById("sbMissionInput").value.trim();
+  if (!mission) { alert("请先输入自然语言战术指令"); return; }
+  const btn = document.getElementById("sbRunBtn");
+  const sp = document.getElementById("sbSpinner");
+  btn.disabled = true;
+  sp.classList.add("show");
+  try {
+    const res = await fetch("/api/sandbox/run", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        map_spec: sbMap,
+        mission: mission,
+        alloc_method: document.getElementById("sbAllocSel").value,
+        fidelity: document.getElementById("sbFidelitySel").value,
+        executor: document.getElementById("sbExecutorSel").value,
+        budget: parseInt(document.getElementById("sbBudgetInp").value || "8", 10),
+      }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || "沙盘求解失败");
+    if (!sbActive) return;
+    sbLastPayload = data;
+    sbRenderResult(data);
+  } catch (err) {
+    if (sbActive) alert("沙盘运行出错：" + err.message);
+  } finally {
+    btn.disabled = false;
+    sp.classList.remove("show");
+  }
+}
+
+function sbRenderResult(data) {
+  sbPreviewAllocation = data.allocation || sbPreviewAllocation;
+  sbAllocComparison = data.alloc_comparison || sbAllocComparison;
+  sbRenderAllocMini(sbPreviewAllocation, sbAllocComparison, null);
+
+  const tm = data.timings_ms || {};
+  const stdResp = {
+    status: data.status || "unknown",
+    user_summary: data.user_summary || "",
+    parse: data.parse || null,
+    grounding: data.grounding || null,
+    verification: data.verification || null,
+    confirmation_card: data.confirmation_card || "",
+    downstream: data.downstream || null,
+    timings_ms: {
+      total: tm.total || 0,
+      parse: tm.parse || 0,
+      grounding: tm.gate || 0,
+      verification: tm.verify || 0,
+      solve: tm.solve || 0,
+    },
+  };
+  const rp = data.replay;
+  const hasReplay = !!(rp && Array.isArray(rp.frames) && rp.frames.length);
+  const payload = {
+    mission_text: "自定义沙盘 · " + ((data.map_spec && data.map_spec.name) || (sbMap && sbMap.name) || "custom"),
+    response: stdResp,
+    replays: hasReplay ? [rp] : [],
+    config: {
+      fidelity: document.getElementById("sbFidelitySel").value,
+      executor: document.getElementById("sbExecutorSel").value,
+      scenario: "custom",
+      budget: parseInt(document.getElementById("sbBudgetInp").value || "8", 10),
+      seeds: [0],
+      solve: true,
+    },
+  };
+  sbPlayPayload = payload;
+  sbMode = hasReplay ? "play" : "result";
+  renderPayload(payload);
+  sbAppendSandboxAudit(data);
+  const overlay = document.getElementById("emptyOverlay");
+  if (hasReplay) {
+    overlay.classList.add("hidden");
+    playing = true;
+    document.getElementById("playBtn").textContent = "暂停";
+  } else {
+    overlay.classList.remove("hidden");
+  }
+}
+
+function sbAppendSandboxAudit(data) {
+  const dn = data.downstream || {};
+  const m = dn.metrics || {};
+  const mc = data.micro_calib_summary || {};
+  const gv = document.getElementById("gateVerifPanel");
+  if (gv) {
+    let extra = "";
+    if (mc && (mc.n_samples || mc.capture_rate !== undefined)) {
+      extra += `<div class="kv-item"><b>在线微标定：</b>${mc.n_samples ?? 0} 样本 ｜ 捕获率 <b>${fmtNum((mc.capture_rate || 0) * 100, 1)}%</b> ｜ 耗时 ${fmtNum((mc.ms || 0) / 1000, 2)} s</div>`;
+    }
+    if (data.allocation) {
+      const groups = (data.allocation.groups || []).map(gp => `${gp.target_id}←U[${(gp.usv_ids || []).join(",")}]`).join("；");
+      const q = (data.allocation.queued_targets || []).length ? ` ｜ 转火队列 ${data.allocation.queued_targets.join("→")}` : "";
+      extra += `<div class="kv-item"><b>传统分配（${String(data.allocation.method || "").toUpperCase()}）：</b>${groups || "-"}${q}</div>`;
+    }
+    if (extra) gv.insertAdjacentHTML("beforeend", extra);
+  }
+
+  const tbody = document.querySelector("#metricsTable tbody");
+  if (tbody && m && Object.keys(m).length) {
+    const capTimes = m.capture_times
+      ? Object.keys(m.capture_times).map(k => `${k}: ${m.capture_times[k] === null ? "未捕获" : fmtNum(m.capture_times[k], 1) + " s"}`).join("，")
+      : "-";
+    const sws = Array.isArray(m.switch_events) ? m.switch_events : [];
+    const swStr = sws.length
+      ? `${sws.length} 次（${sws.map(e => "t=" + fmtNum(e.t, 1) + "s→" + (e.captured_target || "-")).join("，")}）`
+      : "0 次";
+    const gsMap = dn.group_strategies || {};
+    const gsStr = Object.keys(gsMap).map(k => `${k}: ${(gsMap[k] || {}).strategy || "-"}`).join("，") || "-";
+    const rows = [
+      ["捕获进度", `${m.captured_count ?? 0} / ${m.total_targets ?? 0}`, "全部目标", (m.captured_count === m.total_targets && m.total_targets > 0) ? "PASS" : "FAIL"],
+      ["各目标捕获耗时", capTimes, "—", ""],
+      ["距障碍最近", m.min_obstacle_dist !== undefined ? fmtNum(m.min_obstacle_dist) + " m" : "-", "≥ 1.0 m", m.min_obstacle_dist !== undefined ? (Number(m.min_obstacle_dist) >= 1.0 ? "PASS" : "FAIL") : ""],
+      ["序贯转火", swStr, "—", ""],
+      ["编组策略", gsStr, "—", ""],
+    ];
+    tbody.insertAdjacentHTML("beforeend", rows.map(r => {
+      const color = r[3] === "FAIL" ? "var(--red)" : (r[3] === "PASS" ? "var(--green)" : "var(--muted)");
+      return `<tr><td>${r[0]}</td><td><b>${r[1]}</b></td><td>${r[2]}</td><td style="color:${color};font-weight:700;">${r[3] || "—"}</td></tr>`;
+    }).join(""));
+  }
+
+  const head = document.getElementById("solveHead");
+  if (head) {
+    const cmp = data.alloc_comparison;
+    if (cmp && Array.isArray(cmp.rows) && cmp.rows.length) {
+      const label = { greedy: "Greedy", hungarian: "Hungarian", milp: "MILP" };
+      const txt = cmp.rows.map(r => `${label[r.method] || r.method} 代价 ${fmtNum(r.total_cost, 1)} / 交叉 ${r.path_crossings ?? "-"}`).join(" ｜ ");
+      head.insertAdjacentHTML("beforeend", `<div class="kv-item" style="margin-top:4px;color:var(--cyan);"><b>分配算法对比：</b>${txt} ｜ 最优 <b>${label[cmp.best_method] || cmp.best_method || "-"}</b></div>`);
+    }
+    if (m && m.min_obstacle_dist !== undefined && Number(m.min_obstacle_dist) < 2.0) {
+      head.insertAdjacentHTML("beforeend", `<div style="margin-top:4px;color:var(--red);font-size:11px;font-weight:700;">⚠ 障碍净空 ${fmtNum(m.min_obstacle_dist)} m 低于 2.0 m 告警线</div>`);
+    }
+    const tm = data.timings_ms || {};
+    if (tm && (tm.micro_calib || tm.solve)) {
+      head.insertAdjacentHTML("beforeend", `<div class="kv-item" style="margin-top:4px;color:var(--muted);"><b>沙盘阶段耗时：</b>解析 ${fmtNum(tm.parse, 1)} ms ｜ 分配 ${fmtNum(tm.alloc, 1)} ms ｜ 微标定 ${fmtNum((tm.micro_calib || 0) / 1000, 2)} s ｜ 求解 ${fmtNum((tm.solve || 0) / 1000, 2)} s</div>`);
+    }
+  }
+  const cc = document.getElementById("compareCard");
+  if (cc) cc.style.display = "none";
+}
+
+function sbBackToEdit() {
+  if (!sbActive) return;
+  sbMode = "edit";
+  sbResetPlayer();
+  sbDraggingObs = null;
+  const overlay = document.getElementById("emptyOverlay");
+  if (overlay) overlay.classList.add("hidden");
+  document.getElementById("playBtn").textContent = "暂停";
+  const badge = document.getElementById("overallBadge");
+  if (badge) { badge.textContent = "地图编辑中"; badge.className = "badge b-info"; }
+  sbUpdateCounts();
+  sbDrawEdit();
+  if (SERVER_MODE) sbPreviewAlloc();
+}
+"""
+
+
 def _html_template(initial_payload=None, interactive_server=True):
     init_json = json.dumps(initial_payload, ensure_ascii=False, default=str) if initial_payload else "null"
     presets_json = json.dumps(_PRESETS, ensure_ascii=False)
@@ -1058,8 +1797,8 @@ def _html_template(initial_payload=None, interactive_server=True):
     init_json = init_json.replace("</", "<\\/")
     presets_json = presets_json.replace("</", "<\\/")
     sb_presets_json = sb_presets_json.replace("</", "<\\/")
-    sandbox_html = _sandbox_view_html()
-    sandbox_script = _sandbox_view_script()
+    sandbox_html = _sandbox_panel_html()
+    sandbox_script = _sandbox_panel_script()
 
     return f"""<!DOCTYPE html>
 <html lang="zh-CN">
@@ -1246,14 +1985,41 @@ def _html_template(initial_payload=None, interactive_server=True):
     color: var(--muted); font-size: 14px;
   }}
   .empty-overlay.hidden {{ display: none; }}
+  .mode-tab {{
+    padding: 8px 14px; border-radius: 999px; border: 1px solid var(--border);
+    background: var(--panel2); color: var(--muted); font-size: 13px; font-weight: 700;
+    cursor: pointer; transition: border-color 0.15s, background 0.15s, color 0.15s;
+  }}
+  .mode-tab:hover {{ border-color: var(--cyan); color: var(--cyan); }}
+  .mode-tab.active {{
+    background: linear-gradient(135deg, #0ea5e9, #2563eb);
+    border-color: transparent; color: #ffffff;
+    box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.55), 0 6px 16px rgba(14, 165, 233, 0.35);
+  }}
+  .sb-preset-grid {{ display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }}
+  .sb-tool-grid {{ display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 10px; }}
+  .sb-stat {{
+    margin-top: 8px; font-size: 12px; color: var(--cyan); font-weight: 700;
+    background: #091524; border: 1px solid var(--border); border-radius: 6px; padding: 6px 8px;
+  }}
+  .sb-hint {{ font-size: 11px; color: var(--muted); margin-top: 6px; line-height: 1.5; }}
+  .sb-note {{
+    margin-top: 6px; font-size: 11px; color: var(--amber);
+    background: rgba(251, 191, 36, 0.10); border: 1px solid rgba(251, 191, 36, 0.40);
+    border-radius: 6px; padding: 5px 8px;
+  }}
+  .sb-mini-title {{ margin-top: 10px; font-size: 11px; color: var(--muted); font-weight: 700; }}
+  .sb-mini-tbl th, .sb-mini-tbl td {{ padding: 4px 5px; font-size: 11px; }}
+  #sandboxLeftPanel textarea {{ min-height: 88px; }}
+  #sbToolBar button.active {{ background: #164e63; border-color: var(--cyan); color: #e0f2fe; }}
 </style>
 </head>
 <body>
 <header>
   <h1>多 USV 协同围捕 · <span>自由自然语言智能决策演示台</span></h1>
   <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
-    <button class="btn-secondary active" id="btnModeStd" onclick="switchAppMode('standard')">标准基准模式</button>
-    <button class="btn-secondary" id="btnModeSb" onclick="switchAppMode('sandbox')">自定义战术沙盘</button>
+    <button class="mode-tab active" id="tabStd" onclick="switchAppMode('standard')">标准基准模式</button>
+    <button class="mode-tab" id="tabSandbox" onclick="switchAppMode('sandbox')">自定义地图沙盘（多目标 + 障碍物）</button>
     <span class="pill" id="modePill">自包含主干 ship_code</span>
     <button class="btn-secondary" id="pinBtn" style="display:none;" onclick="pinForCompare()">固定为对照 A</button>
     <button class="btn-secondary" id="exportBtn" style="display:none;" onclick="exportHtml()">导出离线 HTML</button>
@@ -1261,8 +2027,8 @@ def _html_template(initial_payload=None, interactive_server=True):
 </header>
 
 <div class="layout" id="standardView">
-  <!-- 左侧输入与控制 -->
-  <div class="left-col">
+  <!-- 左侧输入与控制（标准基准模式，保持零改动） -->
+  <div class="left-col" id="stdLeftPanel">
     <div class="card" id="inputCard">
       <h2>任务下达与环境配置</h2>
       <textarea id="missionInput" placeholder="输入自由中文围捕任务，例如：目标横穿过来，尽量省电，一分钟左右围住就行，安全第一"></textarea>
@@ -1339,6 +2105,8 @@ def _html_template(initial_payload=None, interactive_server=True):
       <button class="btn-primary" id="midReplanBtn" onclick="runMidReplan()">启动中途重规划对比</button>
     </div>
   </div>
+
+{sandbox_html}
 
   <!-- 右侧动画舞台 + 4 阶段审计 -->
   <div class="right-col">
@@ -1437,8 +2205,6 @@ def _html_template(initial_payload=None, interactive_server=True):
   </div>
 </div>
 
-{sandbox_html}
-
 <script>
 const SERVER_MODE = {server_flag};
 const PRESETS = {presets_json};
@@ -1446,17 +2212,21 @@ const INITIAL_PAYLOAD = {init_json};
 
 const CN_NAME = {{
   capture_time: "捕获时间", min_pair_dist: "最小安全间距", sector_gap: "扇区角间隙",
-  path_length: "总航程", collision_steps: "碰撞步数", thrust_peak: "推力峰值", turn_time: "转向时间"
+  path_length: "总航程", collision_steps: "碰撞步数", thrust_peak: "推力峰值", turn_time: "转向时间",
+  min_obstacle_dist: "障碍净空"
 }};
 const UNIT = {{
   capture_time: "s", min_pair_dist: "m", sector_gap: "°",
-  path_length: "m", collision_steps: "步", thrust_peak: "°", turn_time: "s"
+  path_length: "m", collision_steps: "步", thrust_peak: "°", turn_time: "s",
+  min_obstacle_dist: "m"
 }};
 const BETTER = {{
   capture_time: "min", min_pair_dist: "max", sector_gap: "min",
-  path_length: "min", collision_steps: "min", thrust_peak: "min", turn_time: "min"
+  path_length: "min", collision_steps: "min", thrust_peak: "min", turn_time: "min",
+  min_obstacle_dist: "max"
 }};
 const USV_COLORS = ["#38bdf8", "#34d399", "#a78bfa"];
+const SB_COLORS = ["#38bdf8", "#34d399", "#a78bfa", "#f472b6", "#facc15", "#2dd4bf", "#fb923c", "#60a5fa"];
 
 let currentPayload = null;
 let pinnedCompare = null;
@@ -1669,6 +2439,13 @@ function drawTelemetryCharts(rp) {{
   )) || {{}};
   function frameMinTg(f) {{
     if (typeof f.min_tg === "number" && Number.isFinite(f.min_tg)) return f.min_tg;
+    if (Array.isArray(f.targets) && f.targets.length) {{
+      let best = Infinity;
+      (f.usvs || []).forEach(u => f.targets.forEach(t => {{
+        best = Math.min(best, Math.hypot(u.x - t.x, u.y - t.y));
+      }}));
+      return Number.isFinite(best) ? best : 0;
+    }}
     const ds = (f.usvs || []).map(u => Math.hypot(u.x - f.tg.x, u.y - f.tg.y));
     return ds.length ? Math.min(...ds) : 0;
   }}
@@ -1747,6 +2524,7 @@ function renderPayload(payload) {{
     unmeasurable: ["包含不可测项 · 显式拒识", "b-block"],
     needs_clarification: ["任务歧义 · 需澄清", "b-warn"],
     verification_failed: ["Tier-1 证伪拦截", "b-block"],
+    insufficient_force: ["兵力不足 · 无法合围", "b-block"],
   }};
   const [btxt, bcls] = badgeMap[st] || [st, "b-info"];
   badge.textContent = btxt;
@@ -2048,6 +2826,7 @@ function drawCurrentFrame() {{
   const fr = frames[frameIdx];
   const world = rp.world || [0, 150, 0, 150];
   const scale = (canvas.width - 52) / (world[1] - world[0]);
+  const multi = Array.isArray(fr.targets) && fr.targets.length > 0;
 
   // Background + grid
   ctx.fillStyle = "#06101b";
@@ -2065,65 +2844,208 @@ function drawCurrentFrame() {{
   ctx.strokeStyle = "rgba(56, 189, 248, 0.35)";
   ctx.strokeRect(bx0, by0, bx1 - bx0, by1 - by0);
 
-  // Target capture circle + 4 sectors
-  const [tx, ty] = toPx(fr.tg.x, fr.tg.y, world);
-  const capR = (rp.capture_r || 15.0) * scale;
-  const nSec = rp.capture_sectors || 4;
-  const occSet = new Set(fr.occ || []);
-  for (let s = 0; s < nSec; s++) {{
-    // env.sectors(): idx = int((ang + pi)/(2*pi)*n) -> math angle from -pi + s*(2pi/n)
-    const a0 = -Math.PI + (s * 2 * Math.PI) / nSec;
-    const a1 = -Math.PI + ((s + 1) * 2 * Math.PI) / nSec;
-    // canvas angles are negated and anticlockwise
-    ctx.beginPath();
-    ctx.moveTo(tx, ty);
-    ctx.arc(tx, ty, capR, -a0, -a1, true);
-    ctx.closePath();
-    ctx.fillStyle = occSet.has(s) ? "rgba(52, 211, 153, 0.22)" : "rgba(248, 113, 113, 0.05)";
-    ctx.fill();
-    ctx.strokeStyle = occSet.has(s) ? "rgba(52, 211, 153, 0.5)" : "rgba(248, 113, 113, 0.2)";
-    ctx.lineWidth = 1;
+  // 圆形岛礁障碍物（自定义沙盘 replay）
+  if (Array.isArray(rp.obstacles) && rp.obstacles.length) {{
+    rp.obstacles.forEach((obs, oi) => {{
+      const [ox, oy] = toPx(obs.x, obs.y, world);
+      const rr = Math.max(2, Number(obs.r || 0) * scale);
+      ctx.beginPath(); ctx.arc(ox, oy, rr, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(71, 85, 105, 0.82)";
+      ctx.fill();
+      ctx.strokeStyle = "#fb923c";
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+      ctx.save();
+      ctx.setLineDash([4, 3]);
+      ctx.beginPath(); ctx.arc(ox, oy, rr + 1.0 * scale, 0, Math.PI * 2);
+      ctx.strokeStyle = "rgba(248, 113, 113, 0.80)";
+      ctx.lineWidth = 1.1;
+      ctx.stroke();
+      ctx.restore();
+      ctx.fillStyle = "#fde68a";
+      ctx.font = "bold 11px sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(obs.id || ("O" + (oi + 1)), ox, oy + 4);
+      ctx.textAlign = "left";
+    }});
+  }}
+
+  let tx = 0, ty = 0;
+  if (!multi) {{
+    // ==================== 旧版单目标逻辑（100% 保留） ====================
+    const pxy = toPx(fr.tg.x, fr.tg.y, world);
+    tx = pxy[0]; ty = pxy[1];
+    const capR = (rp.capture_r || 15.0) * scale;
+    const nSec = rp.capture_sectors || 4;
+    const occSet = new Set(fr.occ || []);
+    for (let s = 0; s < nSec; s++) {{
+      // env.sectors(): idx = int((ang + pi)/(2*pi)*n) -> math angle from -pi + s*(2pi/n)
+      const a0 = -Math.PI + (s * 2 * Math.PI) / nSec;
+      const a1 = -Math.PI + ((s + 1) * 2 * Math.PI) / nSec;
+      // canvas angles are negated and anticlockwise
+      ctx.beginPath();
+      ctx.moveTo(tx, ty);
+      ctx.arc(tx, ty, capR, -a0, -a1, true);
+      ctx.closePath();
+      ctx.fillStyle = occSet.has(s) ? "rgba(52, 211, 153, 0.22)" : "rgba(248, 113, 113, 0.05)";
+      ctx.fill();
+      ctx.strokeStyle = occSet.has(s) ? "rgba(52, 211, 153, 0.5)" : "rgba(248, 113, 113, 0.2)";
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    }}
+    ctx.save();
+    ctx.setLineDash([5, 4]);
+    ctx.beginPath(); ctx.arc(tx, ty, capR, 0, Math.PI * 2);
+    ctx.strokeStyle = fr.captured ? "#34d399" : "rgba(248, 113, 113, 0.7)";
+    ctx.lineWidth = 1.6;
     ctx.stroke();
-  }}
-  ctx.save();
-  ctx.setLineDash([5, 4]);
-  ctx.beginPath(); ctx.arc(tx, ty, capR, 0, Math.PI * 2);
-  ctx.strokeStyle = fr.captured ? "#34d399" : "rgba(248, 113, 113, 0.7)";
-  ctx.lineWidth = 1.6;
-  ctx.stroke();
-  ctx.restore();
+    ctx.restore();
 
-  // 目标防撞警戒圈（与安全层 target_safe_dist 对齐）
-  const safeR = (rp.target_safe_dist || 3.8) * scale;
-  ctx.save();
-  ctx.setLineDash([3, 3]);
-  ctx.beginPath(); ctx.arc(tx, ty, safeR, 0, Math.PI * 2);
-  ctx.strokeStyle = "rgba(251, 146, 60, 0.70)";
-  ctx.lineWidth = 1.3;
-  ctx.stroke();
-  ctx.restore();
+    // 目标防撞警戒圈（与安全层 target_safe_dist 对齐）
+    const safeR = (rp.target_safe_dist || 3.8) * scale;
+    ctx.save();
+    ctx.setLineDash([3, 3]);
+    ctx.beginPath(); ctx.arc(tx, ty, safeR, 0, Math.PI * 2);
+    ctx.strokeStyle = "rgba(251, 146, 60, 0.70)";
+    ctx.lineWidth = 1.3;
+    ctx.stroke();
+    ctx.restore();
 
-  // Trails (Target + 3 USVs)
-  ctx.beginPath();
-  for (let i = 0; i <= frameIdx; i++) {{
-    const [px, py] = toPx(frames[i].tg.x, frames[i].tg.y, world);
-    if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
-  }}
-  ctx.strokeStyle = "rgba(248, 113, 113, 0.55)";
-  ctx.lineWidth = 2;
-  ctx.stroke();
-
-  fr.usvs.forEach((u, ui) => {{
+    // Trails (Target + 3 USVs)
     ctx.beginPath();
     for (let i = 0; i <= frameIdx; i++) {{
-      const fu = frames[i].usvs[ui];
-      const [px, py] = toPx(fu.x, fu.y, world);
+      const [px, py] = toPx(frames[i].tg.x, frames[i].tg.y, world);
       if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
     }}
-    ctx.strokeStyle = USV_COLORS[ui % USV_COLORS.length] + "88";
+    ctx.strokeStyle = "rgba(248, 113, 113, 0.55)";
     ctx.lineWidth = 2;
     ctx.stroke();
-  }});
+
+    fr.usvs.forEach((u, ui) => {{
+      ctx.beginPath();
+      for (let i = 0; i <= frameIdx; i++) {{
+        const fu = frames[i].usvs[ui];
+        const [px, py] = toPx(fu.x, fu.y, world);
+        if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      }}
+      ctx.strokeStyle = USV_COLORS[ui % USV_COLORS.length] + "88";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }});
+  }} else {{
+    // ==================== 多目标沙盘逻辑 ====================
+    const capR = (rp.capture_r || 15.0) * scale;
+    const safeR = (rp.target_safe_dist || 3.8) * scale;
+    const nSec = rp.capture_sectors || 4;
+    fr.targets.forEach((tg, ti) => {{
+      const [ttx, tty] = toPx(tg.x, tg.y, world);
+      const occRaw = tg.occ;
+      const occSet = Array.isArray(occRaw) ? new Set(occRaw.map(Number)) : new Set();
+      const occN = (typeof occRaw === "number") ? Math.max(0, Math.min(nSec, Math.round(occRaw))) : 0;
+      for (let s = 0; s < nSec; s++) {{
+        const a0 = -Math.PI + (s * 2 * Math.PI) / nSec;
+        const a1 = -Math.PI + ((s + 1) * 2 * Math.PI) / nSec;
+        ctx.beginPath();
+        ctx.moveTo(ttx, tty);
+        ctx.arc(ttx, tty, capR, -a0, -a1, true);
+        ctx.closePath();
+        const occupied = occSet.has(s) || s < occN;
+        ctx.fillStyle = tg.captured ? "rgba(52, 211, 153, 0.24)" : (occupied ? "rgba(52, 211, 153, 0.20)" : "rgba(248, 113, 113, 0.05)");
+        ctx.fill();
+        ctx.strokeStyle = occupied ? "rgba(52, 211, 153, 0.5)" : "rgba(248, 113, 113, 0.2)";
+        ctx.lineWidth = 1;
+        ctx.stroke();
+      }}
+      ctx.save();
+      ctx.setLineDash([5, 4]);
+      ctx.beginPath(); ctx.arc(ttx, tty, capR, 0, Math.PI * 2);
+      ctx.strokeStyle = tg.captured ? "#34d399" : "rgba(248, 113, 113, 0.7)";
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+      ctx.restore();
+      if (tg.captured) {{
+        ctx.beginPath(); ctx.arc(ttx, tty, capR + 4, 0, Math.PI * 2);
+        ctx.strokeStyle = "rgba(52, 211, 153, 0.95)";
+        ctx.lineWidth = 2.4;
+        ctx.stroke();
+      }}
+      ctx.save();
+      ctx.setLineDash([3, 3]);
+      ctx.beginPath(); ctx.arc(ttx, tty, safeR, 0, Math.PI * 2);
+      ctx.strokeStyle = "rgba(251, 146, 60, 0.70)";
+      ctx.lineWidth = 1.3;
+      ctx.stroke();
+      ctx.restore();
+      // 目标历史轨迹
+      ctx.beginPath();
+      let started = false;
+      for (let i = 0; i <= frameIdx; i++) {{
+        const fts = frames[i].targets;
+        const ft = fts ? fts[ti] : null;
+        if (!ft) continue;
+        const [px, py] = toPx(ft.x, ft.y, world);
+        if (!started) {{ ctx.moveTo(px, py); started = true; }} else ctx.lineTo(px, py);
+      }}
+      if (started) {{
+        ctx.strokeStyle = tg.captured ? "rgba(52, 211, 153, 0.55)" : "rgba(248, 113, 113, 0.55)";
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      }}
+    }});
+
+    // USV 历史轨迹
+    fr.usvs.forEach((u, ui) => {{
+      ctx.beginPath();
+      let started = false;
+      for (let i = 0; i <= frameIdx; i++) {{
+        const fu = frames[i].usvs[ui];
+        if (!fu) continue;
+        const [px, py] = toPx(fu.x, fu.y, world);
+        if (!started) {{ ctx.moveTo(px, py); started = true; }} else ctx.lineTo(px, py);
+      }}
+      if (started) {{
+        ctx.strokeStyle = SB_COLORS[ui % SB_COLORS.length] + "88";
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      }}
+    }});
+
+    // 当前编组连线（fr.groups / fr.links）
+    const linkList = [];
+    if (Array.isArray(fr.links)) {{
+      fr.links.forEach(x => {{
+        if (Array.isArray(x)) linkList.push({{ uid: Number(x[0]), tid: String(x[1]), role: String(x[2] || "encircle") }});
+      }});
+    }} else if (fr.links && typeof fr.links === "object") {{
+      Object.keys(fr.links).forEach(k => linkList.push({{ uid: Number(k), tid: String(fr.links[k]), role: "encircle" }}));
+    }} else if (Array.isArray(fr.groups)) {{
+      fr.groups.forEach(g => (g.usv_ids || []).forEach(uid => linkList.push({{ uid: Number(uid), tid: String(g.target_id || ""), role: String(g.role || "encircle") }})));
+    }} else if (fr.groups && typeof fr.groups === "object") {{
+      Object.keys(fr.groups).forEach(k => {{
+        const g = fr.groups[k] || {{}};
+        if (g.target_id) (g.usv_ids || [k]).forEach(uid => linkList.push({{ uid: Number(uid), tid: String(g.target_id), role: String(g.role || "encircle") }}));
+        else linkList.push({{ uid: Number(k), tid: String(g), role: "encircle" }});
+      }});
+    }}
+    const tMap = {{}};
+    fr.targets.forEach(t => {{ tMap[String(t.id)] = t; }});
+    const uMap = {{}};
+    fr.usvs.forEach(u => {{ uMap[Number(u.id)] = u; }});
+    linkList.forEach(l => {{
+      const tg = tMap[l.tid];
+      const u = uMap[l.uid];
+      if (!tg || !u || tg.captured) return;
+      const [ux, uy] = toPx(u.x, u.y, world);
+      const [ttx, tty] = toPx(tg.x, tg.y, world);
+      ctx.save();
+      ctx.setLineDash(l.role === "shadow" ? [2, 4] : [4, 4]);
+      ctx.beginPath(); ctx.moveTo(ux, uy); ctx.lineTo(ttx, tty);
+      ctx.strokeStyle = l.role === "shadow" ? "rgba(251, 191, 36, 0.38)" : "rgba(52, 211, 153, 0.32)";
+      ctx.lineWidth = 1.1;
+      ctx.stroke();
+      ctx.restore();
+    }});
+  }}
 
   // Pairwise distance lines (warn if < 3.5m)
   for (let i = 0; i < fr.usvs.length; i++) {{
@@ -2145,51 +3067,128 @@ function drawCurrentFrame() {{
   }}
 
   // Draw vessels
-  drawBoat(tx, ty, fr.tg.h, "#f87171", "Target", true);
+  if (!multi) {{
+    drawBoat(tx, ty, fr.tg.h, "#f87171", "Target", true);
+  }} else {{
+    fr.targets.forEach(tg => {{
+      const [ttx, tty] = toPx(tg.x, tg.y, world);
+      const color = tg.captured ? "#34d399" : "#f87171";
+      const label = tg.captured ? (String(tg.id) + " ✓") : String(tg.id);
+      drawBoat(ttx, tty, (Number(tg.h) || 0) * Math.PI / 180, color, label, true);
+    }});
+  }}
   fr.usvs.forEach((u, ui) => {{
     const [ux, uy] = toPx(u.x, u.y, world);
-    drawBoat(ux, uy, u.h, USV_COLORS[ui % USV_COLORS.length], `U${{u.id}}`, false);
+    const color = multi ? SB_COLORS[ui % SB_COLORS.length] : USV_COLORS[ui % USV_COLORS.length];
+    const heading = multi ? ((Number(u.h) || 0) * Math.PI / 180) : u.h;
+    drawBoat(ux, uy, heading, color, `U${{u.id}}`, false);
   }});
 
   // Capture banner on canvas
-  if (fr.captured) {{
-    ctx.fillStyle = "rgba(16, 185, 129, 0.90)";
-    ctx.fillRect(canvas.width / 2 - 110, 34, 220, 30);
-    ctx.fillStyle = "#042f2e";
-    ctx.font = "bold 14px sans-serif";
-    ctx.textAlign = "center";
-    ctx.fillText(`围捕成功！耗时 ${{fr.t.toFixed(1)}} s`, canvas.width / 2, 54);
-    ctx.textAlign = "left";
+  if (!multi) {{
+    if (fr.captured) {{
+      ctx.fillStyle = "rgba(16, 185, 129, 0.90)";
+      ctx.fillRect(canvas.width / 2 - 110, 34, 220, 30);
+      ctx.fillStyle = "#042f2e";
+      ctx.font = "bold 14px sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(`围捕成功！耗时 ${{fr.t.toFixed(1)}} s`, canvas.width / 2, 54);
+      ctx.textAlign = "left";
+    }}
+  }} else {{
+    const capCount = fr.targets.filter(t => t && t.captured).length;
+    if (capCount === fr.targets.length && fr.targets.length > 0) {{
+      ctx.fillStyle = "rgba(16, 185, 129, 0.90)";
+      ctx.fillRect(canvas.width / 2 - 130, 34, 260, 30);
+      ctx.fillStyle = "#042f2e";
+      ctx.font = "bold 14px sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(`全部 ${{fr.targets.length}} 个目标围捕完成！耗时 ${{fr.t.toFixed(1)}} s`, canvas.width / 2, 54);
+      ctx.textAlign = "left";
+    }}
   }}
 
-  // 中途在线切策略横幅（仅重规划 replay，且已过切换时刻、尚未捕获）
-  if (rp.t_switch !== undefined && rp.t_switch !== null && fr.t >= Number(rp.t_switch) && !fr.captured) {{
-    const switchLabel = `t >= ${{Number(rp.t_switch).toFixed(1)}}s 已在线切换至新策略`;
-    ctx.font = "bold 13px sans-serif";
-    const switchW = Math.max(220, ctx.measureText(switchLabel).width + 36);
-    ctx.fillStyle = "rgba(56, 189, 248, 0.92)";
-    ctx.fillRect(canvas.width / 2 - switchW / 2, 8, switchW, 26);
-    ctx.fillStyle = "#06263a";
-    ctx.textAlign = "center";
-    ctx.fillText(switchLabel, canvas.width / 2, 26);
-    ctx.textAlign = "left";
+  // 中途在线切策略横幅 / 沙盘序贯转火横幅
+  if (!multi) {{
+    if (rp.t_switch !== undefined && rp.t_switch !== null && fr.t >= Number(rp.t_switch) && !fr.captured) {{
+      const switchLabel = `t >= ${{Number(rp.t_switch).toFixed(1)}}s 已在线切换至新策略`;
+      ctx.font = "bold 13px sans-serif";
+      const switchW = Math.max(220, ctx.measureText(switchLabel).width + 36);
+      ctx.fillStyle = "rgba(56, 189, 248, 0.92)";
+      ctx.fillRect(canvas.width / 2 - switchW / 2, 8, switchW, 26);
+      ctx.fillStyle = "#06263a";
+      ctx.textAlign = "center";
+      ctx.fillText(switchLabel, canvas.width / 2, 26);
+      ctx.textAlign = "left";
+    }}
+  }} else if (Array.isArray(rp.switch_events) && rp.switch_events.length) {{
+    const ev = rp.switch_events.find(e => fr.t >= Number(e.t) && fr.t <= Number(e.t) + 8.0);
+    if (ev) {{
+      const switchLabel = `t=${{Number(ev.t).toFixed(1)}}s 目标 ${{ev.captured_target || "T1"}} 已捕获 -> 自动序贯转火剩余目标`;
+      ctx.font = "bold 13px sans-serif";
+      const switchW = Math.max(280, ctx.measureText(switchLabel).width + 36);
+      ctx.fillStyle = "rgba(56, 189, 248, 0.92)";
+      ctx.fillRect(canvas.width / 2 - switchW / 2, 8, switchW, 26);
+      ctx.fillStyle = "#06263a";
+      ctx.textAlign = "center";
+      ctx.fillText(switchLabel, canvas.width / 2, 26);
+      ctx.textAlign = "left";
+    }}
   }}
 
   // Update HUD
-  document.getElementById("hudT").textContent = fr.t.toFixed(1) + " s";
-  document.getElementById("hudSep").textContent = fr.min_sep.toFixed(2) + " m";
-  document.getElementById("hudSep").style.color = fr.min_sep < 2.5 ? "var(--red)" : "var(--text)";
-  document.getElementById("hudGap").textContent = fr.gap.toFixed(1) + "°";
-  const holdMax = rp.capture_hold || 3.0;
-  document.getElementById("hudHold").textContent = `${{Math.min(fr.hold, holdMax).toFixed(1)}} / ${{holdMax.toFixed(1)}} s`;
-  document.getElementById("hudHold").style.color = fr.captured ? "var(--green)" : "var(--amber)";
-  // 距目标船最近距离：优先用帧字段，缺省时即时计算
-  const tgD = (typeof fr.min_tg === "number" && Number.isFinite(fr.min_tg))
-    ? fr.min_tg
-    : Math.min(...fr.usvs.map(u => Math.hypot(u.x - fr.tg.x, u.y - fr.tg.y)));
-  const hudTg = document.getElementById("hudTg");
-  hudTg.textContent = tgD.toFixed(2) + " m";
-  hudTg.style.color = tgD < 2.5 ? "var(--red)" : (tgD < 4.0 ? "var(--amber)" : "var(--text)");
+  if (!multi) {{
+    document.getElementById("hudT").textContent = fr.t.toFixed(1) + " s";
+    document.getElementById("hudSep").textContent = fr.min_sep.toFixed(2) + " m";
+    document.getElementById("hudSep").style.color = fr.min_sep < 2.5 ? "var(--red)" : "var(--text)";
+    document.getElementById("hudGap").textContent = fr.gap.toFixed(1) + "°";
+    const holdMax = rp.capture_hold || 3.0;
+    document.getElementById("hudHold").textContent = `${{Math.min(fr.hold, holdMax).toFixed(1)}} / ${{holdMax.toFixed(1)}} s`;
+    document.getElementById("hudHold").style.color = fr.captured ? "var(--green)" : "var(--amber)";
+    // 距目标船最近距离：优先用帧字段，缺省时即时计算
+    const tgD = (typeof fr.min_tg === "number" && Number.isFinite(fr.min_tg))
+      ? fr.min_tg
+      : Math.min(...fr.usvs.map(u => Math.hypot(u.x - fr.tg.x, u.y - fr.tg.y)));
+    const hudTg = document.getElementById("hudTg");
+    hudTg.textContent = tgD.toFixed(2) + " m";
+    hudTg.style.color = tgD < 2.5 ? "var(--red)" : (tgD < 4.0 ? "var(--amber)" : "var(--text)");
+  }} else {{
+    document.getElementById("hudT").textContent = fr.t.toFixed(1) + " s";
+    const sepVal = (typeof fr.min_sep === "number") ? fr.min_sep : 0;
+    document.getElementById("hudSep").textContent = sepVal.toFixed(2) + " m";
+    document.getElementById("hudSep").style.color = sepVal < 2.5 ? "var(--red)" : "var(--text)";
+    document.getElementById("hudGap").textContent = ((typeof fr.gap === "number" ? fr.gap : 0)).toFixed(1) + "°";
+    document.getElementById("hudGap").style.color = "var(--text)";
+    const capCount = fr.targets.filter(t => t && t.captured).length;
+    const tot = fr.targets.length;
+    const holdEl = document.getElementById("hudHold");
+    holdEl.textContent = `已捕获 ${{capCount}} / ${{tot}}`;
+    holdEl.style.color = (capCount === tot && tot > 0) ? "var(--green)" : "var(--amber)";
+    let tgD = (typeof fr.min_tg === "number" && Number.isFinite(fr.min_tg)) ? fr.min_tg : null;
+    if (tgD === null) {{
+      let best = Infinity;
+      fr.usvs.forEach(u => fr.targets.forEach(t => {{
+        best = Math.min(best, Math.hypot(u.x - t.x, u.y - t.y));
+      }}));
+      tgD = Number.isFinite(best) ? best : 0;
+    }}
+    const hudTg = document.getElementById("hudTg");
+    hudTg.textContent = tgD.toFixed(2) + " m";
+    hudTg.style.color = tgD < 2.5 ? "var(--red)" : (tgD < 4.0 ? "var(--amber)" : "var(--text)");
+    if (typeof fr.min_obs === "number" && fr.min_obs < 2.0) {{
+      hudTg.style.color = "var(--red)";
+      holdEl.style.color = "var(--red)";
+      const warn = `⚠ 障碍净空 ${{fr.min_obs.toFixed(2)}} m < 2.0 m`;
+      ctx.font = "bold 12px sans-serif";
+      const warnW = Math.max(240, ctx.measureText(warn).width + 28);
+      ctx.fillStyle = "rgba(248, 113, 113, 0.92)";
+      ctx.fillRect(canvas.width / 2 - warnW / 2, 70, warnW, 24);
+      ctx.fillStyle = "#450a0a";
+      ctx.textAlign = "center";
+      ctx.fillText(warn, canvas.width / 2, 87);
+      ctx.textAlign = "left";
+    }}
+  }}
   drawTelemetryCharts(rp);
 }}
 
@@ -2242,7 +3241,28 @@ def _serve_interactive(port=8765, open_browser=True, initial_payload=None):
         def do_POST(self):
             length = int(self.headers.get("Content-Length", "0") or 0)
             raw = self.rfile.read(length) if length > 0 else b"{}"
-            if self.path == "/api/run":
+            if self.path == "/api/sandbox/alloc_preview":
+                try:
+                    req = json.loads(raw.decode("utf-8")) if raw else {}
+                    mspec = sb_map_spec.normalize_map_spec(
+                        req.get("map_spec") or sb_map_spec.get_preset_map("island_dual"))
+                    method = str(req.get("alloc_method") or "milp")
+                    if method not in ("milp", "hungarian", "greedy"):
+                        method = "milp"
+                    alloc = sb_allocator.allocate_tasks(mspec, method=method)
+                    cmp_res = sb_allocator.compare_allocators(mspec)
+                    payload = {
+                        "map_spec": mspec,
+                        "validation": sb_map_spec.validate_map_spec(mspec),
+                        "allocation": alloc,
+                        "comparison": cmp_res,
+                    }
+                    data = json.dumps(payload, ensure_ascii=False, default=str).encode("utf-8")
+                    self._send(200, "application/json; charset=utf-8", data)
+                except Exception as exc:
+                    err = json.dumps({"error": str(exc)}, ensure_ascii=False).encode("utf-8")
+                    self._send(500, "application/json; charset=utf-8", err)
+            elif self.path == "/api/run":
                 try:
                     req = json.loads(raw.decode("utf-8"))
                     mission = str(req.get("mission", "")).strip()
@@ -2392,9 +3412,13 @@ def _serve_interactive(port=8765, open_browser=True, initial_payload=None):
                     budget = max(4, min(25, int(req.get("budget", 8))))
                     print(f"[VisualSandbox] 自定义沙盘运行 ({mspec.get('name')}, {alloc_method}, {fidelity}/{executor}, budget={budget}): {mission}")
                     res = sb_planner.run_sandbox_mission(
-                        mspec, mission, alloc_method=alloc_method,
-                        fidelity=fidelity, executor=executor, bo_budget=budget,
-                        micro_calib_per_strat=5, T=150.0, seed=0, solve=True, compare_alloc=True,
+                        mspec, mission,
+                        alloc_method=alloc_method,
+                        fidelity=fidelity,
+                        executor=executor,
+                        bo_budget=max(4, min(25, int(budget))),
+                        micro_calib_per_strat=5 if executor == "ideal" else 3,
+                        solve=True,
                     )
                     data = json.dumps(res, ensure_ascii=False, default=str).encode("utf-8")
                     self._send(200, "application/json; charset=utf-8", data)

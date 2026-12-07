@@ -10,6 +10,10 @@
 当 ``N < need_per_target * M`` 时自动进入 sequential 模式：先围最高优先级
 目标，剩余艇牵制 / 监视下一个目标，返回 ``queued_targets`` 供仿真引擎在
 捕获后动态转火。
+
+当 ``N >= need_per_target * M`` 时进入 simultaneous 模式：富余兵力按目标
+优先级轮询成配额（如 4 艇 1 目标 -> 4 艇同围；7 艇 2 目标 -> 4 + 3），保证
+全部 N 艘 USV 参与合围、组内槽位均布。
 """
 import math
 import time
@@ -250,13 +254,22 @@ def _allowed(uid, tid, forbidden):
 
 
 def _solve_greedy(usv_by_id, ids, ordered_targets, need, obstacles,
-                  fixed=None, forbidden=None):
-    """按目标优先级逐组挑选最近 USV，多余艇按最近目标归属。"""
+                  fixed=None, forbidden=None, quotas=None):
+    """按目标优先级逐组挑选最近 USV，多余艇按最近目标归属。
+
+    ``quotas`` 给出每个活跃目标的最终配额（simultaneous 富余兵力已按优先级
+    轮询展开），缺省时退化为每目标 ``need`` 艘。
+    """
     fixed = dict(fixed or {})
     forbidden = set(forbidden or set())
+    quotas = {str(k): max(int(need), int(v)) for k, v in (quotas or {}).items()}
     ids = [int(u) for u in ids]
     if not ids:
         return {}, []
+
+    def quota_of(tid):
+        return int(quotas.get(str(tid), int(need)))
+
     warnings = []
     assign = {}
     pool = set(ids)
@@ -272,7 +285,8 @@ def _solve_greedy(usv_by_id, ids, ordered_targets, need, obstacles,
 
     for target in ordered_targets:
         tid = target["id"]
-        need_more = max(0, int(need) - int(load.get(tid, 0)))
+        quota = quota_of(tid)
+        need_more = max(0, quota - int(load.get(tid, 0)))
         if need_more <= 0:
             continue
         candidates = [uid for uid in pool if _allowed(uid, tid, forbidden)]
@@ -290,8 +304,8 @@ def _solve_greedy(usv_by_id, ids, ordered_targets, need, obstacles,
         if not feasible:
             warnings.append("USV %d 的禁止约束覆盖了全部目标，已放宽" % uid)
             feasible = list(target_ids)
-        # 先补足尚未达到 need 的目标，再按最近代价归属。
-        deficits = [tid for tid in feasible if load.get(tid, 0) < int(need)]
+        # 先补足尚未达到配额的目标，再按最近代价归属。
+        deficits = [tid for tid in feasible if load.get(tid, 0) < quota_of(tid)]
         candidates = deficits if deficits else feasible
         tid = min(candidates, key=lambda t: (
             _pair_cost(usv_by_id[uid],
@@ -304,13 +318,17 @@ def _solve_greedy(usv_by_id, ids, ordered_targets, need, obstacles,
 
 
 def _solve_hungarian(usv_by_id, ids, ordered_targets, need, obstacles,
-                     fixed=None, forbidden=None):
+                     fixed=None, forbidden=None, quotas=None):
     """槽位展开 + 匈牙利一步求全局最优无交叉分配。
+
+    ``quotas`` 决定每个活跃目标展开多少个外围槽位（simultaneous 下富余
+    兵力全部参与合围），缺省时每目标 ``need`` 艘。
 
     返回 ``(assign, warnings)``；无法满足固定指派配额时 ``assign=None``。
     """
     fixed = dict(fixed or {})
     forbidden = set(forbidden or set())
+    quotas = {str(k): max(int(need), int(v)) for k, v in (quotas or {}).items()}
     ids = [int(u) for u in ids]
     target_ids = [t["id"] for t in ordered_targets]
     warnings = []
@@ -329,7 +347,10 @@ def _solve_hungarian(usv_by_id, ids, ordered_targets, need, obstacles,
             assign[uid] = tid
             fixed_count[tid] += 1
 
-    counts = {tid: max(int(need), int(fixed_count[tid])) for tid in target_ids}
+    counts = {}
+    for tid in target_ids:
+        base = int(quotas.get(tid, int(need)))
+        counts[tid] = max(base, int(fixed_count[tid]))
     if sum(counts.values()) > len(ids):
         warnings.append("固定指派数量超过可用 USV 总数，无法满足所有目标最低兵力")
         return None, warnings
@@ -396,14 +417,18 @@ def _solve_hungarian(usv_by_id, ids, ordered_targets, need, obstacles,
 
 
 def _solve_milp(usv_by_id, ids, ordered_targets, need, obstacles,
-                fixed=None, forbidden=None, sequential=False):
+                fixed=None, forbidden=None, sequential=False, quotas=None):
     """0-1 MILP 编组。
+
+    ``quotas`` 给出每个活跃目标的最终兵力；simultaneous 富余时按配额做等式
+    约束（固定指派超额时放宽上界），sequential 下沿用原 ``need`` 语义。
 
     返回 ``(assign, warnings, impossible)``；``impossible=True`` 表示硬约束
     本身无解（调用方应记录 constraint_conflict 并降级）。
     """
     fixed = dict(fixed or {})
     forbidden = set(forbidden or set())
+    quotas = {str(k): max(int(need), int(v)) for k, v in (quotas or {}).items()}
     ids = [int(u) for u in ids]
     target_ids = [t["id"] for t in ordered_targets]
     warnings = []
@@ -453,12 +478,15 @@ def _solve_milp(usv_by_id, ids, ordered_targets, need, obstacles,
         if uid in ids and tid in fixed_count:
             fixed_count[tid] += 1
     for j, tid in enumerate(target_ids):
-        row_lb[n + j] = float(need)
+        quota = int(quotas.get(tid, int(need)))
         if sequential:
             # sequential 下每个主目标恰好 need 艘；若固定指派超额，则允许放宽到固定数
+            row_lb[n + j] = float(need)
             row_ub[n + j] = float(max(int(need), int(fixed_count[tid])))
         else:
-            row_ub[n + j] = float(n)
+            # simultaneous：按配额精确分兵（总和恰为 N），固定指派超额时放宽上界
+            row_lb[n + j] = float(quota)
+            row_ub[n + j] = float(max(quota, int(fixed_count[tid])))
 
     try:
         res = _milp(
@@ -600,6 +628,15 @@ def allocate_tasks(
         queued_targets = list(ordered_all[k_active:])
     extra = n_usv - k_active * need
 
+    # ---- 3b) 兵力配额：simultaneous 富余时按优先级轮询分完全部 USV ----
+    # 例如 4 艇 1 目标 -> {T1: 4}；7 艇 2 目标 -> {T1: 4, T2: 3}。
+    # sequential 保持原语义：每个活跃目标 need 艘，extra 留给牵制 / 监视艇。
+    quotas = {t["id"]: int(need) for t in active_targets}
+    if mode == "simultaneous" and extra > 0 and active_targets:
+        n_active = len(active_targets)
+        for k in range(int(extra)):
+            quotas[active_targets[k % n_active]["id"]] += 1
+
     active_id_set = set(t["id"] for t in active_targets)
     queued_id_set = set(t["id"] for t in queued_targets)
 
@@ -712,11 +749,11 @@ def allocate_tasks(
     if method == "greedy":
         assign, solver_warnings = _solve_greedy(
             usv_by_id, main_ids, active_targets, need, obstacles,
-            fixed=fixed, forbidden=forbidden)
+            fixed=fixed, forbidden=forbidden, quotas=quotas)
     elif method == "hungarian":
         assign, solver_warnings = _solve_hungarian(
             usv_by_id, main_ids, active_targets, need, obstacles,
-            fixed=fixed, forbidden=forbidden)
+            fixed=fixed, forbidden=forbidden, quotas=quotas)
         if assign is None:
             if fixed or forbidden:
                 constraint_conflict = True
@@ -724,14 +761,14 @@ def allocate_tasks(
             warnings.append("hungarian 无法满足硬约束，已放宽禁止约束重解")
             assign, g_warnings = _solve_greedy(
                 usv_by_id, main_ids, active_targets, need, obstacles,
-                fixed=fixed, forbidden=set())
+                fixed=fixed, forbidden=set(), quotas=quotas)
             solver_warnings = list(g_warnings)
             effective_method = "greedy"
     else:  # milp
         assign, solver_warnings, impossible = _solve_milp(
             usv_by_id, main_ids, active_targets, need, obstacles,
             fixed=fixed, forbidden=forbidden,
-            sequential=(mode == "sequential"))
+            sequential=(mode == "sequential"), quotas=quotas)
         if assign is None:
             if impossible:
                 constraint_conflict = True
@@ -739,7 +776,7 @@ def allocate_tasks(
             warnings.append("MILP 硬约束无解/不可用，已自动降级为 hungarian")
             assign, h_warnings = _solve_hungarian(
                 usv_by_id, main_ids, active_targets, need, obstacles,
-                fixed=fixed, forbidden=forbidden)
+                fixed=fixed, forbidden=forbidden, quotas=quotas)
             solver_warnings = list(h_warnings)
             effective_method = "hungarian"
             if assign is None:
@@ -747,7 +784,7 @@ def allocate_tasks(
                 warnings.append("hungarian 仍无法满足硬约束，已放宽禁止约束重解")
                 assign, g_warnings = _solve_greedy(
                     usv_by_id, main_ids, active_targets, need, obstacles,
-                    fixed=fixed, forbidden=set())
+                    fixed=fixed, forbidden=set(), quotas=quotas)
                 solver_warnings = list(g_warnings)
                 effective_method = "greedy"
     warnings.extend(solver_warnings)
