@@ -232,6 +232,71 @@ class TestUpstreamBackbone(unittest.TestCase):
         self.assertEqual(res_ok["spec_state"]["revision"], 1)
         self.assertIsNotNone(res_ok["downstream"])
         self.assertIsNotNone(res_ok["downstream"]["metrics"])
+        self.assertIn("worst_seed_metrics", res_ok["downstream"])
+        self.assertIn("llm_stats", res_ok)
+        self.assertTrue(res_ok["spec_state"]["semantic_spec"]["hard_no_collision"])
+
+    def test_p0_independent_qualitative_and_binding_escalation_and_repair(self):
+        cal_b2 = grounding_gate.load_calib("B2", "ideal")
+        # 1) Independent Pass-1 qualitative & priority anchor extraction
+        surf = parser.extract_surface_assertions("目标横穿，尽量省电，队形尽量铺开，安全第一，千万别撞船")
+        self.assertIn("path_length", surf["surface_qualitative"])
+        self.assertIn("sector_gap", surf["surface_qualitative"])
+        self.assertIn("collision_steps", surf["surface_qualitative"])
+        self.assertEqual(surf["surface_priority_anchors"][0], "min_pair_dist")
+
+        # 2) Binding-Consistent Gate (§6.1) escalates to Tier-2 when client cannot align mismatch
+        gs = spec_eval.make_grounded_spec(
+            {"capture_time": 60.0, "min_pair_dist": 4.0},
+            priority=["min_pair_dist", "capture_time"],
+        )
+        ass_mismatch = schema.normalize_assertions({
+            "expected_constraints": {"capture_time": 60.0, "min_pair_dist": 4.0},
+            "expected_priority": ["min_pair_dist", "capture_time"],
+            "user_numbers": {"capture_time": 42.0},
+        })
+        v_esc = verifier.verify_and_repair(
+            "60秒内抓", {}, gs, ass_mismatch, cal_b2, "straight", client=None, max_repairs=0
+        )
+        self.assertTrue(v_esc["escalated_to_tier2"])
+        self.assertTrue(v_esc["passed_tier1"])
+        self.assertIn("Binding Gate", v_esc["confirmation_card"])
+
+        # 3) Online 1-shot targeted repair recovers from independent qualitative omission
+        c_rep = _MockClient([
+            # Initial parse omits path_length even though text explicitly asked 省电
+            {
+                "status": "clear",
+                "scenario": "straight",
+                "semantic_spec": {
+                    "constraints": [{"metric": "capture_time", "level": "low", "dir": "<="}],
+                    "priority": ["capture_time"],
+                    "user_numbers": {"capture_time": 90.0},
+                    "unmeasurable": [],
+                },
+            },
+            # Targeted repair response adds path_length back cleanly
+            {
+                "semantic_spec": {
+                    "constraints": [
+                        {"metric": "capture_time", "level": "low", "dir": "<=", "threshold": 90.0},
+                        {"metric": "path_length", "level": "medium", "dir": "<="},
+                    ],
+                    "priority": ["capture_time", "path_length"],
+                    "user_numbers": {"capture_time": 90.0},
+                    "unmeasurable": [],
+                    "hard_no_collision": True,
+                }
+            },
+        ])
+        res_rep = pipeline.run_mission(
+            "目标直线逃跑，90秒内抓住，尽量省电",
+            fidelity="B2", client=c_rep, solve=False,
+        )
+        self.assertEqual(res_rep["status"], "verified_ready")
+        self.assertTrue(res_rep["verification"]["repaired"])
+        self.assertTrue(res_rep["verification"]["passed_tier1"])
+        self.assertIn("path_length", res_rep["spec_state"]["grounded_spec"]["thresholds"])
 
 
 if __name__ == "__main__":

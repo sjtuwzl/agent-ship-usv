@@ -191,8 +191,23 @@ def infer_scenario(text, explicit_scenario=None):
     return {"scenario": None, "source": "none", "confidence": 0.0}
 
 
+_QUAL_PATTERNS = (
+    ("collision_steps", re.compile(r"千万别撞|绝不能撞|严禁碰撞|禁止碰撞|不撞船|零碰撞")),
+    ("path_length", re.compile(r"省电|省油|节能|省能耗|少烧油|总航程|别太耗能")),
+    ("sector_gap", re.compile(r"队形.*铺开|尽量铺开|均匀包围|分散包围|扇区角间隙|角间隙|扇区阵型")),
+    ("min_pair_dist", re.compile(r"安全间距|最小间距|艇间间距|艇间距离|安全第一|防碰距离")),
+)
+
+_PRIO_ANCHORS = (
+    ("min_pair_dist", re.compile(r"安全第一|安全间距.{0,4}(?:第一|排第一|放最高|首位|最高优先)|撞了比没围住")),
+    ("capture_time", re.compile(r"速度(?:第一|压倒一切)|第一时间.{0,4}抓|先抢抓捕时间|时间排第一")),
+    ("path_length", re.compile(r"(?:省电|节能|省油).{0,4}(?:第一|最要紧|首位|排首位|最高)")),
+    ("sector_gap", re.compile(r"(?:队形|扇区).{0,6}(?:第一|最要紧|最看重|首位|先保)")),
+)
+
+
 def extract_surface_assertions(text):
-    """不依赖大模型的轻量中文表面数字与线索抽取器。"""
+    """不依赖大模型的轻量中文表面数字、定性意图与强优先级锚点抽取器（Pass 1 独立通道）。"""
     text = text or ""
     constraints = {}
 
@@ -208,12 +223,26 @@ def extract_surface_assertions(text):
     if sector is not None:
         constraints["sector_gap"] = sector
 
+    qualitative = []
+    for metric, pat in _QUAL_PATTERNS:
+        if pat.search(text) and metric not in qualitative:
+            qualitative.append(metric)
+
+    prio_anchors = []
+    for metric, pat in _PRIO_ANCHORS:
+        if pat.search(text) and metric not in prio_anchors:
+            prio_anchors.append(metric)
+
     cues = _extract_cues(text)
-    return schema.normalize_assertions({
+    out = schema.normalize_assertions({
         "expected_constraints": constraints,
+        "expected_priority": prio_anchors,
         "unmeasurable_cues": cues,
         "user_numbers": dict(constraints),
     })
+    out["surface_qualitative"] = qualitative
+    out["surface_priority_anchors"] = prio_anchors
+    return out
 
 
 def _norm_status(value, semantic_spec):
@@ -409,8 +438,10 @@ def parse_mission(text, client=None, scenario=None, default_scenario="straight")
         "expected_priority": semantic_spec.get("priority") or [],
         "expected_dirs": expected_dirs,
         "unmeasurable_cues": cues,
-        "user_numbers": merged_numbers,
+        "user_numbers": dict(surface.get("user_numbers") or merged_numbers),
     })
+    assertions["surface_qualitative"] = list(surface.get("surface_qualitative") or [])
+    assertions["surface_priority_anchors"] = list(surface.get("surface_priority_anchors") or [])
 
     clarification = raw.get("clarification_question") or raw.get("question") or ""
     if status == "ambiguous" and not clarification:

@@ -94,6 +94,42 @@ def _rank(candidate):
             float(candidate.get("score", 1e12)))
 
 
+def _worst_seed_metrics(rows):
+    """计算多种子最差指标（用于安全关键指标的最坏情况核验与报告）。"""
+    if not rows:
+        return {}
+    worst = {"captured": all(bool(r.get("captured", False)) for r in rows)}
+    for metric in PREDICATES:
+        vals = [_safe_float(r.get(metric, 0.0)) for r in rows]
+        better = (config.PREDICATE_CATALOG.get(metric) or {}).get("better", "min")
+        worst[metric] = float(min(vals) if better == "max" else max(vals))
+    return worst
+
+
+def _check_with_safety(metrics, worst_metrics, gs, strict_safety=False):
+    """常规均值判定 + 可选安全指标最差种子严格判定，并返回安全告警列表。"""
+    ok, violations = spec_eval.check_satisfied(metrics, gs)
+    warnings = []
+    if worst_metrics:
+        if worst_metrics.get("collision_steps", 0.0) > 0.0:
+            warnings.append(
+                "存在单一种子发生短暂碰撞（worst collision_steps={}）".format(
+                    int(round(worst_metrics["collision_steps"]))))
+        if strict_safety:
+            w_ok, w_viols = spec_eval.check_satisfied(worst_metrics, gs)
+            safety_viols = [
+                v for v in w_viols
+                if isinstance(v, dict) and v.get("metric") in ("collision_steps", "min_pair_dist")
+            ]
+            if safety_viols:
+                ok = False
+                for sv in safety_viols:
+                    sv_copy = dict(sv)
+                    sv_copy["scope"] = "worst_seed"
+                    violations.append(sv_copy)
+    return ok, violations, warnings
+
+
 def _empty_result(grounded_spec, needs_user=True, attribution=None,
                   relax_history=None, total_evals=0):
     return {
@@ -103,6 +139,8 @@ def _empty_result(grounded_spec, needs_user=True, attribution=None,
         "best_params": None,
         "best_score": float("inf"),
         "metrics": None,
+        "worst_seed_metrics": {},
+        "safety_warnings": [],
         "per_seed": [],
         "violations": [],
         "grounded_spec": grounded_spec,
@@ -118,7 +156,8 @@ def _empty_result(grounded_spec, needs_user=True, attribution=None,
 def solve_and_verify(spec, scenario, calib, fidelity="B2", executor="ideal",
                      strategies_to_try=None, bo_budget=25, eval_seeds=(0, 1, 2),
                      search_seed=0, ctrl_params=None, auto_attribute=True,
-                     max_relax_rounds=0):
+                     max_relax_rounds=0, strict_safety=False,
+                     retry_on_search_failure=False):
     """端到端运行下游 A：规约落地 -> 静态门控 -> 策略枚举/BO 求解 -> 多种子验证 -> 归因（可选自动放松）。
 
     参数：
@@ -229,12 +268,16 @@ def solve_and_verify(spec, scenario, calib, fidelity="B2", executor="ideal",
                 continue
             total_evals += len(seeds)
 
-            ok, violations = spec_eval.check_satisfied(metrics, gs)
+            worst = _worst_seed_metrics(rows)
+            ok, violations, warnings = _check_with_safety(
+                metrics, worst, gs, strict_safety=strict_safety)
             score = _safe_score(sfn, metrics)
             candidate = {
                 "strategy": str(name),
                 "params": dict(params),
                 "metrics": metrics,
+                "worst_seed_metrics": worst,
+                "safety_warnings": warnings,
                 "per_seed": rows,
                 "violations": violations,
                 "passed": bool(ok),
@@ -276,11 +319,15 @@ def solve_and_verify(spec, scenario, calib, fidelity="B2", executor="ideal",
                 return current_best
             total_evals += len(seeds)
 
-            ok, violations = spec_eval.check_satisfied(metrics, gs)
+            worst = _worst_seed_metrics(rows)
+            ok, violations, warnings = _check_with_safety(
+                metrics, worst, gs, strict_safety=strict_safety)
             candidate = {
                 "strategy": str(failed),
                 "params": dict(params),
                 "metrics": metrics,
+                "worst_seed_metrics": worst,
+                "safety_warnings": warnings,
                 "per_seed": rows,
                 "violations": violations,
                 "passed": bool(ok),
@@ -289,6 +336,48 @@ def solve_and_verify(spec, scenario, calib, fidelity="B2", executor="ideal",
             if ok or current_best is None or \
                     _rank(candidate) < _rank(current_best):
                 current_best = candidate
+
+        # 若归因确认为 search_failure 且仍未达标，可选针对推荐策略执行一次定向增预算多种子精搜
+        if (retry_on_search_failure and attribution.get("root_cause") == "search_failure"
+                and (current_best is None or not current_best.get("passed"))):
+            hint_strat = (
+                attribution.get("recommended_strategy")
+                or ((attribution.get("static_report") or {}).get("best_strategy_hint"))
+                or failed
+            )
+            if hint_strat not in chosen:
+                hint_strat = failed
+            boost_budget = max(int(bo_budget) * 2, 20)
+            try:
+                res_b = solver.optimize_strategy(
+                    hint_strat, scenario, sfn,
+                    fidelity=fidelity, executor=executor, searcher="bo",
+                    budget=boost_budget, search_seed=int(search_seed) + 7,
+                    eval_seeds=seeds, ctrl_params=ctrl_params)
+                total_evals += int(res_b.get("n_evals", 0) or 0)
+                params_b = res_b.get("best_params") or {}
+                metrics_b, rows_b = _aggregate(
+                    scenario, seeds, params_b, hint_strat,
+                    fidelity, executor, ctrl_params)
+                total_evals += len(seeds)
+                worst_b = _worst_seed_metrics(rows_b)
+                ok_b, viols_b, warns_b = _check_with_safety(
+                    metrics_b, worst_b, gs, strict_safety=strict_safety)
+                cand_b = {
+                    "strategy": str(hint_strat),
+                    "params": dict(params_b),
+                    "metrics": metrics_b,
+                    "worst_seed_metrics": worst_b,
+                    "safety_warnings": warns_b,
+                    "per_seed": rows_b,
+                    "violations": viols_b,
+                    "passed": bool(ok_b),
+                    "score": _safe_score(sfn, metrics_b),
+                }
+                if ok_b or current_best is None or _rank(cand_b) < _rank(current_best):
+                    current_best = cand_b
+            except Exception:
+                pass
         return current_best
 
     best = _run_all(grounded_spec, score_fn)
@@ -355,6 +444,8 @@ def solve_and_verify(spec, scenario, calib, fidelity="B2", executor="ideal",
         "best_score": (float(best.get("score", float("inf")))
                        if best is not None else float("inf")),
         "metrics": (best.get("metrics") if best is not None else None),
+        "worst_seed_metrics": (best.get("worst_seed_metrics") if best is not None else {}),
+        "safety_warnings": (best.get("safety_warnings") if best is not None else []),
         "per_seed": (best.get("per_seed") if best is not None else []),
         "violations": (best.get("violations") if best is not None else []),
         "grounded_spec": grounded_spec,

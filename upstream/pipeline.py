@@ -3,9 +3,12 @@
 
 from __future__ import annotations
 
+import copy
+import re
 import time
 
 from downstream import api
+from llm_client import LLMClient
 
 try:
     from . import grounding_gate, parser, schema, verifier
@@ -26,6 +29,19 @@ _STATUS_LABELS = {
 }
 
 
+_OPT_OUT_COLLISION = re.compile(r"允许碰撞|不管碰撞|无所谓撞|不怕撞")
+
+
+def _client_stats(client):
+    if client is None:
+        return {"n_calls": 0, "n_cache_hits": 0, "total_latency_s": 0.0}
+    return {
+        "n_calls": int(getattr(client, "n_calls", 0) or 0),
+        "n_cache_hits": int(getattr(client, "n_cache_hits", 0) or 0),
+        "total_latency_s": round(float(getattr(client, "total_latency_s", 0.0) or 0.0), 3),
+    }
+
+
 def _empty_response(status, scenario, fidelity, executor):
     return {
         "status": status,
@@ -38,6 +54,7 @@ def _empty_response(status, scenario, fidelity, executor):
         "grounding": None,
         "verification": None,
         "downstream": None,
+        "llm_stats": {"n_calls": 0, "n_cache_hits": 0, "total_latency_s": 0.0},
         "user_summary": "",
         "timings_ms": {},
     }
@@ -82,13 +99,22 @@ def _downstream_summary(downstream):
 def run_mission(text, fidelity="B2", executor="ideal", scenario=None,
                 client=None, solve=True, bo_budget=18, eval_seeds=(0, 1, 2),
                 max_relax_rounds=1, enable_tier2_judge=False,
-                default_scenario="straight"):
+                default_scenario="straight", default_no_collision=True,
+                strict_safety=False, retry_on_search_failure=True):
     """执行完整主干任务流并返回可审计的 PipelineResponse。"""
     started = time.perf_counter()
     calib = grounding_gate.load_calib(fidelity, executor)
 
+    # P0.1: 统一共享单个 LLMClient 实例，确保 verifier 定向自修复在线真实可用，并精确统计 API 消耗
+    active_client = client
+    if active_client is None:
+        try:
+            active_client = LLMClient(temperature=0.0, use_cache=True)
+        except Exception:
+            active_client = None
+
     parsed = parser.parse_mission(
-        text, client=client, scenario=scenario,
+        text, client=active_client, scenario=scenario,
         default_scenario=default_scenario)
 
     timings = {
@@ -101,6 +127,7 @@ def run_mission(text, fidelity="B2", executor="ideal", scenario=None,
 
     base = _empty_response("", parsed.get("scenario"), fidelity, executor)
     base["parse"] = parsed
+    base["llm_stats"] = _client_stats(active_client)
 
     if parsed.get("status") == "ambiguous":
         response = dict(base)
@@ -129,8 +156,13 @@ def run_mission(text, fidelity="B2", executor="ideal", scenario=None,
         response["timings_ms"] = timings
         return response
 
+    # P0.4: 默认启用零碰撞安全底线（除非用户原文明确允许碰撞）
+    working_semantic = copy.deepcopy(parsed.get("semantic_spec") or {})
+    if default_no_collision and not _OPT_OUT_COLLISION.search(text or ""):
+        working_semantic["hard_no_collision"] = True
+
     grounding = grounding_gate.ground_and_gate(
-        parsed.get("semantic_spec"), calib, parsed.get("scenario"))
+        working_semantic, calib, parsed.get("scenario"))
     timings["grounding"] = grounding.get("ms", 0.0)
     base["grounding"] = grounding
 
@@ -159,19 +191,20 @@ def run_mission(text, fidelity="B2", executor="ideal", scenario=None,
 
     verification = verifier.verify_and_repair(
         text,
-        parsed.get("semantic_spec"),
+        working_semantic,
         grounding.get("grounded_spec"),
         parsed.get("assertions"),
         calib,
         parsed.get("scenario"),
         fidelity=fidelity,
-        client=client,
+        client=active_client,
         enable_llm_judge=enable_tier2_judge,
         max_repairs=1,
     )
     timings["verification"] = verification.get("ms", 0.0)
     base["verification"] = verification
     base["confirmation_card"] = verification.get("confirmation_card", "")
+    base["llm_stats"] = _client_stats(active_client)
 
     if not verification.get("passed_tier1"):
         response = dict(base)
@@ -187,7 +220,7 @@ def run_mission(text, fidelity="B2", executor="ideal", scenario=None,
         return response
 
     active_semantic = verification.get("repaired_semantic_spec") \
-        or parsed.get("semantic_spec")
+        or working_semantic
     active_grounded = verification.get("repaired_grounded_spec") \
         or grounding.get("grounded_spec")
 
@@ -217,6 +250,8 @@ def run_mission(text, fidelity="B2", executor="ideal", scenario=None,
                 eval_seeds=eval_seeds,
                 auto_attribute=True,
                 max_relax_rounds=max_relax_rounds,
+                strict_safety=strict_safety,
+                retry_on_search_failure=retry_on_search_failure,
             )
         except Exception as exc:
             downstream = {

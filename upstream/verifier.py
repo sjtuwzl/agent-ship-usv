@@ -234,6 +234,18 @@ def run_falsification_battery(candidate_spec, assertions, calib, scenario,
             "表面断言存在不可测线索（{}），但候选规约未显式记录拒识条款".format(
                 "、".join(str(c) for c in cues[:4])))
 
+    # Pass-1 独立定性意图交叉校验（防 Deploy 模式自循环漏约束）
+    for q_metric in assertions.get("surface_qualitative") or []:
+        if q_metric == "collision_steps":
+            if not candidate.get("hard_no_collision") and "collision_steps" not in candidates:
+                add("U-A0", "static_role",
+                    "独立表面通道检测到明确防撞要求，但候选规约未包含 collision_steps / hard_no_collision",
+                    "collision_steps")
+        elif q_metric in _catalog() and q_metric not in candidates:
+            add("U-A0", "static_role",
+                "独立表面通道检测到明确 {} 意图，但候选规约静默遗漏该约束".format(q_metric),
+                q_metric)
+
     # ---------- U-A1：标定包络 ----------
     if candidates:
         report = None
@@ -576,6 +588,8 @@ def verify_and_repair(text, semantic_spec, grounded_spec, assertions, calib,
     base["unmeasurable_cues"] = cues
 
     effective = schema.normalize_assertions(base)
+    effective["surface_qualitative"] = list(base.get("surface_qualitative") or [])
+    effective["surface_priority_anchors"] = list(base.get("surface_priority_anchors") or [])
     unmeasurable = _merge_unmeasurable(current_grounded, semantic_spec)
 
     binding_gate = check_binding_consistency(current_grounded, effective)
@@ -588,10 +602,20 @@ def verify_and_repair(text, semantic_spec, grounded_spec, assertions, calib,
     repairs = max(0, int(max_repairs)) if isinstance(max_repairs, (int, float)) else 0
 
     for _ in range(repairs):
-        if not tier1.get("flagged") or client is None:
+        need_repair = bool(tier1.get("flagged")) or (not binding_gate.get("consistent", True))
+        if not need_repair or client is None:
             break
+        repair_reasons = list(tier1.get("convictions") or [])
+        if not binding_gate.get("consistent", True):
+            for mm in binding_gate.get("mismatches") or []:
+                repair_reasons.append({
+                    "class": "BINDING_GATE",
+                    "metric": mm.get("metric"),
+                    "detail": "表面数字断言与候选槽位绑定不一致：期望 {}，候选为 {}".format(
+                        mm.get("expected"), mm.get("actual")),
+                })
         system, user = _repair_prompt(
-            text, repaired_semantic, tier1.get("convictions") or [],
+            text, repaired_semantic, repair_reasons,
             effective.get("expected_constraints") or {})
         try:
             raw = _ask_json(
@@ -631,8 +655,18 @@ def verify_and_repair(text, semantic_spec, grounded_spec, assertions, calib,
             repaired_grounded, effective, calib, scenario)
         repaired = True
 
+    # 原论文 §6.1 Binding-Consistent Gate 真正生效：
+    # 若表面绑定仍不一致，将存疑样本降级交 Tier-2 人工/建议复核，禁止把前端解析噪声变成 Tier-1 硬拒误报！
+    escalated_to_tier2 = not bool(binding_gate.get("eligible_for_hard_gate", True))
+    passed_tier1 = True if escalated_to_tier2 else (not bool(tier1.get("flagged")))
+
     confirmation_card = render_confirmation_card(
         repaired_grounded, scenario, fidelity=fidelity, unmeasurable=unmeasurable)
+    if escalated_to_tier2:
+        confirmation_card += (
+            "\n[Binding Gate 提示] 表面数字抽取与候选绑定存在差异，"
+            "已降级交由 Tier-2 人工确认（避免前端抽取噪声引发硬拒误报）。"
+        )
 
     tier2_advisory = None
     if enable_llm_judge and client is not None:
@@ -649,7 +683,8 @@ def verify_and_repair(text, semantic_spec, grounded_spec, assertions, calib,
 
     elapsed_ms = round((time.perf_counter() - started) * 1000.0, 3)
     return {
-        "passed_tier1": not tier1.get("flagged"),
+        "passed_tier1": passed_tier1,
+        "escalated_to_tier2": escalated_to_tier2,
         "binding_gate": binding_gate,
         "tier1_report": tier1,
         "repaired": repaired,
