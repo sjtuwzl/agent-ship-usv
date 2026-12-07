@@ -929,6 +929,7 @@ def rollout_map(
         """生成一个决策周期的原始指令，并统一叠加全局安全修正。"""
         acts_out = {}
         goals_out = {}
+        guarding_uids = set()    # 本周期转为驻泊看守的艇（目标已被捕获）
 
         noisy_t = {}
         noisy_u = {}
@@ -944,9 +945,47 @@ def rollout_map(
 
         for tid, ids in list(group_usv_ids.items()):
             tg = target_by_id.get(tid)
-            if tg is None or tg.captured:
+            if tg is None:
                 continue
             ids = [uid for uid in ids if uid in usv_by_id]
+            if tg.captured:
+                # 本组负责的目标已捕获且未被转火：转入看守驻泊，
+                # 避免沿用旧的 cmd_speed_ratio / 航向继续飞离目标。
+                guard_r = clamp(capture_r * 0.58,
+                                target_safe_dist + 2.5, capture_r * 0.78)
+                for uid in ids:
+                    u = usv_by_id[uid]
+                    guarding_uids.add(int(uid))
+                    d_tg = math.hypot(u.x - tg.x, u.y - tg.y)
+                    if d_tg > capture_r * 0.85 and d_tg > 1e-6:
+                        # 因减速惯性略微漂出捕获圈：低速温和拉回看守点。
+                        sr = clamp((d_tg - guard_r) / 25.0, 0.12, 0.30)
+                        gx = tg.x + guard_r * (u.x - tg.x) / d_tg
+                        gy = tg.y + guard_r * (u.y - tg.y) / d_tg
+                        gx, gy = detour_waypoint(u.x, u.y, gx, gy, obstacles)
+                        hd = _heading_to(u.x, u.y, gx, gy,
+                                         math.degrees(u.cmd_heading))
+                        acts_out[uid] = (float(sr), float(hd))
+                        goals_out[uid] = (float(gx), float(gy))
+                    elif d_tg < target_safe_dist + 0.6 and d_tg > 1e-6:
+                        # 离静止目标略近：沿径向轻轻外退。
+                        gx = (tg.x + (target_safe_dist + 1.5) *
+                              (u.x - tg.x) / d_tg)
+                        gy = (tg.y + (target_safe_dist + 1.5) *
+                              (u.y - tg.y) / d_tg)
+                        gx, gy = detour_waypoint(u.x, u.y, gx, gy, obstacles)
+                        hd = _heading_to(u.x, u.y, gx, gy,
+                                         math.degrees(u.cmd_heading))
+                        acts_out[uid] = (0.15, float(hd))
+                        goals_out[uid] = (float(gx), float(gy))
+                    else:
+                        # 已稳稳停在看守环内：原地驻泊，航向朝向目标；
+                        # 目标点设为本艇位置，防止 PID 制导追旧航点。
+                        hd = _heading_to(u.x, u.y, tg.x, tg.y,
+                                         math.degrees(u.cmd_heading))
+                        acts_out[uid] = (0.0, float(hd))
+                        goals_out[uid] = (float(u.x), float(u.y))
+                continue
             if not ids:
                 continue
             role = str(role_by_uid.get(ids[0], "encircle"))
@@ -1047,6 +1086,40 @@ def rollout_map(
             if u is None:
                 continue
             sr, hd = acts_out[uid]
+            if int(uid) in guarding_uids and sr <= 1e-6:
+                # 已驻泊看守：仅在真实风险下触发对应修正；否则保持静泊。
+                # 否则 sep_dist=6.0 的友艇分离会把 5.5 m 间距的看守艇再次推跑。
+                near_friend = any(
+                    v is not u and
+                    math.hypot(u.x - v.x, u.y - v.y) < 3.5
+                    for v in usvs)
+                near_target = any(
+                    math.hypot(u.x - tg.x, u.y - tg.y) < target_safe_dist
+                    for tg in targets)
+                near_obs = False
+                for obs in obstacles:
+                    ox, oy, r, _oid = _obs_fields(obs)
+                    if math.hypot(u.x - ox, u.y - oy) - r < 2.5:
+                        near_obs = True
+                        break
+                if near_friend:
+                    sr, hd = _friend_separation(u, usvs, sim, sr, hd)
+                if near_friend or near_target or near_obs:
+                    sr, hd = _boundary_guard(u, bounds, sr, hd)
+                if near_target:
+                    sr, hd = _target_guards(
+                        u, targets, sim, sr, hd, goals_out.get(uid),
+                        target_margin)
+                if near_obs:
+                    sr, hd, _obs_hit = obstacle_guard_command(
+                        u, obstacles, sim, sr, hd,
+                        safe_margin=obstacle_margin)
+                if near_friend or near_target or near_obs:
+                    acts_out[uid] = (clamp(sr, 0.0, 1.0), wrap_deg360(hd))
+                else:
+                    # 周围全部安全：保持原地静泊看守。
+                    acts_out[uid] = (0.0, wrap_deg360(hd))
+                continue
             sr, hd = _friend_separation(u, usvs, sim, sr, hd)
             sr, hd = _boundary_guard(u, bounds, sr, hd)
             sr, hd = _target_guards(
@@ -1388,13 +1461,40 @@ def rollout_map(
         valid_gaps.append(gap_now)
 
         for tid in newly:
-            if str((allocation or {}).get("mode")) != "sequential":
-                continue
+            seq_mode = (str((allocation or {}).get("mode")) == "sequential")
             remaining_ids = [str(x.target_id) for x in targets
                              if not x.captured]
-            if not remaining_ids:
+            if seq_mode and remaining_ids:
+                # sequential：捕获后按实时位置动态转火（逻辑不变）。
+                _rebuild_after_switch(t, tid)
                 continue
-            _rebuild_after_switch(t, tid)
+            # simultaneous（或无剩余目标）：立即给完成小组下发驻泊刹车，
+            # 不等 2.5 s 后的下一决策周期，避免艇滑出 8~10 m。
+            parked = set()
+            for uid in group_usv_ids.get(tid, []):
+                u = usv_by_id.get(int(uid))
+                if u is None:
+                    continue
+                hd = math.degrees(u.heading) % 360.0
+                u.apply_command(0.0, hd)
+                current_actions[int(uid)] = (0.0, hd)
+                current_goals[int(uid)] = (float(u.x), float(u.y))
+                parked.add(int(uid))
+            if not parked:
+                continue
+            # 清理 pending 中针对已驻泊艇的延迟旧指令，
+            # 避免 B3 下 1 s 后旧飞行指令又把停好的艇重新激活。
+            if pending:
+                nxt = []
+                for ta, acts, goals in pending:
+                    acts2 = {k: v for k, v in acts.items()
+                             if int(k) not in parked}
+                    if not acts2:
+                        continue
+                    goals2 = {k: v for k, v in (goals or {}).items()
+                              if int(k) not in parked}
+                    nxt.append((ta, acts2, goals2))
+                pending = nxt
 
         if record_frames and (step_idx % frame_stride == 0 or
                               all(x.captured for x in targets) or

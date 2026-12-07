@@ -136,6 +136,48 @@ class TestSandboxSimAndPlanner(unittest.TestCase):
         self.assertGreaterEqual(len(res_seq["switch_events"]), 1)
         self.assertEqual(res_seq["obstacle_collision_steps"], 0)
 
+    def test_captured_group_station_keeps_without_wandering(self):
+        # 构造 T1 极近（早早被捕获）、T2 较远（晚捕获）的 6 艇 2 目标场景，验证 T1 编组捕获后原地看守不乱跑
+        m = {
+            "name": "early_capture_guard_test",
+            "world": [0.0, 180.0, 0.0, 180.0],
+            "usvs": [
+                {"id": 1, "x": 35.0, "y": 145.0, "heading": 0.0},
+                {"id": 2, "x": 55.0, "y": 145.0, "heading": 180.0},
+                {"id": 3, "x": 45.0, "y": 130.0, "heading": 90.0},
+                {"id": 4, "x": 20.0, "y": 25.0, "heading": 0.0},
+                {"id": 5, "x": 20.0, "y": 50.0, "heading": 0.0},
+                {"id": 6, "x": 20.0, "y": 75.0, "heading": 0.0},
+            ],
+            "targets": [
+                {"id": "T1", "x": 45.0, "y": 142.0, "heading": 0.0, "v": 0.6, "policy": "straight"},
+                {"id": "T2", "x": 135.0, "y": 50.0, "heading": 0.0, "v": 1.2, "policy": "greedy"},
+            ],
+            "obstacles": [{"id": "O1", "x": 85.0, "y": 60.0, "r": 10.0}],
+        }
+        alloc = allocator.allocate_tasks(m, method="milp")
+        res = sim_multi.rollout_map(
+            m, alloc,
+            {"strategy": "apf", "params": strategies.get_strategy("apf").default()},
+            fidelity="B2", executor="ideal", T=120.0, seed=0, record_frames=True,
+        )
+        self.assertTrue(res["captured"])
+        t1_time = res["capture_times"]["T1"]
+        t2_time = res["capture_times"]["T2"]
+        self.assertIsNotNone(t1_time)
+        self.assertIsNotNone(t2_time)
+        self.assertGreater(t2_time - t1_time, 10.0, "Expected T1 captured much earlier than T2")
+
+        # 结束时刻，T1 编组的 3 艘艇必须稳稳停留在 T1 捕获圈附近（<= 16 m），且速度已刹停（<= 0.8 m/s）
+        last_fr = res["frames"][-1]
+        t1_pos = next(t for t in last_fr["targets"] if t["id"] == "T1")
+        t1_group = next(g["usv_ids"] for g in alloc["groups"] if g["target_id"] == "T1")
+        for uid in t1_group:
+            u = next(x for x in last_fr["usvs"] if x["id"] == uid)
+            d = ((u["x"] - t1_pos["x"]) ** 2 + (u["y"] - t1_pos["y"]) ** 2) ** 0.5
+            self.assertLessEqual(d, 16.0, f"Guarding USV {uid} wandered {d:.2f}m away from captured T1!")
+            self.assertLessEqual(u["v"], 0.8, f"Guarding USV {uid} still moving fast v={u['v']}m/s!")
+
     def test_planner_tactical_directives_and_offline_e2e(self):
         m = map_spec.get_preset_map("island_dual")
         td = planner.extract_tactical_directives("先抓T2，1号追T1，用宽阵面围捕，安全第一", m)
