@@ -382,7 +382,9 @@
           "path_length": 532.9255776100573,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 0,
+          "seed": 0
         },
         {
           "strategy": "apf",
@@ -392,7 +394,9 @@
           "path_length": 496.7430913660279,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 0,
+          "seed": 1
         },
         {
           "strategy": "apf",
@@ -402,7 +406,9 @@
           "path_length": 773.1701333112456,
           "collision_steps": 95.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 1,
+          "seed": 0
         },
         {
           "strategy": "apf",
@@ -412,7 +418,9 @@
           "path_length": 293.8324064662232,
           "collision_steps": 4.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 2,
+          "seed": 0
         },
         {
           "strategy": "apf",
@@ -422,7 +430,9 @@
           "path_length": 549.6307831951898,
           "collision_steps": 24.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 2,
+          "seed": 1
         },
         {
           "strategy": "apf",
@@ -432,7 +442,9 @@
           "path_length": 620.6261905720974,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 3,
+          "seed": 0
         },
         {
           "strategy": "apf",
@@ -442,7 +454,9 @@
           "path_length": 420.2614079575656,
           "collision_steps": 11.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 4,
+          "seed": 0
         },
         {
           "strategy": "apf",
@@ -452,7 +466,9 @@
           "path_length": 537.5492726976053,
           "collision_steps": 8.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 4,
+          "seed": 1
         },
         {
           "strategy": "apf",
@@ -462,7 +478,9 @@
           "path_length": 296.212629451603,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 5,
+          "seed": 0
         },
         {
           "strategy": "apf",
@@ -472,7 +490,9 @@
           "path_length": 260.92628081425767,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 6,
+          "seed": 0
         },
         {
           "strategy": "apf",
@@ -482,7 +502,9 @@
           "path_length": 499.98140612682266,
           "collision_steps": 14.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 8,
+          "seed": 0
         },
         {
           "strategy": "apf",
@@ -492,7 +514,9 @@
           "path_length": 591.0440172047049,
           "collision_steps": 10.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 8,
+          "seed": 1
         },
         {
           "strategy": "apf",
@@ -502,7 +526,9 @@
           "path_length": 487.7036927803164,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 11,
+          "seed": 0
         },
         {
           "strategy": "apf",
@@ -512,7 +538,9 @@
           "path_length": 635.0394278818427,
           "collision_steps": 11.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 13,
+          "seed": 1
         },
         {
           "strategy": "apf",
@@ -522,7 +550,9 @@
           "path_length": 244.86007915295758,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 14,
+          "seed": 0
         },
         {
           "strategy": "apf",
@@ -532,7 +562,9 @@
           "path_length": 242.1200063296688,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 14,
+          "seed": 1
         },
         {
           "strategy": "apf",
@@ -542,7 +574,9 @@
           "path_length": 243.52777598149902,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 15,
+          "seed": 0
         },
         {
           "strategy": "apf",
@@ -552,7 +586,9 @@
           "path_length": 504.2771735642584,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 16,
+          "seed": 0
         },
         {
           "strategy": "apf",
@@ -562,7 +598,9 @@
           "path_length": 499.9534176920778,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 16,
+          "seed": 1
         },
         {
           "strategy": "apf",
@@ -572,7 +610,9 @@
           "path_length": 517.7722968893586,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 17,
+          "seed": 0
         },
         {
           "strategy": "apf",
@@ -582,7 +622,9 @@
           "path_length": 291.3348220277809,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 18,
+          "seed": 0
         },
         {
           "strategy": "apf",
@@ -592,7 +634,9 @@
           "path_length": 598.8919217263002,
           "collision_steps": 36.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 18,
+          "seed": 1
         },
         {
           "strategy": "apf",
@@ -602,7 +646,9 @@
           "path_length": 287.6271263008614,
           "collision_steps": 4.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 19,
+          "seed": 0
         },
         {
           "strategy": "apf",
@@ -612,7 +658,9 @@
           "path_length": 490.2598539495514,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 19,
+          "seed": 1
         },
         {
           "strategy": "apf",
@@ -622,7 +670,9 @@
           "path_length": 558.6780316090341,
           "collision_steps": 9.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 20,
+          "seed": 0
         },
         {
           "strategy": "apf",
@@ -632,7 +682,9 @@
           "path_length": 520.7183535351165,
           "collision_steps": 17.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 20,
+          "seed": 1
         },
         {
           "strategy": "apf",
@@ -642,7 +694,9 @@
           "path_length": 606.2381109805555,
           "collision_steps": 11.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 21,
+          "seed": 0
         },
         {
           "strategy": "apf",
@@ -652,7 +706,9 @@
           "path_length": 590.868874487105,
           "collision_steps": 12.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 21,
+          "seed": 1
         },
         {
           "strategy": "apf",
@@ -662,7 +718,9 @@
           "path_length": 461.2942221363272,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 22,
+          "seed": 0
         },
         {
           "strategy": "apf",
@@ -672,7 +730,9 @@
           "path_length": 579.8608041215924,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 23,
+          "seed": 0
         },
         {
           "strategy": "apf",
@@ -682,7 +742,9 @@
           "path_length": 594.2579680069872,
           "collision_steps": 17.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 23,
+          "seed": 1
         },
         {
           "strategy": "apf",
@@ -692,7 +754,9 @@
           "path_length": 277.33974731075887,
           "collision_steps": 20.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 24,
+          "seed": 0
         },
         {
           "strategy": "apf",
@@ -702,7 +766,9 @@
           "path_length": 547.496758312497,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 25,
+          "seed": 0
         },
         {
           "strategy": "apf",
@@ -712,7 +778,9 @@
           "path_length": 334.8096348576942,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 25,
+          "seed": 1
         },
         {
           "strategy": "apf",
@@ -722,7 +790,9 @@
           "path_length": 264.75897630621677,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 27,
+          "seed": 0
         },
         {
           "strategy": "apf",
@@ -732,7 +802,9 @@
           "path_length": 589.2768296822065,
           "collision_steps": 14.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 28,
+          "seed": 0
         },
         {
           "strategy": "apf",
@@ -742,7 +814,9 @@
           "path_length": 758.4630334154718,
           "collision_steps": 7.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 28,
+          "seed": 1
         },
         {
           "strategy": "apf",
@@ -752,7 +826,9 @@
           "path_length": 451.5393395642788,
           "collision_steps": 16.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 32,
+          "seed": 0
         },
         {
           "strategy": "apf",
@@ -762,7 +838,9 @@
           "path_length": 494.0315032997022,
           "collision_steps": 12.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 32,
+          "seed": 1
         },
         {
           "strategy": "apf",
@@ -772,7 +850,9 @@
           "path_length": 327.0162591465498,
           "collision_steps": 12.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 33,
+          "seed": 0
         },
         {
           "strategy": "apf",
@@ -782,7 +862,9 @@
           "path_length": 525.1040475096382,
           "collision_steps": 20.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 34,
+          "seed": 0
         },
         {
           "strategy": "apf",
@@ -792,7 +874,9 @@
           "path_length": 691.3289012828749,
           "collision_steps": 10.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 35,
+          "seed": 0
         },
         {
           "strategy": "apf",
@@ -802,7 +886,9 @@
           "path_length": 632.1352706946768,
           "collision_steps": 21.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 35,
+          "seed": 1
         },
         {
           "strategy": "apf",
@@ -812,7 +898,9 @@
           "path_length": 585.2149585886424,
           "collision_steps": 3.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 36,
+          "seed": 0
         },
         {
           "strategy": "apf",
@@ -822,7 +910,9 @@
           "path_length": 534.2445173629269,
           "collision_steps": 57.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 36,
+          "seed": 1
         },
         {
           "strategy": "apf",
@@ -832,7 +922,9 @@
           "path_length": 556.6186988833174,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 37,
+          "seed": 0
         },
         {
           "strategy": "apf",
@@ -842,7 +934,9 @@
           "path_length": 637.8773008628792,
           "collision_steps": 28.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 37,
+          "seed": 1
         },
         {
           "strategy": "apf",
@@ -852,7 +946,9 @@
           "path_length": 476.3663025291788,
           "collision_steps": 44.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 38,
+          "seed": 0
         },
         {
           "strategy": "apf",
@@ -862,7 +958,9 @@
           "path_length": 377.6888079808344,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 38,
+          "seed": 1
         },
         {
           "strategy": "apf",
@@ -872,7 +970,9 @@
           "path_length": 302.3270162651151,
           "collision_steps": 5.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 39,
+          "seed": 0
         },
         {
           "strategy": "apf",
@@ -882,7 +982,9 @@
           "path_length": 693.5384621821639,
           "collision_steps": 14.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 39,
+          "seed": 1
         },
         {
           "strategy": "apf",
@@ -892,7 +994,9 @@
           "path_length": 476.7944084601573,
           "collision_steps": 9.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 40,
+          "seed": 0
         },
         {
           "strategy": "apf",
@@ -902,7 +1006,9 @@
           "path_length": 661.3189559150477,
           "collision_steps": 4.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 40,
+          "seed": 1
         },
         {
           "strategy": "apf",
@@ -912,7 +1018,9 @@
           "path_length": 274.7148532874324,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 41,
+          "seed": 0
         },
         {
           "strategy": "apf",
@@ -922,7 +1030,9 @@
           "path_length": 281.65547950317927,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 43,
+          "seed": 0
         },
         {
           "strategy": "apf",
@@ -932,7 +1042,9 @@
           "path_length": 580.9916358217462,
           "collision_steps": 22.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 43,
+          "seed": 1
         },
         {
           "strategy": "sector_lock",
@@ -942,7 +1054,9 @@
           "path_length": 484.7523037090738,
           "collision_steps": 24.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 1,
+          "seed": 0
         },
         {
           "strategy": "sector_lock",
@@ -952,7 +1066,9 @@
           "path_length": 436.6231176851967,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 1,
+          "seed": 1
         },
         {
           "strategy": "sector_lock",
@@ -962,7 +1078,9 @@
           "path_length": 477.50232030640984,
           "collision_steps": 45.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 2,
+          "seed": 0
         },
         {
           "strategy": "sector_lock",
@@ -972,7 +1090,9 @@
           "path_length": 805.191637544787,
           "collision_steps": 12.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 2,
+          "seed": 1
         },
         {
           "strategy": "sector_lock",
@@ -982,7 +1102,9 @@
           "path_length": 768.6137030431003,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 4,
+          "seed": 1
         },
         {
           "strategy": "sector_lock",
@@ -992,7 +1114,9 @@
           "path_length": 561.9631661434121,
           "collision_steps": 33.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 5,
+          "seed": 0
         },
         {
           "strategy": "sector_lock",
@@ -1002,7 +1126,9 @@
           "path_length": 536.8480302066927,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 5,
+          "seed": 1
         },
         {
           "strategy": "sector_lock",
@@ -1012,7 +1138,9 @@
           "path_length": 708.1396205104654,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 6,
+          "seed": 0
         },
         {
           "strategy": "sector_lock",
@@ -1022,7 +1150,9 @@
           "path_length": 699.252162192131,
           "collision_steps": 59.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 6,
+          "seed": 1
         },
         {
           "strategy": "sector_lock",
@@ -1032,7 +1162,9 @@
           "path_length": 861.5670181455205,
           "collision_steps": 52.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 7,
+          "seed": 0
         },
         {
           "strategy": "sector_lock",
@@ -1042,7 +1174,9 @@
           "path_length": 516.1104812058542,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 9,
+          "seed": 0
         },
         {
           "strategy": "sector_lock",
@@ -1052,7 +1186,9 @@
           "path_length": 411.4269987955968,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 9,
+          "seed": 1
         },
         {
           "strategy": "sector_lock",
@@ -1062,7 +1198,9 @@
           "path_length": 674.5355638322081,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 10,
+          "seed": 0
         },
         {
           "strategy": "sector_lock",
@@ -1072,7 +1210,9 @@
           "path_length": 275.4373976579545,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 10,
+          "seed": 1
         },
         {
           "strategy": "sector_lock",
@@ -1082,7 +1222,9 @@
           "path_length": 638.9397388693039,
           "collision_steps": 98.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 11,
+          "seed": 0
         },
         {
           "strategy": "sector_lock",
@@ -1092,7 +1234,9 @@
           "path_length": 801.5462757265805,
           "collision_steps": 19.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 12,
+          "seed": 0
         },
         {
           "strategy": "sector_lock",
@@ -1102,7 +1246,9 @@
           "path_length": 766.033726424554,
           "collision_steps": 57.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 12,
+          "seed": 1
         },
         {
           "strategy": "sector_lock",
@@ -1112,7 +1258,9 @@
           "path_length": 919.6910767098998,
           "collision_steps": 30.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 13,
+          "seed": 0
         },
         {
           "strategy": "sector_lock",
@@ -1122,7 +1270,9 @@
           "path_length": 992.1768189488225,
           "collision_steps": 130.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 13,
+          "seed": 1
         },
         {
           "strategy": "sector_lock",
@@ -1132,7 +1282,9 @@
           "path_length": 268.6371386425874,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 14,
+          "seed": 0
         },
         {
           "strategy": "sector_lock",
@@ -1142,7 +1294,9 @@
           "path_length": 514.6777497483829,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 14,
+          "seed": 1
         },
         {
           "strategy": "sector_lock",
@@ -1152,7 +1306,9 @@
           "path_length": 743.5497628164267,
           "collision_steps": 44.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 15,
+          "seed": 0
         },
         {
           "strategy": "sector_lock",
@@ -1162,7 +1318,9 @@
           "path_length": 381.9288298716739,
           "collision_steps": 72.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 15,
+          "seed": 1
         },
         {
           "strategy": "sector_lock",
@@ -1172,7 +1330,9 @@
           "path_length": 652.5170952467893,
           "collision_steps": 40.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 16,
+          "seed": 0
         },
         {
           "strategy": "sector_lock",
@@ -1182,7 +1342,9 @@
           "path_length": 697.2541143385355,
           "collision_steps": 15.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 16,
+          "seed": 1
         },
         {
           "strategy": "sector_lock",
@@ -1192,7 +1354,9 @@
           "path_length": 722.9382996738403,
           "collision_steps": 136.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 17,
+          "seed": 0
         },
         {
           "strategy": "sector_lock",
@@ -1202,7 +1366,9 @@
           "path_length": 762.8289404790856,
           "collision_steps": 83.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 17,
+          "seed": 1
         },
         {
           "strategy": "sector_lock",
@@ -1212,7 +1378,9 @@
           "path_length": 308.4032807442329,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 18,
+          "seed": 0
         },
         {
           "strategy": "sector_lock",
@@ -1222,7 +1390,9 @@
           "path_length": 674.153558285686,
           "collision_steps": 5.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 18,
+          "seed": 1
         },
         {
           "strategy": "sector_lock",
@@ -1232,7 +1402,9 @@
           "path_length": 251.4915726933981,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 19,
+          "seed": 0
         },
         {
           "strategy": "sector_lock",
@@ -1242,7 +1414,9 @@
           "path_length": 612.19729237572,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 19,
+          "seed": 1
         },
         {
           "strategy": "sector_lock",
@@ -1252,7 +1426,9 @@
           "path_length": 481.85200474100293,
           "collision_steps": 61.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 22,
+          "seed": 0
         },
         {
           "strategy": "sector_lock",
@@ -1262,7 +1438,9 @@
           "path_length": 719.7716876195026,
           "collision_steps": 7.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 22,
+          "seed": 1
         },
         {
           "strategy": "sector_lock",
@@ -1272,7 +1450,9 @@
           "path_length": 363.64194963458135,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 24,
+          "seed": 0
         },
         {
           "strategy": "sector_lock",
@@ -1282,7 +1462,9 @@
           "path_length": 504.76624080108274,
           "collision_steps": 8.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 26,
+          "seed": 1
         },
         {
           "strategy": "sector_lock",
@@ -1292,7 +1474,9 @@
           "path_length": 398.4645079310601,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 29,
+          "seed": 0
         },
         {
           "strategy": "sector_lock",
@@ -1302,7 +1486,9 @@
           "path_length": 498.81518491323305,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 29,
+          "seed": 1
         },
         {
           "strategy": "sector_lock",
@@ -1312,7 +1498,9 @@
           "path_length": 561.9109713028122,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 30,
+          "seed": 1
         },
         {
           "strategy": "sector_lock",
@@ -1322,7 +1510,9 @@
           "path_length": 477.88962506270843,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 32,
+          "seed": 0
         },
         {
           "strategy": "sector_lock",
@@ -1332,7 +1522,9 @@
           "path_length": 703.6496234458605,
           "collision_steps": 14.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 32,
+          "seed": 1
         },
         {
           "strategy": "sector_lock",
@@ -1342,7 +1534,9 @@
           "path_length": 676.4744502559993,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 33,
+          "seed": 0
         },
         {
           "strategy": "sector_lock",
@@ -1352,7 +1546,9 @@
           "path_length": 765.1358171282886,
           "collision_steps": 52.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 38,
+          "seed": 1
         },
         {
           "strategy": "sector_lock",
@@ -1362,7 +1558,9 @@
           "path_length": 696.2159075594116,
           "collision_steps": 29.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 41,
+          "seed": 1
         },
         {
           "strategy": "sector_lock",
@@ -1372,7 +1570,9 @@
           "path_length": 523.972931408266,
           "collision_steps": 27.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 42,
+          "seed": 1
         },
         {
           "strategy": "sector_lock",
@@ -1382,7 +1582,9 @@
           "path_length": 291.6531787110107,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 43,
+          "seed": 0
         },
         {
           "strategy": "sector_lock",
@@ -1392,7 +1594,9 @@
           "path_length": 467.20406304329197,
           "collision_steps": 42.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 43,
+          "seed": 1
         },
         {
           "strategy": "sector_lock",
@@ -1402,7 +1606,9 @@
           "path_length": 264.21768666207146,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 44,
+          "seed": 0
         },
         {
           "strategy": "sector_lock",
@@ -1412,7 +1618,9 @@
           "path_length": 256.66735629678925,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 44,
+          "seed": 1
         },
         {
           "strategy": "intercept",
@@ -1422,7 +1630,9 @@
           "path_length": 488.88682020550766,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 1,
+          "seed": 0
         },
         {
           "strategy": "intercept",
@@ -1432,7 +1642,9 @@
           "path_length": 810.7556169148982,
           "collision_steps": 7.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 1,
+          "seed": 1
         },
         {
           "strategy": "intercept",
@@ -1442,7 +1654,9 @@
           "path_length": 384.21170309623506,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 2,
+          "seed": 0
         },
         {
           "strategy": "intercept",
@@ -1452,7 +1666,9 @@
           "path_length": 745.9990135625637,
           "collision_steps": 80.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 2,
+          "seed": 1
         },
         {
           "strategy": "intercept",
@@ -1462,7 +1678,9 @@
           "path_length": 444.4091989202068,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 3,
+          "seed": 0
         },
         {
           "strategy": "intercept",
@@ -1472,7 +1690,9 @@
           "path_length": 376.39131773698676,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 3,
+          "seed": 1
         },
         {
           "strategy": "intercept",
@@ -1482,7 +1702,9 @@
           "path_length": 407.2316636866191,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 4,
+          "seed": 0
         },
         {
           "strategy": "intercept",
@@ -1492,7 +1714,9 @@
           "path_length": 460.64542531237043,
           "collision_steps": 15.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 4,
+          "seed": 1
         },
         {
           "strategy": "intercept",
@@ -1502,7 +1726,9 @@
           "path_length": 356.2932975897966,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 5,
+          "seed": 0
         },
         {
           "strategy": "intercept",
@@ -1512,7 +1738,9 @@
           "path_length": 398.58491412484767,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 5,
+          "seed": 1
         },
         {
           "strategy": "intercept",
@@ -1522,7 +1750,9 @@
           "path_length": 278.11510282561125,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 6,
+          "seed": 0
         },
         {
           "strategy": "intercept",
@@ -1532,7 +1762,9 @@
           "path_length": 450.515538252687,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 6,
+          "seed": 1
         },
         {
           "strategy": "intercept",
@@ -1542,7 +1774,9 @@
           "path_length": 481.73786139597274,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 7,
+          "seed": 0
         },
         {
           "strategy": "intercept",
@@ -1552,7 +1786,9 @@
           "path_length": 633.9549447242593,
           "collision_steps": 12.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 7,
+          "seed": 1
         },
         {
           "strategy": "intercept",
@@ -1562,7 +1798,9 @@
           "path_length": 466.1483867262936,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 8,
+          "seed": 0
         },
         {
           "strategy": "intercept",
@@ -1572,7 +1810,9 @@
           "path_length": 421.0518114666036,
           "collision_steps": 29.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 8,
+          "seed": 1
         },
         {
           "strategy": "intercept",
@@ -1582,7 +1822,9 @@
           "path_length": 449.63109225258904,
           "collision_steps": 8.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 9,
+          "seed": 1
         },
         {
           "strategy": "intercept",
@@ -1592,7 +1834,9 @@
           "path_length": 612.3892942651887,
           "collision_steps": 6.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 10,
+          "seed": 0
         },
         {
           "strategy": "intercept",
@@ -1602,7 +1846,9 @@
           "path_length": 346.2236408160137,
           "collision_steps": 31.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 11,
+          "seed": 0
         },
         {
           "strategy": "intercept",
@@ -1612,7 +1858,9 @@
           "path_length": 477.04173344193725,
           "collision_steps": 8.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 11,
+          "seed": 1
         },
         {
           "strategy": "intercept",
@@ -1622,7 +1870,9 @@
           "path_length": 450.3213393348943,
           "collision_steps": 31.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 12,
+          "seed": 1
         },
         {
           "strategy": "intercept",
@@ -1632,7 +1882,9 @@
           "path_length": 498.8245130424846,
           "collision_steps": 13.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 13,
+          "seed": 0
         },
         {
           "strategy": "intercept",
@@ -1642,7 +1894,9 @@
           "path_length": 762.7600203263913,
           "collision_steps": 66.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 13,
+          "seed": 1
         },
         {
           "strategy": "intercept",
@@ -1652,7 +1906,9 @@
           "path_length": 677.4734529091993,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 14,
+          "seed": 0
         },
         {
           "strategy": "intercept",
@@ -1662,7 +1918,9 @@
           "path_length": 687.9560633483743,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 14,
+          "seed": 1
         },
         {
           "strategy": "intercept",
@@ -1672,7 +1930,9 @@
           "path_length": 560.7263077133374,
           "collision_steps": 29.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 15,
+          "seed": 0
         },
         {
           "strategy": "intercept",
@@ -1682,7 +1942,9 @@
           "path_length": 585.0803326700836,
           "collision_steps": 34.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 15,
+          "seed": 1
         },
         {
           "strategy": "intercept",
@@ -1692,7 +1954,9 @@
           "path_length": 518.9560234292893,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 16,
+          "seed": 0
         },
         {
           "strategy": "intercept",
@@ -1702,7 +1966,9 @@
           "path_length": 572.6389214138135,
           "collision_steps": 17.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 16,
+          "seed": 1
         },
         {
           "strategy": "intercept",
@@ -1712,7 +1978,9 @@
           "path_length": 331.12674039491907,
           "collision_steps": 14.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 17,
+          "seed": 0
         },
         {
           "strategy": "intercept",
@@ -1722,7 +1990,9 @@
           "path_length": 649.8194693663683,
           "collision_steps": 10.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 17,
+          "seed": 1
         },
         {
           "strategy": "intercept",
@@ -1732,7 +2002,9 @@
           "path_length": 418.29885946899554,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 18,
+          "seed": 0
         },
         {
           "strategy": "intercept",
@@ -1742,7 +2014,9 @@
           "path_length": 393.10457778720325,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 18,
+          "seed": 1
         },
         {
           "strategy": "intercept",
@@ -1752,7 +2026,9 @@
           "path_length": 456.6011938405108,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 19,
+          "seed": 0
         },
         {
           "strategy": "intercept",
@@ -1762,7 +2038,9 @@
           "path_length": 556.2206501893329,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 19,
+          "seed": 1
         },
         {
           "strategy": "intercept",
@@ -1772,7 +2050,9 @@
           "path_length": 435.8563506833636,
           "collision_steps": 64.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 20,
+          "seed": 0
         },
         {
           "strategy": "intercept",
@@ -1782,7 +2062,9 @@
           "path_length": 609.9898228511768,
           "collision_steps": 39.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 20,
+          "seed": 1
         },
         {
           "strategy": "intercept",
@@ -1792,7 +2074,9 @@
           "path_length": 407.1807809467327,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 22,
+          "seed": 0
         },
         {
           "strategy": "intercept",
@@ -1802,7 +2086,9 @@
           "path_length": 462.24422978133623,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 22,
+          "seed": 1
         },
         {
           "strategy": "intercept",
@@ -1812,7 +2098,9 @@
           "path_length": 487.3780603821659,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 23,
+          "seed": 0
         },
         {
           "strategy": "intercept",
@@ -1822,7 +2110,9 @@
           "path_length": 383.41449585069927,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 23,
+          "seed": 1
         },
         {
           "strategy": "intercept",
@@ -1832,7 +2122,9 @@
           "path_length": 495.06708085986156,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 24,
+          "seed": 0
         },
         {
           "strategy": "intercept",
@@ -1842,7 +2134,9 @@
           "path_length": 569.748902845689,
           "collision_steps": 57.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 24,
+          "seed": 1
         },
         {
           "strategy": "intercept",
@@ -1852,7 +2146,9 @@
           "path_length": 492.91027036023223,
           "collision_steps": 34.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 25,
+          "seed": 0
         },
         {
           "strategy": "intercept",
@@ -1862,7 +2158,9 @@
           "path_length": 556.4812128468286,
           "collision_steps": 96.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 25,
+          "seed": 1
         },
         {
           "strategy": "intercept",
@@ -1872,7 +2170,9 @@
           "path_length": 705.800710392589,
           "collision_steps": 68.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 26,
+          "seed": 1
         },
         {
           "strategy": "intercept",
@@ -1882,7 +2182,9 @@
           "path_length": 593.6072469747457,
           "collision_steps": 8.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 27,
+          "seed": 1
         },
         {
           "strategy": "intercept",
@@ -1892,7 +2194,9 @@
           "path_length": 507.8351431585729,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 28,
+          "seed": 0
         },
         {
           "strategy": "intercept",
@@ -1902,7 +2206,9 @@
           "path_length": 728.519236827643,
           "collision_steps": 23.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 28,
+          "seed": 1
         },
         {
           "strategy": "intercept",
@@ -1912,7 +2218,9 @@
           "path_length": 456.52873305751586,
           "collision_steps": 28.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 29,
+          "seed": 0
         },
         {
           "strategy": "intercept",
@@ -1922,7 +2230,9 @@
           "path_length": 752.32817462174,
           "collision_steps": 10.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 30,
+          "seed": 1
         },
         {
           "strategy": "intercept",
@@ -1932,7 +2242,9 @@
           "path_length": 675.082211878515,
           "collision_steps": 116.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 31,
+          "seed": 0
         },
         {
           "strategy": "intercept",
@@ -1942,7 +2254,9 @@
           "path_length": 576.6769547583318,
           "collision_steps": 20.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 31,
+          "seed": 1
         },
         {
           "strategy": "intercept",
@@ -1952,7 +2266,9 @@
           "path_length": 409.22167714308404,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 32,
+          "seed": 0
         },
         {
           "strategy": "intercept",
@@ -1962,7 +2278,9 @@
           "path_length": 421.6036057082441,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 33,
+          "seed": 0
         },
         {
           "strategy": "intercept",
@@ -1972,7 +2290,9 @@
           "path_length": 394.6950405031287,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 33,
+          "seed": 1
         },
         {
           "strategy": "intercept",
@@ -1982,7 +2302,9 @@
           "path_length": 482.31260681136183,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 34,
+          "seed": 0
         },
         {
           "strategy": "intercept",
@@ -1992,7 +2314,9 @@
           "path_length": 412.74590686282806,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 34,
+          "seed": 1
         },
         {
           "strategy": "intercept",
@@ -2002,7 +2326,9 @@
           "path_length": 338.03978863318673,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 35,
+          "seed": 0
         },
         {
           "strategy": "intercept",
@@ -2012,7 +2338,9 @@
           "path_length": 463.2645280918199,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 36,
+          "seed": 0
         },
         {
           "strategy": "intercept",
@@ -2022,7 +2350,9 @@
           "path_length": 271.73568489452026,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 36,
+          "seed": 1
         },
         {
           "strategy": "intercept",
@@ -2032,7 +2362,9 @@
           "path_length": 313.81321415109545,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 37,
+          "seed": 0
         },
         {
           "strategy": "intercept",
@@ -2042,7 +2374,9 @@
           "path_length": 345.26911788814226,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 38,
+          "seed": 0
         },
         {
           "strategy": "intercept",
@@ -2052,7 +2386,9 @@
           "path_length": 601.0861994507773,
           "collision_steps": 46.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 38,
+          "seed": 1
         },
         {
           "strategy": "intercept",
@@ -2062,7 +2398,9 @@
           "path_length": 473.2083318895667,
           "collision_steps": 67.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 39,
+          "seed": 0
         },
         {
           "strategy": "intercept",
@@ -2072,7 +2410,9 @@
           "path_length": 449.5744246949018,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 40,
+          "seed": 0
         },
         {
           "strategy": "intercept",
@@ -2082,7 +2422,9 @@
           "path_length": 296.57479256162486,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 40,
+          "seed": 1
         },
         {
           "strategy": "intercept",
@@ -2092,7 +2434,9 @@
           "path_length": 545.1872128830954,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 41,
+          "seed": 0
         },
         {
           "strategy": "intercept",
@@ -2102,7 +2446,9 @@
           "path_length": 340.67643889407634,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 42,
+          "seed": 0
         },
         {
           "strategy": "intercept",
@@ -2112,7 +2458,9 @@
           "path_length": 516.9558162590525,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 42,
+          "seed": 1
         },
         {
           "strategy": "intercept",
@@ -2122,7 +2470,9 @@
           "path_length": 415.8626975501466,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 43,
+          "seed": 0
         },
         {
           "strategy": "intercept",
@@ -2132,7 +2482,9 @@
           "path_length": 438.05409682632984,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 43,
+          "seed": 1
         },
         {
           "strategy": "intercept",
@@ -2142,7 +2494,9 @@
           "path_length": 644.9786016811087,
           "collision_steps": 15.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 44,
+          "seed": 0
         },
         {
           "strategy": "intercept",
@@ -2152,7 +2506,9 @@
           "path_length": 633.732593735725,
           "collision_steps": 89.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 44,
+          "seed": 1
         },
         {
           "strategy": "wide_spread",
@@ -2162,7 +2518,9 @@
           "path_length": 607.2586743413307,
           "collision_steps": 23.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 0,
+          "seed": 1
         },
         {
           "strategy": "wide_spread",
@@ -2172,7 +2530,9 @@
           "path_length": 602.3760677996249,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 1,
+          "seed": 1
         },
         {
           "strategy": "wide_spread",
@@ -2182,7 +2542,9 @@
           "path_length": 447.78620770580596,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 2,
+          "seed": 1
         },
         {
           "strategy": "wide_spread",
@@ -2192,7 +2554,9 @@
           "path_length": 610.8229650148006,
           "collision_steps": 38.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 4,
+          "seed": 1
         },
         {
           "strategy": "wide_spread",
@@ -2202,7 +2566,9 @@
           "path_length": 467.29147312214377,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 8,
+          "seed": 0
         },
         {
           "strategy": "wide_spread",
@@ -2212,7 +2578,9 @@
           "path_length": 579.3793494670409,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 8,
+          "seed": 1
         },
         {
           "strategy": "wide_spread",
@@ -2222,7 +2590,9 @@
           "path_length": 558.5712343061288,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 10,
+          "seed": 0
         },
         {
           "strategy": "wide_spread",
@@ -2232,7 +2602,9 @@
           "path_length": 443.8847443652854,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 10,
+          "seed": 1
         },
         {
           "strategy": "wide_spread",
@@ -2242,7 +2614,9 @@
           "path_length": 246.7199065798457,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 14,
+          "seed": 0
         },
         {
           "strategy": "wide_spread",
@@ -2252,7 +2626,9 @@
           "path_length": 777.4316285544716,
           "collision_steps": 182.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 14,
+          "seed": 1
         },
         {
           "strategy": "wide_spread",
@@ -2262,7 +2638,9 @@
           "path_length": 279.7248594997891,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 15,
+          "seed": 0
         },
         {
           "strategy": "wide_spread",
@@ -2272,7 +2650,9 @@
           "path_length": 536.9820365426272,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 18,
+          "seed": 1
         },
         {
           "strategy": "wide_spread",
@@ -2282,7 +2662,9 @@
           "path_length": 664.7530483456587,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 19,
+          "seed": 1
         },
         {
           "strategy": "wide_spread",
@@ -2292,7 +2674,9 @@
           "path_length": 441.8690551168189,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 20,
+          "seed": 0
         },
         {
           "strategy": "wide_spread",
@@ -2302,7 +2686,9 @@
           "path_length": 552.2922097902504,
           "collision_steps": 13.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 21,
+          "seed": 1
         },
         {
           "strategy": "wide_spread",
@@ -2312,7 +2698,9 @@
           "path_length": 272.98239180668344,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 23,
+          "seed": 0
         },
         {
           "strategy": "wide_spread",
@@ -2322,7 +2710,9 @@
           "path_length": 443.09035606859925,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 26,
+          "seed": 1
         },
         {
           "strategy": "wide_spread",
@@ -2332,7 +2722,9 @@
           "path_length": 458.35606049440617,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 28,
+          "seed": 1
         },
         {
           "strategy": "wide_spread",
@@ -2342,7 +2734,9 @@
           "path_length": 330.923529273463,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 30,
+          "seed": 0
         },
         {
           "strategy": "wide_spread",
@@ -2352,7 +2746,9 @@
           "path_length": 357.21453016718766,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 30,
+          "seed": 1
         },
         {
           "strategy": "wide_spread",
@@ -2362,7 +2758,9 @@
           "path_length": 584.0078433716743,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 31,
+          "seed": 0
         },
         {
           "strategy": "wide_spread",
@@ -2372,7 +2770,9 @@
           "path_length": 274.58077693042355,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 32,
+          "seed": 0
         },
         {
           "strategy": "wide_spread",
@@ -2382,7 +2782,9 @@
           "path_length": 524.5822625708548,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 32,
+          "seed": 1
         },
         {
           "strategy": "wide_spread",
@@ -2392,7 +2794,9 @@
           "path_length": 410.1582617953503,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 33,
+          "seed": 0
         },
         {
           "strategy": "wide_spread",
@@ -2402,7 +2806,9 @@
           "path_length": 465.79380415638377,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 33,
+          "seed": 1
         },
         {
           "strategy": "wide_spread",
@@ -2412,7 +2818,9 @@
           "path_length": 350.769929395728,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 34,
+          "seed": 0
         },
         {
           "strategy": "wide_spread",
@@ -2422,7 +2830,9 @@
           "path_length": 731.7975997457548,
           "collision_steps": 15.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 34,
+          "seed": 1
         },
         {
           "strategy": "wide_spread",
@@ -2432,7 +2842,9 @@
           "path_length": 465.53598450394014,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 35,
+          "seed": 1
         },
         {
           "strategy": "wide_spread",
@@ -2442,7 +2854,9 @@
           "path_length": 715.8548739683,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 38,
+          "seed": 1
         },
         {
           "strategy": "wide_spread",
@@ -2452,7 +2866,9 @@
           "path_length": 425.5943081450002,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 40,
+          "seed": 0
         },
         {
           "strategy": "wide_spread",
@@ -2462,7 +2878,9 @@
           "path_length": 729.8795003076211,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 40,
+          "seed": 1
         },
         {
           "strategy": "wide_spread",
@@ -2472,7 +2890,9 @@
           "path_length": 408.54137712549,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 44,
+          "seed": 1
         }
       ],
       "n_samples": 360
@@ -2831,7 +3251,9 @@
           "path_length": 406.3833197390686,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 0,
+          "seed": 0
         },
         {
           "strategy": "apf",
@@ -2841,7 +3263,9 @@
           "path_length": 602.5722982574009,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 1,
+          "seed": 0
         },
         {
           "strategy": "apf",
@@ -2851,7 +3275,9 @@
           "path_length": 309.1852220066012,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 1,
+          "seed": 1
         },
         {
           "strategy": "apf",
@@ -2861,7 +3287,9 @@
           "path_length": 294.1462922308047,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 2,
+          "seed": 0
         },
         {
           "strategy": "apf",
@@ -2871,7 +3299,9 @@
           "path_length": 874.2211151426761,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 3,
+          "seed": 1
         },
         {
           "strategy": "apf",
@@ -2881,7 +3311,9 @@
           "path_length": 474.5221234011712,
           "collision_steps": 8.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 4,
+          "seed": 0
         },
         {
           "strategy": "apf",
@@ -2891,7 +3323,9 @@
           "path_length": 787.7251186032391,
           "collision_steps": 26.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 5,
+          "seed": 1
         },
         {
           "strategy": "apf",
@@ -2901,7 +3335,9 @@
           "path_length": 569.1280179585067,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 7,
+          "seed": 0
         },
         {
           "strategy": "apf",
@@ -2911,7 +3347,9 @@
           "path_length": 383.09307416845127,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 7,
+          "seed": 1
         },
         {
           "strategy": "apf",
@@ -2921,7 +3359,9 @@
           "path_length": 290.365957474133,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 8,
+          "seed": 0
         },
         {
           "strategy": "apf",
@@ -2931,7 +3371,9 @@
           "path_length": 579.8847367593702,
           "collision_steps": 8.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 8,
+          "seed": 1
         },
         {
           "strategy": "apf",
@@ -2941,7 +3383,9 @@
           "path_length": 414.9559067548688,
           "collision_steps": 3.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 9,
+          "seed": 0
         },
         {
           "strategy": "apf",
@@ -2951,7 +3395,9 @@
           "path_length": 661.1698297671081,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 9,
+          "seed": 1
         },
         {
           "strategy": "apf",
@@ -2961,7 +3407,9 @@
           "path_length": 491.78139865849596,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 12,
+          "seed": 0
         },
         {
           "strategy": "apf",
@@ -2971,7 +3419,9 @@
           "path_length": 375.60062879424714,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 14,
+          "seed": 0
         },
         {
           "strategy": "apf",
@@ -2981,7 +3431,9 @@
           "path_length": 295.8624658844817,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 14,
+          "seed": 1
         },
         {
           "strategy": "apf",
@@ -2991,7 +3443,9 @@
           "path_length": 437.8895508614117,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 16,
+          "seed": 1
         },
         {
           "strategy": "apf",
@@ -3001,7 +3455,9 @@
           "path_length": 453.29356114154405,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 17,
+          "seed": 0
         },
         {
           "strategy": "apf",
@@ -3011,7 +3467,9 @@
           "path_length": 440.5753643751582,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 17,
+          "seed": 1
         },
         {
           "strategy": "apf",
@@ -3021,7 +3479,9 @@
           "path_length": 414.8805273001801,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 18,
+          "seed": 1
         },
         {
           "strategy": "apf",
@@ -3031,7 +3491,9 @@
           "path_length": 276.2551721511199,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 20,
+          "seed": 0
         },
         {
           "strategy": "apf",
@@ -3041,7 +3503,9 @@
           "path_length": 714.8196869802814,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 20,
+          "seed": 1
         },
         {
           "strategy": "apf",
@@ -3051,7 +3515,9 @@
           "path_length": 280.83365657084823,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 21,
+          "seed": 1
         },
         {
           "strategy": "apf",
@@ -3061,7 +3527,9 @@
           "path_length": 271.2510105028362,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 22,
+          "seed": 0
         },
         {
           "strategy": "apf",
@@ -3071,7 +3539,9 @@
           "path_length": 439.0697936908084,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 26,
+          "seed": 0
         },
         {
           "strategy": "apf",
@@ -3081,7 +3551,9 @@
           "path_length": 302.83242837394283,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 27,
+          "seed": 0
         },
         {
           "strategy": "apf",
@@ -3091,7 +3563,9 @@
           "path_length": 389.8006761960276,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 27,
+          "seed": 1
         },
         {
           "strategy": "apf",
@@ -3101,7 +3575,9 @@
           "path_length": 736.1296126038691,
           "collision_steps": 11.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 28,
+          "seed": 1
         },
         {
           "strategy": "apf",
@@ -3111,7 +3587,9 @@
           "path_length": 390.4718851177883,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 30,
+          "seed": 1
         },
         {
           "strategy": "apf",
@@ -3121,7 +3599,9 @@
           "path_length": 428.6316430679945,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 31,
+          "seed": 0
         },
         {
           "strategy": "apf",
@@ -3131,7 +3611,9 @@
           "path_length": 471.64940598348124,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 31,
+          "seed": 1
         },
         {
           "strategy": "apf",
@@ -3141,7 +3623,9 @@
           "path_length": 633.0447916672447,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 32,
+          "seed": 0
         },
         {
           "strategy": "apf",
@@ -3151,7 +3635,9 @@
           "path_length": 645.5473080949868,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 32,
+          "seed": 1
         },
         {
           "strategy": "apf",
@@ -3161,7 +3647,9 @@
           "path_length": 468.20339469509713,
           "collision_steps": 8.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 33,
+          "seed": 1
         },
         {
           "strategy": "apf",
@@ -3171,7 +3659,9 @@
           "path_length": 507.94367003267473,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 35,
+          "seed": 1
         },
         {
           "strategy": "apf",
@@ -3181,7 +3671,9 @@
           "path_length": 277.1645671803313,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 37,
+          "seed": 0
         },
         {
           "strategy": "apf",
@@ -3191,7 +3683,9 @@
           "path_length": 302.3324900343819,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 37,
+          "seed": 1
         },
         {
           "strategy": "apf",
@@ -3201,7 +3695,9 @@
           "path_length": 298.8000276498777,
           "collision_steps": 6.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 39,
+          "seed": 0
         },
         {
           "strategy": "apf",
@@ -3211,7 +3707,9 @@
           "path_length": 573.7534057500311,
           "collision_steps": 30.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 39,
+          "seed": 1
         },
         {
           "strategy": "apf",
@@ -3221,7 +3719,9 @@
           "path_length": 595.2716132097758,
           "collision_steps": 49.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 40,
+          "seed": 0
         },
         {
           "strategy": "apf",
@@ -3231,7 +3731,9 @@
           "path_length": 342.74282221011833,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 40,
+          "seed": 1
         },
         {
           "strategy": "apf",
@@ -3241,7 +3743,9 @@
           "path_length": 268.76184993186587,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 42,
+          "seed": 0
         },
         {
           "strategy": "apf",
@@ -3251,7 +3755,9 @@
           "path_length": 326.7415819167259,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 42,
+          "seed": 1
         },
         {
           "strategy": "apf",
@@ -3261,7 +3767,9 @@
           "path_length": 733.0063598609098,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 43,
+          "seed": 0
         },
         {
           "strategy": "apf",
@@ -3271,7 +3779,9 @@
           "path_length": 367.2176361892474,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 44,
+          "seed": 0
         },
         {
           "strategy": "apf",
@@ -3281,7 +3791,9 @@
           "path_length": 957.1695726060007,
           "collision_steps": 85.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 44,
+          "seed": 1
         },
         {
           "strategy": "sector_lock",
@@ -3291,7 +3803,9 @@
           "path_length": 461.68492337572434,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 0,
+          "seed": 0
         },
         {
           "strategy": "sector_lock",
@@ -3301,7 +3815,9 @@
           "path_length": 493.95491735772003,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 0,
+          "seed": 1
         },
         {
           "strategy": "sector_lock",
@@ -3311,7 +3827,9 @@
           "path_length": 785.7898229038653,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 3,
+          "seed": 0
         },
         {
           "strategy": "sector_lock",
@@ -3321,7 +3839,9 @@
           "path_length": 686.0891376432319,
           "collision_steps": 15.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 3,
+          "seed": 1
         },
         {
           "strategy": "sector_lock",
@@ -3331,7 +3851,9 @@
           "path_length": 295.56635082143674,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 4,
+          "seed": 0
         },
         {
           "strategy": "sector_lock",
@@ -3341,7 +3863,9 @@
           "path_length": 271.1012470363895,
           "collision_steps": 20.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 5,
+          "seed": 0
         },
         {
           "strategy": "sector_lock",
@@ -3351,7 +3875,9 @@
           "path_length": 409.2773373825635,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 9,
+          "seed": 0
         },
         {
           "strategy": "sector_lock",
@@ -3361,7 +3887,9 @@
           "path_length": 632.262210901344,
           "collision_steps": 9.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 9,
+          "seed": 1
         },
         {
           "strategy": "sector_lock",
@@ -3371,7 +3899,9 @@
           "path_length": 324.1840142607101,
           "collision_steps": 56.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 11,
+          "seed": 0
         },
         {
           "strategy": "sector_lock",
@@ -3381,7 +3911,9 @@
           "path_length": 673.4892926068262,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 13,
+          "seed": 1
         },
         {
           "strategy": "sector_lock",
@@ -3391,7 +3923,9 @@
           "path_length": 284.42246319110683,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 15,
+          "seed": 0
         },
         {
           "strategy": "sector_lock",
@@ -3401,7 +3935,9 @@
           "path_length": 655.2810879705072,
           "collision_steps": 60.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 15,
+          "seed": 1
         },
         {
           "strategy": "sector_lock",
@@ -3411,7 +3947,9 @@
           "path_length": 593.710366081191,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 16,
+          "seed": 0
         },
         {
           "strategy": "sector_lock",
@@ -3421,7 +3959,9 @@
           "path_length": 411.1042376361754,
           "collision_steps": 14.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 17,
+          "seed": 1
         },
         {
           "strategy": "sector_lock",
@@ -3431,7 +3971,9 @@
           "path_length": 536.3076494406225,
           "collision_steps": 29.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 18,
+          "seed": 0
         },
         {
           "strategy": "sector_lock",
@@ -3441,7 +3983,9 @@
           "path_length": 590.6901703671251,
           "collision_steps": 37.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 18,
+          "seed": 1
         },
         {
           "strategy": "sector_lock",
@@ -3451,7 +3995,9 @@
           "path_length": 349.1908547884589,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 19,
+          "seed": 0
         },
         {
           "strategy": "sector_lock",
@@ -3461,7 +4007,9 @@
           "path_length": 459.9104692286452,
           "collision_steps": 28.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 19,
+          "seed": 1
         },
         {
           "strategy": "sector_lock",
@@ -3471,7 +4019,9 @@
           "path_length": 397.8571867459609,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 20,
+          "seed": 0
         },
         {
           "strategy": "sector_lock",
@@ -3481,7 +4031,9 @@
           "path_length": 873.829030786757,
           "collision_steps": 44.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 22,
+          "seed": 1
         },
         {
           "strategy": "sector_lock",
@@ -3491,7 +4043,9 @@
           "path_length": 289.5174199213573,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 23,
+          "seed": 0
         },
         {
           "strategy": "sector_lock",
@@ -3501,7 +4055,9 @@
           "path_length": 604.9668099169297,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 23,
+          "seed": 1
         },
         {
           "strategy": "sector_lock",
@@ -3511,7 +4067,9 @@
           "path_length": 662.3678559190556,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 24,
+          "seed": 1
         },
         {
           "strategy": "sector_lock",
@@ -3521,7 +4079,9 @@
           "path_length": 318.28480737037745,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 25,
+          "seed": 0
         },
         {
           "strategy": "sector_lock",
@@ -3531,7 +4091,9 @@
           "path_length": 410.8153392734557,
           "collision_steps": 10.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 26,
+          "seed": 0
         },
         {
           "strategy": "sector_lock",
@@ -3541,7 +4103,9 @@
           "path_length": 276.0764629757535,
           "collision_steps": 19.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 26,
+          "seed": 1
         },
         {
           "strategy": "sector_lock",
@@ -3551,7 +4115,9 @@
           "path_length": 721.3582458565166,
           "collision_steps": 131.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 28,
+          "seed": 1
         },
         {
           "strategy": "sector_lock",
@@ -3561,7 +4127,9 @@
           "path_length": 780.4604478051466,
           "collision_steps": 74.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 29,
+          "seed": 1
         },
         {
           "strategy": "sector_lock",
@@ -3571,7 +4139,9 @@
           "path_length": 314.5938217633622,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 33,
+          "seed": 0
         },
         {
           "strategy": "sector_lock",
@@ -3581,7 +4151,9 @@
           "path_length": 286.93758138975716,
           "collision_steps": 25.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 33,
+          "seed": 1
         },
         {
           "strategy": "sector_lock",
@@ -3591,7 +4163,9 @@
           "path_length": 397.58996362714726,
           "collision_steps": 19.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 34,
+          "seed": 0
         },
         {
           "strategy": "sector_lock",
@@ -3601,7 +4175,9 @@
           "path_length": 845.6899278445234,
           "collision_steps": 12.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 34,
+          "seed": 1
         },
         {
           "strategy": "sector_lock",
@@ -3611,7 +4187,9 @@
           "path_length": 747.4248220409135,
           "collision_steps": 52.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 38,
+          "seed": 0
         },
         {
           "strategy": "sector_lock",
@@ -3621,7 +4199,9 @@
           "path_length": 800.0452946211747,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 38,
+          "seed": 1
         },
         {
           "strategy": "sector_lock",
@@ -3631,7 +4211,9 @@
           "path_length": 677.115935828998,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 39,
+          "seed": 1
         },
         {
           "strategy": "sector_lock",
@@ -3641,7 +4223,9 @@
           "path_length": 504.0158367561215,
           "collision_steps": 93.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 40,
+          "seed": 0
         },
         {
           "strategy": "sector_lock",
@@ -3651,7 +4235,9 @@
           "path_length": 647.3311269175763,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 40,
+          "seed": 1
         },
         {
           "strategy": "sector_lock",
@@ -3661,7 +4247,9 @@
           "path_length": 731.9023798349139,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 41,
+          "seed": 0
         },
         {
           "strategy": "sector_lock",
@@ -3671,7 +4259,9 @@
           "path_length": 756.7702427339588,
           "collision_steps": 51.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 42,
+          "seed": 0
         },
         {
           "strategy": "sector_lock",
@@ -3681,7 +4271,9 @@
           "path_length": 295.3776145476578,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 43,
+          "seed": 0
         },
         {
           "strategy": "sector_lock",
@@ -3691,7 +4283,9 @@
           "path_length": 912.5853137919582,
           "collision_steps": 71.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 43,
+          "seed": 1
         },
         {
           "strategy": "intercept",
@@ -3701,7 +4295,9 @@
           "path_length": 635.5026521569023,
           "collision_steps": 97.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 0,
+          "seed": 0
         },
         {
           "strategy": "intercept",
@@ -3711,7 +4307,9 @@
           "path_length": 690.0611195737052,
           "collision_steps": 48.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 0,
+          "seed": 1
         },
         {
           "strategy": "intercept",
@@ -3721,7 +4319,9 @@
           "path_length": 544.1383589479489,
           "collision_steps": 16.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 2,
+          "seed": 0
         },
         {
           "strategy": "intercept",
@@ -3731,7 +4331,9 @@
           "path_length": 552.7353547656618,
           "collision_steps": 40.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 2,
+          "seed": 1
         },
         {
           "strategy": "intercept",
@@ -3741,7 +4343,9 @@
           "path_length": 383.90009246661555,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 3,
+          "seed": 0
         },
         {
           "strategy": "intercept",
@@ -3751,7 +4355,9 @@
           "path_length": 707.8514766767229,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 3,
+          "seed": 1
         },
         {
           "strategy": "intercept",
@@ -3761,7 +4367,9 @@
           "path_length": 735.3724189388486,
           "collision_steps": 44.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 4,
+          "seed": 0
         },
         {
           "strategy": "intercept",
@@ -3771,7 +4379,9 @@
           "path_length": 823.8899675655776,
           "collision_steps": 113.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 4,
+          "seed": 1
         },
         {
           "strategy": "intercept",
@@ -3781,7 +4391,9 @@
           "path_length": 392.83955907871893,
           "collision_steps": 20.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 5,
+          "seed": 0
         },
         {
           "strategy": "intercept",
@@ -3791,7 +4403,9 @@
           "path_length": 517.8291726194581,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 5,
+          "seed": 1
         },
         {
           "strategy": "intercept",
@@ -3801,7 +4415,9 @@
           "path_length": 822.1710026833266,
           "collision_steps": 23.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 6,
+          "seed": 0
         },
         {
           "strategy": "intercept",
@@ -3811,7 +4427,9 @@
           "path_length": 828.9550929952977,
           "collision_steps": 12.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 6,
+          "seed": 1
         },
         {
           "strategy": "intercept",
@@ -3821,7 +4439,9 @@
           "path_length": 788.6616406670057,
           "collision_steps": 19.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 7,
+          "seed": 0
         },
         {
           "strategy": "intercept",
@@ -3831,7 +4451,9 @@
           "path_length": 726.7933905274903,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 7,
+          "seed": 1
         },
         {
           "strategy": "intercept",
@@ -3841,7 +4463,9 @@
           "path_length": 558.7866830846765,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 8,
+          "seed": 1
         },
         {
           "strategy": "intercept",
@@ -3851,7 +4475,9 @@
           "path_length": 632.0640347378717,
           "collision_steps": 19.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 9,
+          "seed": 1
         },
         {
           "strategy": "intercept",
@@ -3861,7 +4487,9 @@
           "path_length": 405.21509718707955,
           "collision_steps": 11.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 10,
+          "seed": 0
         },
         {
           "strategy": "intercept",
@@ -3871,7 +4499,9 @@
           "path_length": 288.95540049339684,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 12,
+          "seed": 1
         },
         {
           "strategy": "intercept",
@@ -3881,7 +4511,9 @@
           "path_length": 638.3253572876699,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 13,
+          "seed": 1
         },
         {
           "strategy": "intercept",
@@ -3891,7 +4523,9 @@
           "path_length": 360.7273854778609,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 14,
+          "seed": 0
         },
         {
           "strategy": "intercept",
@@ -3901,7 +4535,9 @@
           "path_length": 606.1769037848276,
           "collision_steps": 67.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 14,
+          "seed": 1
         },
         {
           "strategy": "intercept",
@@ -3911,7 +4547,9 @@
           "path_length": 632.3977366314892,
           "collision_steps": 20.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 15,
+          "seed": 0
         },
         {
           "strategy": "intercept",
@@ -3921,7 +4559,9 @@
           "path_length": 797.9609795056452,
           "collision_steps": 42.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 15,
+          "seed": 1
         },
         {
           "strategy": "intercept",
@@ -3931,7 +4571,9 @@
           "path_length": 437.3160284036125,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 16,
+          "seed": 0
         },
         {
           "strategy": "intercept",
@@ -3941,7 +4583,9 @@
           "path_length": 818.5430731300025,
           "collision_steps": 15.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 16,
+          "seed": 1
         },
         {
           "strategy": "intercept",
@@ -3951,7 +4595,9 @@
           "path_length": 367.9439062353188,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 17,
+          "seed": 1
         },
         {
           "strategy": "intercept",
@@ -3961,7 +4607,9 @@
           "path_length": 599.6467398490881,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 18,
+          "seed": 0
         },
         {
           "strategy": "intercept",
@@ -3971,7 +4619,9 @@
           "path_length": 404.49920306677717,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 19,
+          "seed": 0
         },
         {
           "strategy": "intercept",
@@ -3981,7 +4631,9 @@
           "path_length": 643.5394422778338,
           "collision_steps": 52.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 19,
+          "seed": 1
         },
         {
           "strategy": "intercept",
@@ -3991,7 +4643,9 @@
           "path_length": 274.3101721741006,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 20,
+          "seed": 1
         },
         {
           "strategy": "intercept",
@@ -4001,7 +4655,9 @@
           "path_length": 665.8047469338874,
           "collision_steps": 16.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 21,
+          "seed": 1
         },
         {
           "strategy": "intercept",
@@ -4011,7 +4667,9 @@
           "path_length": 264.0507439171588,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 22,
+          "seed": 0
         },
         {
           "strategy": "intercept",
@@ -4021,7 +4679,9 @@
           "path_length": 642.0947923985997,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 22,
+          "seed": 1
         },
         {
           "strategy": "intercept",
@@ -4031,7 +4691,9 @@
           "path_length": 333.3562252038062,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 23,
+          "seed": 0
         },
         {
           "strategy": "intercept",
@@ -4041,7 +4703,9 @@
           "path_length": 580.0533133415503,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 23,
+          "seed": 1
         },
         {
           "strategy": "intercept",
@@ -4051,7 +4715,9 @@
           "path_length": 381.2574733082735,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 24,
+          "seed": 0
         },
         {
           "strategy": "intercept",
@@ -4061,7 +4727,9 @@
           "path_length": 807.9269273580103,
           "collision_steps": 33.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 25,
+          "seed": 1
         },
         {
           "strategy": "intercept",
@@ -4071,7 +4739,9 @@
           "path_length": 438.5892367436285,
           "collision_steps": 41.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 26,
+          "seed": 0
         },
         {
           "strategy": "intercept",
@@ -4081,7 +4751,9 @@
           "path_length": 603.2441691550108,
           "collision_steps": 26.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 26,
+          "seed": 1
         },
         {
           "strategy": "intercept",
@@ -4091,7 +4763,9 @@
           "path_length": 717.7334117048501,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 27,
+          "seed": 0
         },
         {
           "strategy": "intercept",
@@ -4101,7 +4775,9 @@
           "path_length": 747.2105187275346,
           "collision_steps": 67.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 28,
+          "seed": 1
         },
         {
           "strategy": "intercept",
@@ -4111,7 +4787,9 @@
           "path_length": 607.1387445578987,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 29,
+          "seed": 0
         },
         {
           "strategy": "intercept",
@@ -4121,7 +4799,9 @@
           "path_length": 353.93056648736854,
           "collision_steps": 28.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 29,
+          "seed": 1
         },
         {
           "strategy": "intercept",
@@ -4131,7 +4811,9 @@
           "path_length": 627.5372354687954,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 31,
+          "seed": 0
         },
         {
           "strategy": "intercept",
@@ -4141,7 +4823,9 @@
           "path_length": 774.0991333404226,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 31,
+          "seed": 1
         },
         {
           "strategy": "intercept",
@@ -4151,7 +4835,9 @@
           "path_length": 642.5730187183407,
           "collision_steps": 49.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 32,
+          "seed": 0
         },
         {
           "strategy": "intercept",
@@ -4161,7 +4847,9 @@
           "path_length": 684.7523769681625,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 33,
+          "seed": 0
         },
         {
           "strategy": "intercept",
@@ -4171,7 +4859,9 @@
           "path_length": 715.6285445996817,
           "collision_steps": 13.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 33,
+          "seed": 1
         },
         {
           "strategy": "intercept",
@@ -4181,7 +4871,9 @@
           "path_length": 598.4774102563725,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 34,
+          "seed": 0
         },
         {
           "strategy": "intercept",
@@ -4191,7 +4883,9 @@
           "path_length": 560.8845400925509,
           "collision_steps": 12.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 34,
+          "seed": 1
         },
         {
           "strategy": "intercept",
@@ -4201,7 +4895,9 @@
           "path_length": 554.6200623886963,
           "collision_steps": 31.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 35,
+          "seed": 0
         },
         {
           "strategy": "intercept",
@@ -4211,7 +4907,9 @@
           "path_length": 721.51209859737,
           "collision_steps": 48.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 35,
+          "seed": 1
         },
         {
           "strategy": "intercept",
@@ -4221,7 +4919,9 @@
           "path_length": 508.62182260567573,
           "collision_steps": 34.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 36,
+          "seed": 0
         },
         {
           "strategy": "intercept",
@@ -4231,7 +4931,9 @@
           "path_length": 624.6317910650134,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 36,
+          "seed": 1
         },
         {
           "strategy": "intercept",
@@ -4241,7 +4943,9 @@
           "path_length": 675.6283430657686,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 37,
+          "seed": 0
         },
         {
           "strategy": "intercept",
@@ -4251,7 +4955,9 @@
           "path_length": 729.7748118865833,
           "collision_steps": 15.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 38,
+          "seed": 0
         },
         {
           "strategy": "intercept",
@@ -4261,7 +4967,9 @@
           "path_length": 558.9522236763748,
           "collision_steps": 20.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 39,
+          "seed": 1
         },
         {
           "strategy": "intercept",
@@ -4271,7 +4979,9 @@
           "path_length": 717.9522713425205,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 40,
+          "seed": 1
         },
         {
           "strategy": "intercept",
@@ -4281,7 +4991,9 @@
           "path_length": 756.0378083634504,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 41,
+          "seed": 0
         },
         {
           "strategy": "intercept",
@@ -4291,7 +5003,9 @@
           "path_length": 389.332064563936,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 41,
+          "seed": 1
         },
         {
           "strategy": "intercept",
@@ -4301,7 +5015,9 @@
           "path_length": 357.90577032016,
           "collision_steps": 18.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 42,
+          "seed": 0
         },
         {
           "strategy": "intercept",
@@ -4311,7 +5027,9 @@
           "path_length": 614.611407620783,
           "collision_steps": 39.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 42,
+          "seed": 1
         },
         {
           "strategy": "intercept",
@@ -4321,7 +5039,9 @@
           "path_length": 530.4992637840475,
           "collision_steps": 14.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 43,
+          "seed": 0
         },
         {
           "strategy": "intercept",
@@ -4331,7 +5051,9 @@
           "path_length": 404.1394435369485,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 43,
+          "seed": 1
         },
         {
           "strategy": "intercept",
@@ -4341,7 +5063,9 @@
           "path_length": 679.7254077658012,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 44,
+          "seed": 0
         },
         {
           "strategy": "intercept",
@@ -4351,7 +5075,9 @@
           "path_length": 625.8349556007764,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 44,
+          "seed": 1
         },
         {
           "strategy": "wide_spread",
@@ -4361,7 +5087,9 @@
           "path_length": 507.5631462731773,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 0,
+          "seed": 0
         },
         {
           "strategy": "wide_spread",
@@ -4371,7 +5099,9 @@
           "path_length": 520.0587763212322,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 0,
+          "seed": 1
         },
         {
           "strategy": "wide_spread",
@@ -4381,7 +5111,9 @@
           "path_length": 672.1067183936681,
           "collision_steps": 18.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 1,
+          "seed": 1
         },
         {
           "strategy": "wide_spread",
@@ -4391,7 +5123,9 @@
           "path_length": 553.6963207079388,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 2,
+          "seed": 1
         },
         {
           "strategy": "wide_spread",
@@ -4401,7 +5135,9 @@
           "path_length": 475.25957294441184,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 8,
+          "seed": 1
         },
         {
           "strategy": "wide_spread",
@@ -4411,7 +5147,9 @@
           "path_length": 583.3245362743789,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 9,
+          "seed": 0
         },
         {
           "strategy": "wide_spread",
@@ -4421,7 +5159,9 @@
           "path_length": 450.63395967982245,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 9,
+          "seed": 1
         },
         {
           "strategy": "wide_spread",
@@ -4431,7 +5171,9 @@
           "path_length": 648.0685171973305,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 12,
+          "seed": 1
         },
         {
           "strategy": "wide_spread",
@@ -4441,7 +5183,9 @@
           "path_length": 709.7289955587805,
           "collision_steps": 9.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 18,
+          "seed": 0
         },
         {
           "strategy": "wide_spread",
@@ -4451,7 +5195,9 @@
           "path_length": 362.90920666290185,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 18,
+          "seed": 1
         },
         {
           "strategy": "wide_spread",
@@ -4461,7 +5207,9 @@
           "path_length": 431.3318519245513,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 21,
+          "seed": 1
         },
         {
           "strategy": "wide_spread",
@@ -4471,7 +5219,9 @@
           "path_length": 427.23358759770116,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 22,
+          "seed": 0
         },
         {
           "strategy": "wide_spread",
@@ -4481,7 +5231,9 @@
           "path_length": 573.3958981242696,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 22,
+          "seed": 1
         },
         {
           "strategy": "wide_spread",
@@ -4491,7 +5243,9 @@
           "path_length": 721.0747302676048,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 23,
+          "seed": 0
         },
         {
           "strategy": "wide_spread",
@@ -4501,7 +5255,9 @@
           "path_length": 395.2904243165937,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 23,
+          "seed": 1
         },
         {
           "strategy": "wide_spread",
@@ -4511,7 +5267,9 @@
           "path_length": 583.8303386273454,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 24,
+          "seed": 1
         },
         {
           "strategy": "wide_spread",
@@ -4521,7 +5279,9 @@
           "path_length": 369.5505518766851,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 25,
+          "seed": 0
         },
         {
           "strategy": "wide_spread",
@@ -4531,7 +5291,9 @@
           "path_length": 426.66757501928424,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 25,
+          "seed": 1
         },
         {
           "strategy": "wide_spread",
@@ -4541,7 +5303,9 @@
           "path_length": 656.0999444009898,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 26,
+          "seed": 0
         },
         {
           "strategy": "wide_spread",
@@ -4551,7 +5315,9 @@
           "path_length": 556.1251006781645,
           "collision_steps": 91.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 26,
+          "seed": 1
         },
         {
           "strategy": "wide_spread",
@@ -4561,7 +5327,9 @@
           "path_length": 469.04698126647804,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 27,
+          "seed": 0
         },
         {
           "strategy": "wide_spread",
@@ -4571,7 +5339,9 @@
           "path_length": 332.9937769170021,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 28,
+          "seed": 0
         },
         {
           "strategy": "wide_spread",
@@ -4581,7 +5351,9 @@
           "path_length": 401.56388962984573,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 28,
+          "seed": 1
         },
         {
           "strategy": "wide_spread",
@@ -4591,7 +5363,9 @@
           "path_length": 376.8277159035831,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 29,
+          "seed": 1
         },
         {
           "strategy": "wide_spread",
@@ -4601,7 +5375,9 @@
           "path_length": 550.7821599737829,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 33,
+          "seed": 1
         },
         {
           "strategy": "wide_spread",
@@ -4611,7 +5387,9 @@
           "path_length": 589.344427362234,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 37,
+          "seed": 0
         },
         {
           "strategy": "wide_spread",
@@ -4621,7 +5399,9 @@
           "path_length": 573.9124546942289,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 37,
+          "seed": 1
         },
         {
           "strategy": "wide_spread",
@@ -4631,7 +5411,9 @@
           "path_length": 317.7621169803715,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 38,
+          "seed": 0
         },
         {
           "strategy": "wide_spread",
@@ -4641,7 +5423,9 @@
           "path_length": 419.47773542117443,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 38,
+          "seed": 1
         },
         {
           "strategy": "wide_spread",
@@ -4651,7 +5435,9 @@
           "path_length": 371.3973536844167,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 40,
+          "seed": 0
         },
         {
           "strategy": "wide_spread",
@@ -4661,7 +5447,9 @@
           "path_length": 319.4623903861368,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 40,
+          "seed": 1
         },
         {
           "strategy": "wide_spread",
@@ -4671,7 +5459,9 @@
           "path_length": 437.6448390494106,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 41,
+          "seed": 1
         },
         {
           "strategy": "wide_spread",
@@ -4681,7 +5471,9 @@
           "path_length": 501.5631538897055,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 43,
+          "seed": 0
         },
         {
           "strategy": "wide_spread",
@@ -4691,7 +5483,9 @@
           "path_length": 386.7003615372462,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 43,
+          "seed": 1
         },
         {
           "strategy": "wide_spread",
@@ -4701,7 +5495,9 @@
           "path_length": 450.1277457246012,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 44,
+          "seed": 0
         }
       ],
       "n_samples": 360
@@ -5060,7 +5856,9 @@
           "path_length": 290.80147525773293,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 2,
+          "seed": 0
         },
         {
           "strategy": "apf",
@@ -5070,7 +5868,9 @@
           "path_length": 831.6889995869408,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 2,
+          "seed": 1
         },
         {
           "strategy": "apf",
@@ -5080,7 +5880,9 @@
           "path_length": 417.2257947615489,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 3,
+          "seed": 0
         },
         {
           "strategy": "apf",
@@ -5090,7 +5892,9 @@
           "path_length": 395.13294825905615,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 11,
+          "seed": 0
         },
         {
           "strategy": "apf",
@@ -5100,7 +5904,9 @@
           "path_length": 887.2936162027864,
           "collision_steps": 56.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 12,
+          "seed": 1
         },
         {
           "strategy": "apf",
@@ -5110,7 +5916,9 @@
           "path_length": 810.0659162412,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 17,
+          "seed": 0
         },
         {
           "strategy": "apf",
@@ -5120,7 +5928,9 @@
           "path_length": 311.11485131723026,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 17,
+          "seed": 1
         },
         {
           "strategy": "apf",
@@ -5130,7 +5940,9 @@
           "path_length": 428.72008256420565,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 20,
+          "seed": 0
         },
         {
           "strategy": "apf",
@@ -5140,7 +5952,9 @@
           "path_length": 390.8698420246878,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 22,
+          "seed": 0
         },
         {
           "strategy": "apf",
@@ -5150,7 +5964,9 @@
           "path_length": 369.89675764546575,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 22,
+          "seed": 1
         },
         {
           "strategy": "apf",
@@ -5160,7 +5976,9 @@
           "path_length": 305.68966430873803,
           "collision_steps": 21.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 23,
+          "seed": 0
         },
         {
           "strategy": "apf",
@@ -5170,7 +5988,9 @@
           "path_length": 728.8659588841712,
           "collision_steps": 23.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 23,
+          "seed": 1
         },
         {
           "strategy": "apf",
@@ -5180,7 +6000,9 @@
           "path_length": 313.60495456930175,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 29,
+          "seed": 0
         },
         {
           "strategy": "apf",
@@ -5190,7 +6012,9 @@
           "path_length": 748.2493022084639,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 29,
+          "seed": 1
         },
         {
           "strategy": "apf",
@@ -5200,7 +6024,9 @@
           "path_length": 355.22562148451294,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 31,
+          "seed": 0
         },
         {
           "strategy": "apf",
@@ -5210,7 +6036,9 @@
           "path_length": 475.3077301185023,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 33,
+          "seed": 0
         },
         {
           "strategy": "apf",
@@ -5220,7 +6048,9 @@
           "path_length": 847.6271109815686,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 33,
+          "seed": 1
         },
         {
           "strategy": "apf",
@@ -5230,7 +6060,9 @@
           "path_length": 386.6432111023509,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 34,
+          "seed": 0
         },
         {
           "strategy": "apf",
@@ -5240,7 +6072,9 @@
           "path_length": 850.1198483619747,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 35,
+          "seed": 1
         },
         {
           "strategy": "apf",
@@ -5250,7 +6084,9 @@
           "path_length": 378.28141217129473,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 39,
+          "seed": 0
         },
         {
           "strategy": "apf",
@@ -5260,7 +6096,9 @@
           "path_length": 409.01918560008204,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 39,
+          "seed": 1
         },
         {
           "strategy": "apf",
@@ -5270,7 +6108,9 @@
           "path_length": 648.1092658405743,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 40,
+          "seed": 0
         },
         {
           "strategy": "sector_lock",
@@ -5280,7 +6120,9 @@
           "path_length": 419.73433624891277,
           "collision_steps": 19.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 0,
+          "seed": 1
         },
         {
           "strategy": "sector_lock",
@@ -5290,7 +6132,9 @@
           "path_length": 420.77336044680914,
           "collision_steps": 17.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 3,
+          "seed": 0
         },
         {
           "strategy": "sector_lock",
@@ -5300,7 +6144,9 @@
           "path_length": 870.7909754438965,
           "collision_steps": 56.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 5,
+          "seed": 1
         },
         {
           "strategy": "sector_lock",
@@ -5310,7 +6156,9 @@
           "path_length": 289.0863813539072,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 6,
+          "seed": 0
         },
         {
           "strategy": "sector_lock",
@@ -5320,7 +6168,9 @@
           "path_length": 308.98220700292,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 6,
+          "seed": 1
         },
         {
           "strategy": "sector_lock",
@@ -5330,7 +6180,9 @@
           "path_length": 621.2044611026253,
           "collision_steps": 16.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 10,
+          "seed": 0
         },
         {
           "strategy": "sector_lock",
@@ -5340,7 +6192,9 @@
           "path_length": 704.2054242032469,
           "collision_steps": 19.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 10,
+          "seed": 1
         },
         {
           "strategy": "sector_lock",
@@ -5350,7 +6204,9 @@
           "path_length": 390.31443124274983,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 11,
+          "seed": 0
         },
         {
           "strategy": "sector_lock",
@@ -5360,7 +6216,9 @@
           "path_length": 308.0535272925001,
           "collision_steps": 25.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 11,
+          "seed": 1
         },
         {
           "strategy": "sector_lock",
@@ -5370,7 +6228,9 @@
           "path_length": 734.2946284463909,
           "collision_steps": 80.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 12,
+          "seed": 0
         },
         {
           "strategy": "sector_lock",
@@ -5380,7 +6240,9 @@
           "path_length": 732.1538516361613,
           "collision_steps": 35.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 12,
+          "seed": 1
         },
         {
           "strategy": "sector_lock",
@@ -5390,7 +6252,9 @@
           "path_length": 466.1392233224388,
           "collision_steps": 15.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 13,
+          "seed": 0
         },
         {
           "strategy": "sector_lock",
@@ -5400,7 +6264,9 @@
           "path_length": 691.1695394109174,
           "collision_steps": 9.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 14,
+          "seed": 1
         },
         {
           "strategy": "sector_lock",
@@ -5410,7 +6276,9 @@
           "path_length": 297.3565038697378,
           "collision_steps": 38.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 19,
+          "seed": 1
         },
         {
           "strategy": "sector_lock",
@@ -5420,7 +6288,9 @@
           "path_length": 262.5735914364917,
           "collision_steps": 12.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 20,
+          "seed": 0
         },
         {
           "strategy": "sector_lock",
@@ -5430,7 +6300,9 @@
           "path_length": 451.4475441053494,
           "collision_steps": 26.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 22,
+          "seed": 0
         },
         {
           "strategy": "sector_lock",
@@ -5440,7 +6312,9 @@
           "path_length": 476.87695276763526,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 23,
+          "seed": 0
         },
         {
           "strategy": "sector_lock",
@@ -5450,7 +6324,9 @@
           "path_length": 616.9109325518183,
           "collision_steps": 33.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 25,
+          "seed": 0
         },
         {
           "strategy": "sector_lock",
@@ -5460,7 +6336,9 @@
           "path_length": 265.0119823324349,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 25,
+          "seed": 1
         },
         {
           "strategy": "sector_lock",
@@ -5470,7 +6348,9 @@
           "path_length": 858.2741575970873,
           "collision_steps": 7.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 26,
+          "seed": 0
         },
         {
           "strategy": "sector_lock",
@@ -5480,7 +6360,9 @@
           "path_length": 752.7622013905263,
           "collision_steps": 14.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 34,
+          "seed": 1
         },
         {
           "strategy": "sector_lock",
@@ -5490,7 +6372,9 @@
           "path_length": 212.07052980200942,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 37,
+          "seed": 0
         },
         {
           "strategy": "sector_lock",
@@ -5500,7 +6384,9 @@
           "path_length": 817.1423239509805,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 37,
+          "seed": 1
         },
         {
           "strategy": "sector_lock",
@@ -5510,7 +6396,9 @@
           "path_length": 479.9295569547701,
           "collision_steps": 85.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 38,
+          "seed": 0
         },
         {
           "strategy": "sector_lock",
@@ -5520,7 +6408,9 @@
           "path_length": 681.1037258466094,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 39,
+          "seed": 0
         },
         {
           "strategy": "intercept",
@@ -5530,7 +6420,9 @@
           "path_length": 238.60164062485313,
           "collision_steps": 23.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 0,
+          "seed": 0
         },
         {
           "strategy": "intercept",
@@ -5540,7 +6432,9 @@
           "path_length": 186.75505580452577,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 0,
+          "seed": 1
         },
         {
           "strategy": "intercept",
@@ -5550,7 +6444,9 @@
           "path_length": 282.1333889615331,
           "collision_steps": 11.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 1,
+          "seed": 0
         },
         {
           "strategy": "intercept",
@@ -5560,7 +6456,9 @@
           "path_length": 216.96141369144684,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 1,
+          "seed": 1
         },
         {
           "strategy": "intercept",
@@ -5570,7 +6468,9 @@
           "path_length": 244.08810288853934,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 2,
+          "seed": 0
         },
         {
           "strategy": "intercept",
@@ -5580,7 +6480,9 @@
           "path_length": 179.1409602035929,
           "collision_steps": 14.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 2,
+          "seed": 1
         },
         {
           "strategy": "intercept",
@@ -5590,7 +6492,9 @@
           "path_length": 765.2568063839824,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 3,
+          "seed": 0
         },
         {
           "strategy": "intercept",
@@ -5600,7 +6504,9 @@
           "path_length": 454.9755233329853,
           "collision_steps": 83.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 4,
+          "seed": 0
         },
         {
           "strategy": "intercept",
@@ -5610,7 +6516,9 @@
           "path_length": 223.8802161108377,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 4,
+          "seed": 1
         },
         {
           "strategy": "intercept",
@@ -5620,7 +6528,9 @@
           "path_length": 357.4004371942526,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 5,
+          "seed": 0
         },
         {
           "strategy": "intercept",
@@ -5630,7 +6540,9 @@
           "path_length": 173.9681772301629,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 5,
+          "seed": 1
         },
         {
           "strategy": "intercept",
@@ -5640,7 +6552,9 @@
           "path_length": 214.76768595075447,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 6,
+          "seed": 0
         },
         {
           "strategy": "intercept",
@@ -5650,7 +6564,9 @@
           "path_length": 228.14237580633653,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 6,
+          "seed": 1
         },
         {
           "strategy": "intercept",
@@ -5660,7 +6576,9 @@
           "path_length": 308.48351193864255,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 7,
+          "seed": 0
         },
         {
           "strategy": "intercept",
@@ -5670,7 +6588,9 @@
           "path_length": 269.45041481201764,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 7,
+          "seed": 1
         },
         {
           "strategy": "intercept",
@@ -5680,7 +6600,9 @@
           "path_length": 164.22376345564504,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 8,
+          "seed": 0
         },
         {
           "strategy": "intercept",
@@ -5690,7 +6612,9 @@
           "path_length": 202.40981060616346,
           "collision_steps": 14.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 8,
+          "seed": 1
         },
         {
           "strategy": "intercept",
@@ -5700,7 +6624,9 @@
           "path_length": 154.51132682186216,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 9,
+          "seed": 0
         },
         {
           "strategy": "intercept",
@@ -5710,7 +6636,9 @@
           "path_length": 158.08608076993107,
           "collision_steps": 17.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 9,
+          "seed": 1
         },
         {
           "strategy": "intercept",
@@ -5720,7 +6648,9 @@
           "path_length": 193.26170807725475,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 10,
+          "seed": 0
         },
         {
           "strategy": "intercept",
@@ -5730,7 +6660,9 @@
           "path_length": 291.6980149289502,
           "collision_steps": 10.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 10,
+          "seed": 1
         },
         {
           "strategy": "intercept",
@@ -5740,7 +6672,9 @@
           "path_length": 158.47529098218925,
           "collision_steps": 10.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 11,
+          "seed": 0
         },
         {
           "strategy": "intercept",
@@ -5750,7 +6684,9 @@
           "path_length": 144.44609299776602,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 11,
+          "seed": 1
         },
         {
           "strategy": "intercept",
@@ -5760,7 +6696,9 @@
           "path_length": 390.7412582887986,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 12,
+          "seed": 0
         },
         {
           "strategy": "intercept",
@@ -5770,7 +6708,9 @@
           "path_length": 237.2885653589652,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 13,
+          "seed": 1
         },
         {
           "strategy": "intercept",
@@ -5780,7 +6720,9 @@
           "path_length": 751.1429996960693,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 14,
+          "seed": 0
         },
         {
           "strategy": "intercept",
@@ -5790,7 +6732,9 @@
           "path_length": 284.0129659534713,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 14,
+          "seed": 1
         },
         {
           "strategy": "intercept",
@@ -5800,7 +6744,9 @@
           "path_length": 321.09385865407233,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 15,
+          "seed": 0
         },
         {
           "strategy": "intercept",
@@ -5810,7 +6756,9 @@
           "path_length": 189.51657702591777,
           "collision_steps": 9.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 15,
+          "seed": 1
         },
         {
           "strategy": "intercept",
@@ -5820,7 +6768,9 @@
           "path_length": 344.317189006299,
           "collision_steps": 35.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 16,
+          "seed": 0
         },
         {
           "strategy": "intercept",
@@ -5830,7 +6780,9 @@
           "path_length": 201.4179146212795,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 16,
+          "seed": 1
         },
         {
           "strategy": "intercept",
@@ -5840,7 +6792,9 @@
           "path_length": 268.51070854559947,
           "collision_steps": 12.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 17,
+          "seed": 0
         },
         {
           "strategy": "intercept",
@@ -5850,7 +6804,9 @@
           "path_length": 267.5106232388427,
           "collision_steps": 18.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 17,
+          "seed": 1
         },
         {
           "strategy": "intercept",
@@ -5860,7 +6816,9 @@
           "path_length": 314.6962635454505,
           "collision_steps": 18.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 18,
+          "seed": 0
         },
         {
           "strategy": "intercept",
@@ -5870,7 +6828,9 @@
           "path_length": 263.35394260823557,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 18,
+          "seed": 1
         },
         {
           "strategy": "intercept",
@@ -5880,7 +6840,9 @@
           "path_length": 481.8160006498445,
           "collision_steps": 14.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 19,
+          "seed": 0
         },
         {
           "strategy": "intercept",
@@ -5890,7 +6852,9 @@
           "path_length": 261.909315940386,
           "collision_steps": 28.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 19,
+          "seed": 1
         },
         {
           "strategy": "intercept",
@@ -5900,7 +6864,9 @@
           "path_length": 279.76138344289933,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 20,
+          "seed": 0
         },
         {
           "strategy": "intercept",
@@ -5910,7 +6876,9 @@
           "path_length": 372.6162062512842,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 20,
+          "seed": 1
         },
         {
           "strategy": "intercept",
@@ -5920,7 +6888,9 @@
           "path_length": 259.74257935835766,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 21,
+          "seed": 0
         },
         {
           "strategy": "intercept",
@@ -5930,7 +6900,9 @@
           "path_length": 414.05823595110206,
           "collision_steps": 69.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 21,
+          "seed": 1
         },
         {
           "strategy": "intercept",
@@ -5940,7 +6912,9 @@
           "path_length": 189.44407135235582,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 22,
+          "seed": 0
         },
         {
           "strategy": "intercept",
@@ -5950,7 +6924,9 @@
           "path_length": 179.87375047884362,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 22,
+          "seed": 1
         },
         {
           "strategy": "intercept",
@@ -5960,7 +6936,9 @@
           "path_length": 157.64783849605365,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 23,
+          "seed": 0
         },
         {
           "strategy": "intercept",
@@ -5970,7 +6948,9 @@
           "path_length": 268.49987094855913,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 23,
+          "seed": 1
         },
         {
           "strategy": "intercept",
@@ -5980,7 +6960,9 @@
           "path_length": 278.16562566554046,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 24,
+          "seed": 0
         },
         {
           "strategy": "intercept",
@@ -5990,7 +6972,9 @@
           "path_length": 218.5963959476455,
           "collision_steps": 7.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 24,
+          "seed": 1
         },
         {
           "strategy": "intercept",
@@ -6000,7 +6984,9 @@
           "path_length": 174.08937165905883,
           "collision_steps": 22.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 25,
+          "seed": 0
         },
         {
           "strategy": "intercept",
@@ -6010,7 +6996,9 @@
           "path_length": 240.1932309451688,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 26,
+          "seed": 0
         },
         {
           "strategy": "intercept",
@@ -6020,7 +7008,9 @@
           "path_length": 262.35385080601776,
           "collision_steps": 20.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 26,
+          "seed": 1
         },
         {
           "strategy": "intercept",
@@ -6030,7 +7020,9 @@
           "path_length": 334.3780519197012,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 27,
+          "seed": 0
         },
         {
           "strategy": "intercept",
@@ -6040,7 +7032,9 @@
           "path_length": 225.38298901390212,
           "collision_steps": 24.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 27,
+          "seed": 1
         },
         {
           "strategy": "intercept",
@@ -6050,7 +7044,9 @@
           "path_length": 247.5443459356991,
           "collision_steps": 9.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 28,
+          "seed": 1
         },
         {
           "strategy": "intercept",
@@ -6060,7 +7056,9 @@
           "path_length": 416.31716623991736,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 29,
+          "seed": 0
         },
         {
           "strategy": "intercept",
@@ -6070,7 +7068,9 @@
           "path_length": 198.13145398800984,
           "collision_steps": 10.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 29,
+          "seed": 1
         },
         {
           "strategy": "intercept",
@@ -6080,7 +7080,9 @@
           "path_length": 190.47921642035215,
           "collision_steps": 21.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 30,
+          "seed": 0
         },
         {
           "strategy": "intercept",
@@ -6090,7 +7092,9 @@
           "path_length": 174.95705933098327,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 30,
+          "seed": 1
         },
         {
           "strategy": "intercept",
@@ -6100,7 +7104,9 @@
           "path_length": 282.3097493850097,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 31,
+          "seed": 1
         },
         {
           "strategy": "intercept",
@@ -6110,7 +7116,9 @@
           "path_length": 398.6328692578804,
           "collision_steps": 19.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 32,
+          "seed": 0
         },
         {
           "strategy": "intercept",
@@ -6120,7 +7128,9 @@
           "path_length": 190.70982319001342,
           "collision_steps": 26.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 32,
+          "seed": 1
         },
         {
           "strategy": "intercept",
@@ -6130,7 +7140,9 @@
           "path_length": 756.9768162447358,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 33,
+          "seed": 0
         },
         {
           "strategy": "intercept",
@@ -6140,7 +7152,9 @@
           "path_length": 278.6455084820672,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 33,
+          "seed": 1
         },
         {
           "strategy": "intercept",
@@ -6150,7 +7164,9 @@
           "path_length": 171.6994828388056,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 34,
+          "seed": 0
         },
         {
           "strategy": "intercept",
@@ -6160,7 +7176,9 @@
           "path_length": 689.4274990096175,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 34,
+          "seed": 1
         },
         {
           "strategy": "intercept",
@@ -6170,7 +7188,9 @@
           "path_length": 271.4537370425398,
           "collision_steps": 8.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 35,
+          "seed": 0
         },
         {
           "strategy": "intercept",
@@ -6180,7 +7200,9 @@
           "path_length": 244.25396901294476,
           "collision_steps": 26.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 35,
+          "seed": 1
         },
         {
           "strategy": "intercept",
@@ -6190,7 +7212,9 @@
           "path_length": 244.54436008249957,
           "collision_steps": 13.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 36,
+          "seed": 0
         },
         {
           "strategy": "intercept",
@@ -6200,7 +7224,9 @@
           "path_length": 205.80574974356753,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 36,
+          "seed": 1
         },
         {
           "strategy": "intercept",
@@ -6210,7 +7236,9 @@
           "path_length": 310.06094378981123,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 37,
+          "seed": 0
         },
         {
           "strategy": "intercept",
@@ -6220,7 +7248,9 @@
           "path_length": 237.6107178033353,
           "collision_steps": 11.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 37,
+          "seed": 1
         },
         {
           "strategy": "intercept",
@@ -6230,7 +7260,9 @@
           "path_length": 214.89028691589604,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 38,
+          "seed": 0
         },
         {
           "strategy": "intercept",
@@ -6240,7 +7272,9 @@
           "path_length": 195.86469354950833,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 38,
+          "seed": 1
         },
         {
           "strategy": "intercept",
@@ -6250,7 +7284,9 @@
           "path_length": 210.31306413279086,
           "collision_steps": 7.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 39,
+          "seed": 0
         },
         {
           "strategy": "intercept",
@@ -6260,7 +7296,9 @@
           "path_length": 214.71512734544527,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 39,
+          "seed": 1
         },
         {
           "strategy": "intercept",
@@ -6270,7 +7308,9 @@
           "path_length": 662.1789090751466,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 40,
+          "seed": 0
         },
         {
           "strategy": "intercept",
@@ -6280,7 +7320,9 @@
           "path_length": 283.630131503713,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 40,
+          "seed": 1
         },
         {
           "strategy": "intercept",
@@ -6290,7 +7332,9 @@
           "path_length": 202.24399105359444,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 41,
+          "seed": 0
         },
         {
           "strategy": "intercept",
@@ -6300,7 +7344,9 @@
           "path_length": 191.64616697640787,
           "collision_steps": 6.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 41,
+          "seed": 1
         },
         {
           "strategy": "intercept",
@@ -6310,7 +7356,9 @@
           "path_length": 331.98866852408,
           "collision_steps": 15.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 42,
+          "seed": 0
         },
         {
           "strategy": "intercept",
@@ -6320,7 +7368,9 @@
           "path_length": 175.44694534437687,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 42,
+          "seed": 1
         },
         {
           "strategy": "intercept",
@@ -6330,7 +7380,9 @@
           "path_length": 213.65044585954797,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 43,
+          "seed": 0
         },
         {
           "strategy": "intercept",
@@ -6340,7 +7392,9 @@
           "path_length": 241.70790031115783,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 43,
+          "seed": 1
         },
         {
           "strategy": "intercept",
@@ -6350,7 +7404,9 @@
           "path_length": 162.83829799701797,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 44,
+          "seed": 0
         },
         {
           "strategy": "intercept",
@@ -6360,7 +7416,9 @@
           "path_length": 901.4619941606544,
           "collision_steps": 49.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 44,
+          "seed": 1
         },
         {
           "strategy": "wide_spread",
@@ -6370,7 +7428,9 @@
           "path_length": 365.37224827810604,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 0,
+          "seed": 0
         },
         {
           "strategy": "wide_spread",
@@ -6380,7 +7440,9 @@
           "path_length": 605.3750768635812,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 0,
+          "seed": 1
         },
         {
           "strategy": "wide_spread",
@@ -6390,7 +7452,9 @@
           "path_length": 209.24264081497623,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 10,
+          "seed": 0
         },
         {
           "strategy": "wide_spread",
@@ -6400,7 +7464,9 @@
           "path_length": 249.61270478370267,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 10,
+          "seed": 1
         },
         {
           "strategy": "wide_spread",
@@ -6410,7 +7476,9 @@
           "path_length": 256.538482213458,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 16,
+          "seed": 0
         },
         {
           "strategy": "wide_spread",
@@ -6420,7 +7488,9 @@
           "path_length": 330.85208998256496,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 16,
+          "seed": 1
         },
         {
           "strategy": "wide_spread",
@@ -6430,7 +7500,9 @@
           "path_length": 747.0663637811884,
           "collision_steps": 19.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 19,
+          "seed": 0
         },
         {
           "strategy": "wide_spread",
@@ -6440,7 +7512,9 @@
           "path_length": 290.06642673448846,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 20,
+          "seed": 0
         },
         {
           "strategy": "wide_spread",
@@ -6450,7 +7524,9 @@
           "path_length": 299.0235250963365,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 20,
+          "seed": 1
         },
         {
           "strategy": "wide_spread",
@@ -6460,7 +7536,9 @@
           "path_length": 190.94023083903048,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 22,
+          "seed": 0
         },
         {
           "strategy": "wide_spread",
@@ -6470,7 +7548,9 @@
           "path_length": 270.18472787055543,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 22,
+          "seed": 1
         },
         {
           "strategy": "wide_spread",
@@ -6480,7 +7560,9 @@
           "path_length": 855.313648609643,
           "collision_steps": 29.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 29,
+          "seed": 0
         },
         {
           "strategy": "wide_spread",
@@ -6490,7 +7572,9 @@
           "path_length": 306.8428498119041,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 32,
+          "seed": 0
         },
         {
           "strategy": "wide_spread",
@@ -6500,7 +7584,9 @@
           "path_length": 278.81640391358894,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 32,
+          "seed": 1
         },
         {
           "strategy": "wide_spread",
@@ -6510,7 +7596,9 @@
           "path_length": 220.6664619804359,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 37,
+          "seed": 0
         },
         {
           "strategy": "wide_spread",
@@ -6520,7 +7608,9 @@
           "path_length": 425.78563224465086,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 37,
+          "seed": 1
         },
         {
           "strategy": "wide_spread",
@@ -6530,7 +7620,9 @@
           "path_length": 430.0394663442767,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 38,
+          "seed": 0
         },
         {
           "strategy": "wide_spread",
@@ -6540,7 +7632,9 @@
           "path_length": 292.20184896230495,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 40,
+          "seed": 0
         },
         {
           "strategy": "wide_spread",
@@ -6550,7 +7644,9 @@
           "path_length": 182.63687086743545,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 41,
+          "seed": 0
         },
         {
           "strategy": "wide_spread",
@@ -6560,7 +7656,9 @@
           "path_length": 359.2269603913246,
           "collision_steps": 0.0,
           "thrust_peak": 0.0,
-          "turn_time": 0.0
+          "turn_time": 0.0,
+          "param_idx": 41,
+          "seed": 1
         }
       ],
       "n_samples": 360

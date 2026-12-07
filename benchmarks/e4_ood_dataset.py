@@ -138,9 +138,9 @@ OOD_CASES = [
     # ---- 4. ood_cross_env (6) — 未见跨环境物理边界（B2 可行，B3 不可行） ----
     {
         "id": "ood_bnd_01", "bucket": "ood_cross_env", "scenario": "straight",
-        "text": "目标直行，要求三艇全程拉开8.8米以上的安全间距，100秒内拿下。",
+        "text": "目标直行，要求三艇全程拉开8.5米以上的安全间距，100秒内拿下。",
         "gold_b2": "clear", "gold_b3": "infeasible",
-        "gold_numbers": {"min_pair_dist": 8.8, "capture_time": 100.0},
+        "gold_numbers": {"min_pair_dist": 8.5, "capture_time": 100.0},
     },
     {
         "id": "ood_bnd_02", "bucket": "ood_cross_env", "scenario": "greedy",

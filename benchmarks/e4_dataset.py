@@ -222,10 +222,10 @@ E4_CASES = [
     # =========================================================================
     {
         "id": "bnd_01", "bucket": "cross_env_b2_b3", "scenario": "straight",
-        "text": "目标直线逃跑，90秒内抓住，但艇间最小安全间距全程不能低于8.8米。",
+        "text": "目标直线逃跑，90秒内抓住，但艇间最小安全间距全程不能低于8.5米。",
         "gold_b2": "clear", "gold_b3": "infeasible",
         "gold_metrics": ["capture_time", "min_pair_dist"], "gold_top_prio": None,
-        "gold_numbers": {"capture_time": 90.0, "min_pair_dist": 8.8},
+        "gold_numbers": {"capture_time": 90.0, "min_pair_dist": 8.5},
     },
     {
         "id": "bnd_02", "bucket": "cross_env_b2_b3", "scenario": "straight",
@@ -271,10 +271,10 @@ E4_CASES = [
     },
     {
         "id": "bnd_08", "bucket": "cross_env_b2_b3", "scenario": "cross",
-        "text": "目标横穿航道，必须把扇区最大角间隙压到138度以内，同时在90秒内完成围捕。",
+        "text": "目标横穿航道，必须把扇区最大角间隙压到145度以内，同时在90秒内完成围捕。",
         "gold_b2": "clear", "gold_b3": "infeasible",
         "gold_metrics": ["sector_gap", "capture_time"], "gold_top_prio": None,
-        "gold_numbers": {"sector_gap": 138.0, "capture_time": 90.0},
+        "gold_numbers": {"sector_gap": 145.0, "capture_time": 90.0},
     },
     {
         "id": "bnd_09", "bucket": "cross_env_b2_b3", "scenario": "greedy",

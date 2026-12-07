@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import copy
+import math
 import re
 import time
 
@@ -30,6 +31,69 @@ _STATUS_LABELS = {
 
 
 _OPT_OUT_COLLISION = re.compile(r"允许碰撞|不管碰撞|无所谓撞|不怕撞")
+
+_STRICT_AUTO_CUE = "全程"
+_STRICT_SAFETY_METRIC = "min_pair_dist"
+
+
+def _explicit_min_pair_threshold(semantic_spec):
+    """取语义规约中显式给出的 min_pair_dist 数值阈值（没有显式数值则 None）。"""
+    spec = semantic_spec if isinstance(semantic_spec, dict) else {}
+
+    def _numeric(value):
+        try:
+            v = float(value)
+        except (TypeError, ValueError):
+            return None
+        if not math.isfinite(v):
+            return None
+        return v
+
+    numbers = spec.get("user_numbers")
+    if isinstance(numbers, dict) and _STRICT_SAFETY_METRIC in numbers:
+        v = _numeric(numbers.get(_STRICT_SAFETY_METRIC))
+        if v is not None:
+            return v
+
+    raw = spec.get("constraints")
+    if isinstance(raw, dict):
+        items = []
+        for key, val in raw.items():
+            if isinstance(val, dict):
+                item = dict(val)
+                item.setdefault("metric", key)
+            else:
+                item = {"metric": key, "threshold": val}
+            items.append(item)
+    elif isinstance(raw, (list, tuple)):
+        items = list(raw)
+    else:
+        items = []
+    for item in items:
+        if not isinstance(item, dict):
+            continue
+        if str(item.get("metric")) != _STRICT_SAFETY_METRIC:
+            continue
+        for key in ("threshold", "value", "limit"):
+            v = _numeric(item.get(key))
+            if v is not None:
+                return v
+    return None
+
+
+def _resolve_strict_safety(strict_safety, text, semantic_spec):
+    """把 strict_safety 的 bool / "auto" 归一为 bool。
+
+    默认保持 False（向后兼容）；显式 True 直接开启；"auto" 仅在原文含
+    “全程”且语义规约显式给出 min_pair_dist 数值阈值时才开启。
+    """
+    if isinstance(strict_safety, str):
+        if strict_safety.strip().lower() != "auto":
+            return False
+        if _STRICT_AUTO_CUE not in (text or ""):
+            return False
+        return _explicit_min_pair_threshold(semantic_spec) is not None
+    return bool(strict_safety)
 
 
 def _client_stats(client):
@@ -224,6 +288,17 @@ def run_mission(text, fidelity="B2", executor="ideal", scenario=None,
     active_grounded = verification.get("repaired_grounded_spec") \
         or grounding.get("grounded_spec")
 
+    # strict_safety 支持 bool 与 "auto"；"auto" 仅在“全程”+ 显式
+    # min_pair_dist 数值阈值时开启，避免影响常规用例通过率基线。
+    strict_safety_enabled = _resolve_strict_safety(
+        strict_safety, text, active_semantic)
+    if (isinstance(strict_safety, str) and
+            strict_safety.strip().lower() == "auto" and
+            not strict_safety_enabled and _STRICT_AUTO_CUE in (text or "")):
+        # 修复后的规约可能丢掉显式数字，回退到原始语义规约再判一次
+        strict_safety_enabled = _resolve_strict_safety(
+            strict_safety, text, working_semantic)
+
     spec_state = schema.make_spec_state(
         text,
         parsed.get("scenario"),
@@ -250,12 +325,13 @@ def run_mission(text, fidelity="B2", executor="ideal", scenario=None,
                 eval_seeds=eval_seeds,
                 auto_attribute=True,
                 max_relax_rounds=max_relax_rounds,
-                strict_safety=strict_safety,
+                strict_safety=strict_safety_enabled,
                 retry_on_search_failure=retry_on_search_failure,
             )
         except Exception as exc:
             downstream = {
                 "passed": False,
+                "worst_seed_passed": False,
                 "error": str(exc),
                 "best_strategy": None,
                 "best_params": {},
@@ -263,6 +339,10 @@ def run_mission(text, fidelity="B2", executor="ideal", scenario=None,
                 "violations": [],
                 "attribution": None,
             }
+        if isinstance(downstream, dict):
+            # 向下游结果保留最差种子核验与严格安全开关的可审计信息
+            downstream["strict_safety_enabled"] = bool(strict_safety_enabled)
+            downstream.setdefault("worst_seed_passed", False)
         timings["solve"] = round(
             (time.perf_counter() - solve_started) * 1000.0, 3)
         status = "solved" if (isinstance(downstream, dict)

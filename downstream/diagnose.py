@@ -76,6 +76,9 @@ def check_static_feasibility(grounded_spec, calib, scenario, strategy=None):
     返回 dict:
       {
         "joint_hits": int,
+        "multi_seed_hits": int,               # 跨全部标定种子一致命中的参数组数
+        "has_multi_seed": bool,               # 档案是否支持跨种子复核
+        "fragile_feasibility": bool,          # 仅 1 个单种子偶然命中、跨种子 0 命中
         "total_feasible_samples": int,
         "joint_rate": float,
         "single_dim_infeasible": list[dict],  # 严超单维极值的约束列表
@@ -97,16 +100,43 @@ def check_static_feasibility(grounded_spec, calib, scenario, strategy=None):
     joint_hits = 0
     violation_counts = {}
     gap_sums = {}
+    group_hit_seeds = {}
     for sample in samples:
         metrics = _sample_metrics(sample)
         ok, violations = spec_eval.check_satisfied(metrics, grounded_spec)
         if ok:
             joint_hits += 1
+        if "param_idx" in sample:
+            try:
+                key = (str(sample.get("strategy")),
+                       int(sample.get("param_idx")))
+            except (TypeError, ValueError):
+                key = None
+            if key is not None:
+                hit_seeds = group_hit_seeds.setdefault(key, set())
+                if ok:
+                    try:
+                        hit_seeds.add(int(sample.get("seed", 0)))
+                    except (TypeError, ValueError):
+                        pass
         for v in violations:
             metric = str(v.get("metric"))
             violation_counts[metric] = violation_counts.get(metric, 0) + 1
             gap_sums[metric] = gap_sums.get(metric, 0.0) + \
                 float(v.get("gap", 0.0))
+
+    # ---- 跨种子一致命中（对抗单样本离群点） ----
+    cal_seeds = list((calib or {}).get("seeds") or [])
+    has_multi_seed = bool(len(cal_seeds) >= 2 and group_hit_seeds)
+    multi_seed_hits = int(joint_hits)
+    if has_multi_seed:
+        multi_seed_hits = 0
+        for _key, hit_seeds in group_hit_seeds.items():
+            if len(hit_seeds) >= len(cal_seeds):
+                multi_seed_hits += 1
+    fragile_feasibility = bool(
+        has_multi_seed and joint_hits > 0 and
+        multi_seed_hits == 0 and joint_hits < 2)
 
     # ---- 单维包络硬检查 ----
     single_dim = []
@@ -214,6 +244,9 @@ def check_static_feasibility(grounded_spec, calib, scenario, strategy=None):
     total = len(samples)
     return {
         "joint_hits": int(joint_hits),
+        "multi_seed_hits": int(multi_seed_hits),
+        "has_multi_seed": bool(has_multi_seed),
+        "fragile_feasibility": bool(fragile_feasibility),
         "total_feasible_samples": int(total),
         "joint_rate": float(joint_hits) / float(total) if total else 0.0,
         "single_dim_infeasible": single_dim,

@@ -16,7 +16,8 @@ from . import spec_eval
 from . import strategies
 
 PREDICATES = tuple(config.PREDICATE_CATALOG.keys())
-_EXTRA_METRICS = ("sectors_max", "mean_dist_end", "decisions")
+_EXTRA_METRICS = ("sectors_max", "mean_dist_end", "decisions",
+                  "min_target_dist", "target_collision_steps")
 
 
 # ----------------------------------------------------------------------
@@ -103,37 +104,90 @@ def _worst_seed_metrics(rows):
         vals = [_safe_float(r.get(metric, 0.0)) for r in rows]
         better = (config.PREDICATE_CATALOG.get(metric) or {}).get("better", "min")
         worst[metric] = float(min(vals) if better == "max" else max(vals))
+    # 目标船防撞强化指标：间距取最小、碰撞步数取最大（均为最差情况）
+    worst["min_target_dist"] = float(min(
+        _safe_float(r.get("min_target_dist", 0.0)) for r in rows))
+    worst["target_collision_steps"] = float(max(
+        _safe_float(r.get("target_collision_steps", 0.0)) for r in rows))
     return worst
 
 
+def _min_pair_threshold(gs):
+    """从 grounded_spec 中取 min_pair_dist 的数值阈值（没有则返回 None）。"""
+    for clause in spec_eval._constraint_clauses(gs or {}):
+        if str(clause.get("metric")) != "min_pair_dist":
+            continue
+        thr = spec_eval._threshold_value(clause, gs or {}, "min_pair_dist")
+        try:
+            return float(thr)
+        except (TypeError, ValueError):
+            return None
+    return None
+
+
 def _check_with_safety(metrics, worst_metrics, gs, strict_safety=False):
-    """常规均值判定 + 可选安全指标最差种子严格判定，并返回安全告警列表。"""
+    """常规均值判定 + 可选安全指标最差种子严格判定。
+
+    返回 (ok, violations, warnings, worst_ok)：
+      worst_ok 表示安全关键指标（collision_steps / min_pair_dist）在最差种子上
+      是否全部达标；strict_safety=True 时若 worst_ok 为 False 则判决置为不通过。
+    """
     ok, violations = spec_eval.check_satisfied(metrics, gs)
     warnings = []
+    worst_ok = True
     if worst_metrics:
         if worst_metrics.get("collision_steps", 0.0) > 0.0:
             warnings.append(
                 "存在单一种子发生短暂碰撞（worst collision_steps={}）".format(
                     int(round(worst_metrics["collision_steps"]))))
-        if strict_safety:
-            w_ok, w_viols = spec_eval.check_satisfied(worst_metrics, gs)
-            safety_viols = [
-                v for v in w_viols
-                if isinstance(v, dict) and v.get("metric") in ("collision_steps", "min_pair_dist")
-            ]
-            if safety_viols:
-                ok = False
-                for sv in safety_viols:
-                    sv_copy = dict(sv)
-                    sv_copy["scope"] = "worst_seed"
-                    violations.append(sv_copy)
-    return ok, violations, warnings
+        min_pair_thr = _min_pair_threshold(gs)
+        if (min_pair_thr is not None and
+                "min_pair_dist" in worst_metrics and
+                _safe_float(worst_metrics.get("min_pair_dist")) <
+                min_pair_thr - 1e-6):
+            warnings.append(
+                ("存在单一种子安全间距低于阈值（worst min_pair_dist={:.6g}，"
+                 "阈值={:.6g}）").format(
+                    _safe_float(worst_metrics.get("min_pair_dist")),
+                    float(min_pair_thr)))
+        _w_ok, w_viols = spec_eval.check_satisfied(worst_metrics, gs)
+        safety_viols = [
+            v for v in w_viols
+            if isinstance(v, dict) and
+            v.get("metric") in ("collision_steps", "min_pair_dist")
+        ]
+        worst_ok = not bool(safety_viols)
+        if strict_safety and safety_viols:
+            ok = False
+            for sv in safety_viols:
+                sv_copy = dict(sv)
+                sv_copy["scope"] = "worst_seed"
+                violations.append(sv_copy)
+    return bool(ok), violations, warnings, bool(worst_ok)
+
+
+def _strategy_priority(static_report, chosen):
+    """按标定先验（联合命中数 / 命中率 / 平均违约量）对候选策略排序。"""
+    stats = (static_report or {}).get("by_strategy") or {}
+    ordered = list(chosen)
+
+    def _key(name):
+        item = stats.get(str(name)) or {}
+        hits = int(item.get("joint_hits", 0) or 0)
+        n = int(item.get("n_samples", 0) or 0)
+        rate = float(hits) / float(n) if n > 0 else -1.0
+        return (-hits, -rate,
+                _safe_float(item.get("avg_violation", 0.0)),
+                ordered.index(name))
+
+    return sorted(ordered, key=_key)
 
 
 def _empty_result(grounded_spec, needs_user=True, attribution=None,
                   relax_history=None, total_evals=0):
     return {
         "passed": False,
+        "worst_seed_passed": False,
         "needs_user": bool(needs_user),
         "best_strategy": None,
         "best_params": None,
@@ -247,14 +301,33 @@ def solve_and_verify(spec, scenario, calib, fidelity="B2", executor="ideal",
     def _run_all(gs, sfn):
         nonlocal total_evals
         best_local = None
-        for name in chosen:
+
+        # 按标定先验排序：把标定表现最优的策略排到前面；
+        # bo_budget >= 12 且 4 类策略全跑时，把预算向头部策略族倾斜，
+        # 总评估预算保持不变（2 * 1.25B + 2 * 0.75B = 4B）。
+        try:
+            static_rep = diagnose.check_static_feasibility(
+                gs, calib, scenario)
+        except Exception:
+            static_rep = {}
+        ordered = _strategy_priority(static_rep, chosen)
+        budgets = {}
+        if int(bo_budget) >= 12 and len(ordered) == 4:
+            hi = int(round(float(bo_budget) * 1.25))
+            lo = max(6, int(round(float(bo_budget) * 0.75)))
+            for idx, nm in enumerate(ordered):
+                budgets[nm] = hi if idx < 2 else lo
+
+        for name in ordered:
+            use_budget = int(budgets.get(name, bo_budget))
             try:
                 res = solver.optimize_strategy(
                     name, scenario, sfn,
                     fidelity=fidelity, executor=executor, searcher="bo",
-                    budget=bo_budget, search_seed=search_seed,
+                    budget=use_budget, search_seed=search_seed,
                     eval_seeds=(int(search_seed),),
-                    ctrl_params=ctrl_params)
+                    ctrl_params=ctrl_params,
+                    racing=True)
             except Exception:
                 continue
 
@@ -269,7 +342,7 @@ def solve_and_verify(spec, scenario, calib, fidelity="B2", executor="ideal",
             total_evals += len(seeds)
 
             worst = _worst_seed_metrics(rows)
-            ok, violations, warnings = _check_with_safety(
+            ok, violations, warnings, worst_ok = _check_with_safety(
                 metrics, worst, gs, strict_safety=strict_safety)
             score = _safe_score(sfn, metrics)
             candidate = {
@@ -281,6 +354,7 @@ def solve_and_verify(spec, scenario, calib, fidelity="B2", executor="ideal",
                 "per_seed": rows,
                 "violations": violations,
                 "passed": bool(ok),
+                "worst_ok": bool(worst_ok),
                 "score": float(score),
             }
             if best_local is None or _rank(candidate) < _rank(best_local):
@@ -320,7 +394,7 @@ def solve_and_verify(spec, scenario, calib, fidelity="B2", executor="ideal",
             total_evals += len(seeds)
 
             worst = _worst_seed_metrics(rows)
-            ok, violations, warnings = _check_with_safety(
+            ok, violations, warnings, worst_ok = _check_with_safety(
                 metrics, worst, gs, strict_safety=strict_safety)
             candidate = {
                 "strategy": str(failed),
@@ -331,6 +405,7 @@ def solve_and_verify(spec, scenario, calib, fidelity="B2", executor="ideal",
                 "per_seed": rows,
                 "violations": violations,
                 "passed": bool(ok),
+                "worst_ok": bool(worst_ok),
                 "score": _safe_score(sfn, metrics),
             }
             if ok or current_best is None or \
@@ -353,7 +428,8 @@ def solve_and_verify(spec, scenario, calib, fidelity="B2", executor="ideal",
                     hint_strat, scenario, sfn,
                     fidelity=fidelity, executor=executor, searcher="bo",
                     budget=boost_budget, search_seed=int(search_seed) + 7,
-                    eval_seeds=seeds, ctrl_params=ctrl_params)
+                    eval_seeds=seeds, ctrl_params=ctrl_params,
+                    racing=True)
                 total_evals += int(res_b.get("n_evals", 0) or 0)
                 params_b = res_b.get("best_params") or {}
                 metrics_b, rows_b = _aggregate(
@@ -361,7 +437,7 @@ def solve_and_verify(spec, scenario, calib, fidelity="B2", executor="ideal",
                     fidelity, executor, ctrl_params)
                 total_evals += len(seeds)
                 worst_b = _worst_seed_metrics(rows_b)
-                ok_b, viols_b, warns_b = _check_with_safety(
+                ok_b, viols_b, warns_b, worst_ok_b = _check_with_safety(
                     metrics_b, worst_b, gs, strict_safety=strict_safety)
                 cand_b = {
                     "strategy": str(hint_strat),
@@ -372,12 +448,58 @@ def solve_and_verify(spec, scenario, calib, fidelity="B2", executor="ideal",
                     "per_seed": rows_b,
                     "violations": viols_b,
                     "passed": bool(ok_b),
+                    "worst_ok": bool(worst_ok_b),
                     "score": _safe_score(sfn, metrics_b),
                 }
                 if ok_b or current_best is None or _rank(cand_b) < _rank(current_best):
                     current_best = cand_b
             except Exception:
                 pass
+
+            # hint 策略重试后仍未通过：再对次优候选策略补一次小预算定向重试
+            if current_best is None or not current_best.get("passed"):
+                alt_strat = None
+                for nm in _strategy_priority(
+                        attribution.get("static_report") or {}, chosen):
+                    if str(nm) != str(hint_strat):
+                        alt_strat = nm
+                        break
+                if alt_strat is not None:
+                    alt_budget = max(int(bo_budget), 15)
+                    try:
+                        res_c = solver.optimize_strategy(
+                            alt_strat, scenario, sfn,
+                            fidelity=fidelity, executor=executor,
+                            searcher="bo", budget=alt_budget,
+                            search_seed=int(search_seed) + 13,
+                            eval_seeds=seeds, ctrl_params=ctrl_params,
+                            racing=True)
+                        total_evals += int(res_c.get("n_evals", 0) or 0)
+                        params_c = res_c.get("best_params") or {}
+                        metrics_c, rows_c = _aggregate(
+                            scenario, seeds, params_c, alt_strat,
+                            fidelity, executor, ctrl_params)
+                        total_evals += len(seeds)
+                        worst_c = _worst_seed_metrics(rows_c)
+                        ok_c, viols_c, warns_c, worst_ok_c = _check_with_safety(
+                            metrics_c, worst_c, gs, strict_safety=strict_safety)
+                        cand_c = {
+                            "strategy": str(alt_strat),
+                            "params": dict(params_c),
+                            "metrics": metrics_c,
+                            "worst_seed_metrics": worst_c,
+                            "safety_warnings": warns_c,
+                            "per_seed": rows_c,
+                            "violations": viols_c,
+                            "passed": bool(ok_c),
+                            "worst_ok": bool(worst_ok_c),
+                            "score": _safe_score(sfn, metrics_c),
+                        }
+                        if ok_c or current_best is None or \
+                                _rank(cand_c) < _rank(current_best):
+                            current_best = cand_c
+                    except Exception:
+                        pass
         return current_best
 
     best = _run_all(grounded_spec, score_fn)
@@ -436,8 +558,12 @@ def solve_and_verify(spec, scenario, calib, fidelity="B2", executor="ideal",
         if attribution.get("recommended_action") == "relax_or_ask":
             needs_user = True
 
+    final_passed = bool(best is not None and best.get("passed"))
+    final_worst_ok = bool(best.get("worst_ok", True)) if best is not None else False
+
     return {
-        "passed": bool(best is not None and best.get("passed")),
+        "passed": final_passed,
+        "worst_seed_passed": bool(final_passed and final_worst_ok),
         "needs_user": bool(needs_user),
         "best_strategy": (best.get("strategy") if best is not None else None),
         "best_params": (best.get("params") if best is not None else None),

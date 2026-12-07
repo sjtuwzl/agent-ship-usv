@@ -86,9 +86,23 @@ def target_guard_command(u, target, sim, sr, hd_deg, goal=None, lookahead_r=None
 
     v_escape_sr = clamp((target.v + 1.4) / max(u.v_max, 0.1), 0.70, 1.0)
 
-    # 1) 硬禁入内圈（d < safe_r）：强径向外推 + 切向脱离
+    # 1) 硬禁入内圈（d < safe_r）：强径向外推 + 切向脱离；
+    #    二阶执行器在 < hard_r + 1.5 时另有更强的紧急制动分支。
+    w = clamp((safe_r - d) / max(safe_r - hard_r, 0.5), 0.0, 2.0)
+    if safe_margin > 0.0 and d < hard_r + 1.5:
+        # 二阶执行器（pid_aw_lpf）转向惯性大：< 3.5 m 时只做纯强径向外推，
+        # 避免切向分量把船头继续带向目标内切。
+        vx = (2.2 + 1.5 * w) * rx + 0.55 * tx
+        vy = (2.2 + 1.5 * w) * ry + 0.55 * ty
+        hd_new = wrap_deg360(math.degrees(math.atan2(vy, vx)))
+        if approach_vel > 0.15:
+            # 船头仍在向目标内切：紧急倒车制动，先把速度压到 0 再掉头
+            sr_new = 0.0
+        else:
+            # 船头已转开：保持强径向外推 + 满脱离速度
+            sr_new = max(sr, v_escape_sr)
+        return clamp(sr_new, 0.0, 1.0), hd_new, True
     if d < safe_r:
-        w = clamp((safe_r - d) / max(safe_r - hard_r, 0.5), 0.0, 2.0)
         if d < hard_r + 1.0:
             # < 3.0 m：以强径向外推为主
             vx = (1.6 + 1.4 * w) * rx + 0.70 * tx

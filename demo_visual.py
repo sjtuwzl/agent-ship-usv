@@ -23,6 +23,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import config
 from downstream import sim_env
+from upstream.mid_replan import run_mid_replan_case
 from upstream.pipeline import run_mission
 from upstream.refiner import refine_mission, rollback_spec_state
 
@@ -32,7 +33,7 @@ _PRESETS = [
     ("B2 横穿 + 省电 + 一分钟左右", "B2", "ideal",
      "目标横穿过来，尽量省电，一分钟左右围住就行，安全第一"),
     ("B3 跨环境物理越界拦截", "B3", "ideal",
-     "目标直线逃跑，90秒内抓住，但艇间最小安全间距全程不能低于8.8米"),
+     "目标直线逃跑，90秒内抓住，但艇间最小安全间距全程不能低于8.5米"),
     ("不可测要求显式拒识（80分贝）", "B2", "ideal",
      "要求静音航行，水下噪声不能超过80分贝，同时尽快合围"),
     ("歧义指令主动追问澄清", "B2", "ideal",
@@ -78,7 +79,7 @@ def _record_replays(resp, fidelity, executor, eval_seeds):
                 "min_pair_dist": round(float(rec.get("min_pair_dist", 0.0)), 2),
                 "min_target_dist": round(float(rec.get("min_target_dist", 0.0)), 2),
                 "target_collision_steps": int(rec.get("target_collision_steps", 0)),
-                "target_safe_dist": float(rec.get("target_safe_dist", 4.2)),
+                "target_safe_dist": float(rec.get("target_safe_dist", 3.8)),
                 "sector_gap": round(float(rec.get("sector_gap", 0.0)), 1),
                 "path_length": round(float(rec.get("path_length", 0.0)), 1),
                 "collision_steps": int(rec.get("collision_steps", 0)),
@@ -117,6 +118,164 @@ def run_with_replay(text, fidelity="B2", executor="ideal", scenario=None,
             "budget": int(bo_budget),
             "seeds": list(eval_seeds),
             "solve": bool(solve),
+        },
+    }
+
+
+def _mid_replan_payload(res, fidelity="B2"):
+    """把 run_mid_replan_case 的结果包装成前端标准可播放 payload（双 replay 槽位 + 重规划摘要）。"""
+    t_switch = float(res.get("t_switch", 16.0))
+    seed = int(res.get("seed", 0))
+    frames_r = res.get("frames_replan") or []
+    frames_b = res.get("frames_baseline") or []
+    seg1 = res.get("seg1_metrics") or {}
+    m_r = res.get("replan_seg2_metrics") or {}
+    m_b = res.get("baseline_seg2_metrics") or {}
+    new_thr = dict(res.get("new_thresholds") or {})
+    safe_dist = float(config.SIM.get("target_safe_dist", 3.8))
+    world = list(config.SIM.get("world", (0.0, 150.0, 0.0, 150.0)))
+
+    def _seg_val(metrics, key):
+        try:
+            return float(metrics.get(key, 0.0) or 0.0)
+        except (TypeError, ValueError):
+            return 0.0
+
+    def _mk_replay(label, frames, seg2):
+        last = frames[-1] if frames else {}
+        captured = bool(last.get("captured", seg2.get("captured", False)))
+        mp = min(_seg_val(seg1, "min_pair_dist"), _seg_val(seg2, "min_pair_dist"))
+        mt = min(_seg_val(seg1, "min_target_dist"), _seg_val(seg2, "min_target_dist"))
+        return {
+            "seed": seed,
+            "label": label,
+            "t_switch": t_switch,
+            "captured": captured,
+            "capture_time": round(float(last.get("t", seg2.get("capture_time", 0.0)) or 0.0), 2),
+            "min_pair_dist": round(mp, 2),
+            "min_target_dist": round(mt, 2),
+            "target_collision_steps": int(seg2.get("target_collision_steps", 0) or 0),
+            "target_safe_dist": safe_dist,
+            "sector_gap": round(_seg_val(seg2, "sector_gap"), 1),
+            "path_length": round(_seg_val(seg1, "path_length") + _seg_val(seg2, "path_length"), 1),
+            "collision_steps": (int(seg1.get("collision_steps", 0) or 0)
+                                + int(seg2.get("collision_steps", 0) or 0)),
+            "world": world,
+            "capture_r": float(config.SIM.get("capture_r", 15.0)),
+            "capture_sectors": int(config.SIM.get("capture_sectors", 4)),
+            "capture_hold": float(config.SIM.get("capture_hold", 3.0)),
+            "frames": frames,
+        }
+
+    replays = [
+        _mk_replay(f"Seed {seed} · 重规划路线", frames_r, m_r),
+        _mk_replay(f"Seed {seed} · 不重规划反事实基线", frames_b, m_b),
+    ]
+
+    min_pair_r = _seg_val(m_r, "min_pair_dist")
+    min_pair_b = _seg_val(m_b, "min_pair_dist")
+    min_tg_r = _seg_val(m_r, "min_target_dist")
+    min_tg_b = _seg_val(m_b, "min_target_dist")
+    gain = min_pair_r - min_pair_b
+    new_pair_thr = new_thr.get("min_pair_dist")
+
+    warnings = []
+    if int(m_r.get("collision_steps", 0) or 0) > 0:
+        warnings.append("后半程存在 {} 步碰撞".format(int(m_r.get("collision_steps", 0))))
+    if min_tg_r < 2.0 - 1e-6:
+        warnings.append("后半程距目标最近 {:.2f} m，低于 2.0 m 安全线".format(min_tg_r))
+    if new_pair_thr is not None and min_pair_r < float(new_pair_thr) - 1e-6:
+        warnings.append("后半程最小间距 {:.2f} m 低于新规约阈值 {:.2f} m".format(
+            min_pair_r, float(new_pair_thr)))
+    if not res.get("replan_passed_new_spec", False):
+        warnings.append("在线重规划结果未完全满足中途新规约")
+
+    worst_ok = (
+        int(m_r.get("collision_steps", 0) or 0) == 0
+        and min_tg_r >= 2.0 - 1e-6
+        and bool(res.get("replan_passed_new_spec", False))
+    )
+    worst = {
+        "captured": bool(m_r.get("captured", False)),
+        "min_pair_dist": round(min_pair_r, 2),
+        "min_target_dist": round(min_tg_r, 2),
+        "collision_steps": int(m_r.get("collision_steps", 0) or 0),
+        "target_collision_steps": int(m_r.get("target_collision_steps", 0) or 0),
+    }
+
+    summary = {
+        "scenario": res.get("scenario"),
+        "fidelity": res.get("fidelity", fidelity),
+        "seed": seed,
+        "t_switch": t_switch,
+        "mission_initial": res.get("mission_initial", ""),
+        "mission_mid": res.get("mission_mid", ""),
+        "diff_summary": res.get("diff_summary", ""),
+        "initial_strategy": res.get("initial_strategy"),
+        "replan_strategy": res.get("replan_strategy"),
+        "replan_ms": res.get("replan_ms"),
+        "replan_passed_new_spec": bool(res.get("replan_passed_new_spec", False)),
+        "new_thresholds": new_thr,
+        "seg1_metrics": seg1,
+        "replan_seg2_metrics": m_r,
+        "baseline_seg2_metrics": m_b,
+        "min_pair_gain": round(gain, 2),
+    }
+
+    solved = bool(m_r.get("captured", False)) and bool(res.get("replan_passed_new_spec", False))
+    confirm = (
+        "【中途动态重规划演练】\n"
+        f"初始任务：{res.get('mission_initial', '')}\n"
+        f"中途新指令：{res.get('mission_mid', '')}\n"
+        f"切换时刻：{t_switch:.1f} s ｜ 前段策略：{res.get('initial_strategy') or '-'} → 后段策略：{res.get('replan_strategy') or '-'}\n"
+        f"在线重规划耗时：{float(res.get('replan_ms', 0.0) or 0.0):.1f} ms ｜ 新规约判定：{'PASS' if res.get('replan_passed_new_spec') else 'FAIL'}\n"
+        f"后半程最小间距：基线 {min_pair_b:.2f} m → 重规划 {min_pair_r:.2f} m（{gain:+.2f} m）"
+    )
+
+    return {
+        "mission_text": "{} → {}".format(res.get("mission_initial", ""), res.get("mission_mid", "")),
+        "response": {
+            "status": "solved" if solved else "solve_failed",
+            "user_summary": "中途重规划演练：{} → {}，切换时刻 {:.1f} s。".format(
+                res.get("initial_strategy") or "-", res.get("replan_strategy") or "-", t_switch),
+            "parse": {
+                "status": "mid_replan",
+                "scenario": res.get("scenario"),
+                "scenario_source": "中途动态重规划演练",
+                "reason": "跳过 t=0 全量求解，在 s(t_switch) 快照上做在线残余时间重规划。",
+                "semantic_spec": {"constraints": [], "priority": [], "unmeasurable": []},
+            },
+            "grounding": None,
+            "verification": None,
+            "confirmation_card": confirm,
+            "timings_ms": {
+                "total": res.get("replan_ms", 0.0),
+                "parse": 0.0,
+                "grounding": 0.0,
+                "verification": 0.0,
+                "solve": res.get("replan_ms", 0.0),
+            },
+            "downstream": {
+                "best_strategy": res.get("replan_strategy"),
+                "best_params": {},
+                "metrics": dict(m_r),
+                "thresholds": new_thr,
+                "worst_seed_metrics": worst,
+                "worst_seed_passed": bool(worst_ok),
+                "safety_warnings": warnings,
+                "total_evals": "-",
+                "attribution": None,
+            },
+        },
+        "replays": replays,
+        "mid_replan_summary": summary,
+        "config": {
+            "fidelity": fidelity,
+            "executor": "ideal",
+            "scenario": res.get("scenario") or "greedy",
+            "budget": 10,
+            "seeds": [seed],
+            "solve": True,
         },
     }
 
@@ -383,6 +542,27 @@ def _html_template(initial_payload=None, interactive_server=True):
       <h2>一键体验典型场景</h2>
       <div class="preset-list" id="presetList"></div>
     </div>
+
+    <div class="card" id="midReplanCard">
+      <h2>中途动态重规划演练（在线切策略）</h2>
+      <div class="controls-grid" style="margin-top:0;">
+        <label class="field">演练场景
+          <select id="midScenarioSel">
+            <option value="greedy">greedy（贪心躲避）</option>
+            <option value="straight">straight（直线逃逸）</option>
+            <option value="cross">cross（侧向横穿）</option>
+          </select>
+        </label>
+        <label class="field">切换时刻（秒）
+          <input id="midSwitchInp" type="number" min="4" max="60" step="1" value="16" />
+        </label>
+      </div>
+      <label class="field" style="margin-top:8px;">中途新指令
+        <input id="midMissionInp" type="text" value="现在要求更加稳妥，最小安全间距提高到5.5米，安全第一"
+               style="width:100%;min-width:0;background:#091524;color:var(--text);border:1px solid var(--border);border-radius:6px;padding:6px 8px;font-size:12px;" />
+      </label>
+      <button class="btn-primary" id="midReplanBtn" onclick="runMidReplan()">启动中途重规划对比</button>
+    </div>
   </div>
 
   <!-- 右侧动画舞台 + 4 阶段审计 -->
@@ -424,7 +604,7 @@ def _html_template(initial_payload=None, interactive_server=True):
             <span><i class="lg-dot" style="background:#a78bfa;"></i>USV-3</span>
             <span><i class="lg-dot" style="background:#f87171;"></i>目标船（红虚圈=15m捕获圈，橙虚圈=目标防撞区，亮绿=已占扇区）</span>
           </div>
-          <div style="margin-top:10px;display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+          <div style="margin-top:10px;display:grid;grid-template-columns: repeat(3, minmax(0, 1fr));gap:8px;">
             <div style="background:#091524;border:1px solid var(--border);border-radius:6px;padding:6px;">
               <div style="font-size:11px;color:var(--cyan);margin-bottom:4px;">最小间距曲线 min_pair_dist(t)</div>
               <canvas id="chartSep" width="260" height="90" style="width:100%;height:90px;display:block;"></canvas>
@@ -432,6 +612,10 @@ def _html_template(initial_payload=None, interactive_server=True):
             <div style="background:#091524;border:1px solid var(--border);border-radius:6px;padding:6px;">
               <div style="font-size:11px;color:var(--amber);margin-bottom:4px;">扇区角间隙曲线 sector_gap(t)</div>
               <canvas id="chartGap" width="260" height="90" style="width:100%;height:90px;display:block;"></canvas>
+            </div>
+            <div style="background:#091524;border:1px solid var(--border);border-radius:6px;padding:6px;">
+              <div style="font-size:11px;color:#fb923c;margin-bottom:4px;">距目标曲线 min_target_dist(t)</div>
+              <canvas id="chartTg" width="220" height="90" style="width:100%;height:90px;display:block;"></canvas>
             </div>
           </div>
         </div>
@@ -456,6 +640,10 @@ def _html_template(initial_payload=None, interactive_server=True):
               <thead><tr><th>指标</th><th>对照 A</th><th>当前 B</th><th>变化</th></tr></thead>
               <tbody></tbody>
             </table>
+          </div>
+          <div class="card" id="midSummaryCard" style="background:#0a1829;display:none;">
+            <h2>⑦ 中途动态重规划对比（在线重规划 vs 反事实基线）</h2>
+            <div class="kv-list" id="midSummaryBox"></div>
           </div>
         </div>
       </div>
@@ -512,6 +700,7 @@ function initUI() {{
     document.getElementById("runBtn").disabled = true;
     document.getElementById("runBtn").textContent = "离线静态展示模式（请运行 python demo_visual.py 启动交互台）";
     document.getElementById("presetCard").style.display = "none";
+    document.getElementById("midReplanCard").style.display = "none";
   }} else {{
     document.getElementById("exportBtn").style.display = "inline-block";
     document.getElementById("pinBtn").style.display = "inline-block";
@@ -596,6 +785,36 @@ function submitClarify() {{
   runMissionText(merged);
 }}
 
+async function runMidReplan() {{
+  const btn = document.getElementById("midReplanBtn");
+  const sp = document.getElementById("spinner");
+  btn.disabled = true;
+  sp.classList.add("show");
+  try {{
+    const body = {{
+      scenario: document.getElementById("midScenarioSel").value,
+      t_switch: parseFloat(document.getElementById("midSwitchInp").value || "16"),
+      seed: 0,
+      fidelity: document.getElementById("fidelitySel").value,
+      mission_initial: (document.getElementById("missionInput").value || "").trim() || "目标主动躲避，70秒内尽快围住，安全第一",
+      mission_mid: document.getElementById("midMissionInp").value.trim() || "现在要求更加稳妥，最小安全间距提高到5.5米，安全第一",
+    }};
+    const res = await fetch("/api/mid_replan", {{
+      method: "POST",
+      headers: {{ "Content-Type": "application/json" }},
+      body: JSON.stringify(body),
+    }});
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || "中途重规划失败");
+    renderPayload(data);
+  }} catch (err) {{
+    alert("中途重规划演练出错：" + err.message);
+  }} finally {{
+    btn.disabled = false;
+    sp.classList.remove("show");
+  }}
+}}
+
 async function exportHtml() {{
   if (!currentPayload) return;
   const res = await fetch("/api/export", {{ method: "POST" }});
@@ -624,6 +843,7 @@ function updateCompareCard() {{
     ["策略", (pinnedCompare.response.downstream.best_strategy || "-"), (currentPayload.response.downstream.best_strategy || "-"), "—"],
     ["捕获时间", fmtNum(mA.capture_time) + " s", fmtNum(mB.capture_time) + " s", fmtNum(mB.capture_time - mA.capture_time) + " s"],
     ["最小间距", fmtNum(mA.min_pair_dist) + " m", fmtNum(mB.min_pair_dist) + " m", fmtNum(mB.min_pair_dist - mA.min_pair_dist) + " m"],
+    ["距目标最近", fmtNum(mA.min_target_dist) + " m", fmtNum(mB.min_target_dist) + " m", fmtNum(mB.min_target_dist - mA.min_target_dist) + " m"],
     ["扇区角间隙", fmtNum(mA.sector_gap, 1) + "°", fmtNum(mB.sector_gap, 1) + "°", fmtNum(mB.sector_gap - mA.sector_gap, 1) + "°"],
     ["总航程", fmtNum(mA.path_length, 1) + " m", fmtNum(mB.path_length, 1) + " m", fmtNum(mB.path_length - mA.path_length, 1) + " m"],
   ];
@@ -666,27 +886,41 @@ async function undoRefine() {{
 function drawTelemetryCharts(rp) {{
   const frames = rp.frames || [];
   if (!frames.length) return;
-  const thrs = (currentPayload && currentPayload.response && currentPayload.response.grounding && currentPayload.response.grounding.thresholds) || {{}};
-  function drawOne(canvasId, key, color, thrVal, yMinFixed, yMaxFixed) {{
+  const thrs = (currentPayload && currentPayload.response && (
+    (currentPayload.response.grounding && currentPayload.response.grounding.thresholds)
+    || (currentPayload.response.downstream && currentPayload.response.downstream.thresholds)
+  )) || {{}};
+  function frameMinTg(f) {{
+    if (typeof f.min_tg === "number" && Number.isFinite(f.min_tg)) return f.min_tg;
+    const ds = (f.usvs || []).map(u => Math.hypot(u.x - f.tg.x, u.y - f.tg.y));
+    return ds.length ? Math.min(...ds) : 0;
+  }}
+  function drawOne(canvasId, key, color, thrVal, yMinFixed, yMaxFixed, valueFn, refLines) {{
     const c = document.getElementById(canvasId);
     if (!c) return;
     const g = c.getContext("2d"), W = c.width, H = c.height, padL = 30, padR = 8, padT = 8, padB = 16;
     g.fillStyle = "#06101b"; g.fillRect(0, 0, W, H);
-    const vals = frames.map(f => Number(f[key] || 0));
-    const yMin = yMinFixed !== null ? yMinFixed : Math.min(...vals);
-    const yMax = Math.max(yMaxFixed || 1, ...vals, thrVal || 0) * 1.05;
+    const readVal = f => Number(valueFn ? valueFn(f) : (f[key] || 0));
+    const vals = frames.map(readVal);
+    const yMin = yMinFixed !== null && yMinFixed !== undefined ? yMinFixed : Math.min(...vals);
+    const refVals = (refLines || []).map(r => Number(r.v));
+    if (thrVal !== undefined && thrVal !== null) refVals.push(Number(thrVal));
+    const yMax = Math.max(yMaxFixed || 1, ...vals, ...refVals) * 1.05;
     const tMax = Math.max(1, frames[frames.length - 1].t);
     const tx = t => padL + (t / tMax) * (W - padL - padR);
     const ty = v => H - padB - ((v - yMin) / Math.max(1e-6, yMax - yMin)) * (H - padT - padB);
-    // Threshold dashed line
-    if (thrVal !== undefined && thrVal !== null) {{
-      const yThr = ty(Number(thrVal));
-      g.save(); g.setLineDash([4, 3]); g.strokeStyle = "rgba(248,113,113,0.75)"; g.lineWidth = 1.2;
+    // 水平阈值 / 参考虚线
+    const allRefLines = (refLines && refLines.length)
+      ? refLines
+      : (thrVal !== undefined && thrVal !== null ? [{{ v: Number(thrVal), color: "rgba(248,113,113,0.75)" }}] : []);
+    allRefLines.forEach(r => {{
+      const yThr = ty(Number(r.v));
+      g.save(); g.setLineDash([4, 3]); g.strokeStyle = r.color || "rgba(248,113,113,0.75)"; g.lineWidth = 1.2;
       g.beginPath(); g.moveTo(padL, yThr); g.lineTo(W - padR, yThr); g.stroke(); g.restore();
-    }}
+    }});
     // Curve
     g.strokeStyle = color; g.lineWidth = 1.8; g.beginPath();
-    frames.forEach((f, i) => {{ const x = tx(f.t), y = ty(Number(f[key] || 0)); if (i === 0) g.moveTo(x, y); else g.lineTo(x, y); }});
+    frames.forEach((f, i) => {{ const x = tx(f.t), y = ty(readVal(f)); if (i === 0) g.moveTo(x, y); else g.lineTo(x, y); }});
     g.stroke();
     // Playhead
     const curT = frames[Math.min(frameIdx, frames.length - 1)].t;
@@ -699,6 +933,11 @@ function drawTelemetryCharts(rp) {{
   }}
   drawOne("chartSep", "min_sep", "#38bdf8", thrs.min_pair_dist, 0, 12);
   drawOne("chartGap", "gap", "#fbbf24", thrs.sector_gap, 100, 360);
+  const safeTg = (rp.target_safe_dist && Number(rp.target_safe_dist) > 0) ? Number(rp.target_safe_dist) : 3.8;
+  drawOne("chartTg", "min_tg", "#fb923c", null, 0, null, frameMinTg, [
+    {{ v: 2.0, color: "rgba(248, 113, 113, 0.85)" }},
+    {{ v: safeTg, color: "rgba(251, 146, 60, 0.70)" }},
+  ]);
 }}
 
 function fmtNum(v, d=2) {{
@@ -711,6 +950,11 @@ function fmtMs(ms) {{
   if (ms === null || ms === undefined) return "-";
   const v = Number(ms);
   return v >= 1000 ? (v / 1000).toFixed(2) + " s" : v.toFixed(1) + " ms";
+}}
+
+function fmt2(v) {{
+  if (v === null || v === undefined || Number.isNaN(Number(v))) return "-";
+  return Number(v).toFixed(2);
 }}
 
 function renderPayload(payload) {{
@@ -782,6 +1026,9 @@ function renderPayload(payload) {{
       gvHtml += `<div class="kv-item" style="color:var(--red);"><b>反证详情：</b>${{t1.convictions.map(x => `[${{x.class}}] ${{x.detail}}`).join("；")}}</div>`;
     }}
   }}
+  if (payload.mid_replan_summary) {{
+    gvHtml = `<div class="kv-item" style="color:var(--cyan);"><b>②③ 中途重规划模式：</b>不重跑 t=0 全量门控/证伪，直接在中途快照 s(t_switch) 上做在线残余时间重规划，右侧 ⑦ 卡片给出前后段策略与反事实对比。</div>`;
+  }}
   document.getElementById("gateVerifPanel").innerHTML = gvHtml;
 
   // Panel 4: Confirmation card
@@ -793,10 +1040,24 @@ function renderPayload(payload) {{
   const headEl = document.getElementById("solveHead");
   const attrEl = document.getElementById("attribBox");
   if (dn && dn.metrics) {{
-    headEl.innerHTML = `<div class="kv-item"><b>最优策略：</b><span style="color:var(--cyan);font-weight:700;">${{dn.best_strategy}}</span> ｜ <b>累计评估：</b>${{dn.total_evals ?? "-"}} 次 ｜ <b>全程捕获：</b>${{dn.metrics.captured ? "是" : "否"}}</div>`;
-    const thrs = (g && g.thresholds) || {{}};
+    let headHtml = `<div class="kv-item"><b>最优策略：</b><span style="color:var(--cyan);font-weight:700;">${{dn.best_strategy}}</span> ｜ <b>累计评估：</b>${{dn.total_evals ?? "-"}} 次 ｜ <b>全程捕获：</b>${{dn.metrics.captured ? "是" : "否"}}</div>`;
+    const wm = dn.worst_seed_metrics || {{}};
+    const wWarns = Array.isArray(dn.safety_warnings) ? dn.safety_warnings : [];
+    const hasWorst = wm && typeof wm === "object" && Object.keys(wm).length > 0;
+    if (hasWorst) {{
+      const wWarned = (dn.worst_seed_passed === false) || wWarns.length > 0;
+      const wColor = wWarned ? "var(--amber)" : "var(--green)";
+      headHtml += `<div class="kv-item" style="margin-top:4px;color:${{wColor}};"><b>最差种子最小间距：</b>${{fmt2(wm.min_pair_dist)}} m ｜ <b>最差距目标：</b>${{fmt2(wm.min_target_dist)}} m ｜ <b>最差种子安全核验：</b>${{wWarned ? "存在告警" : "通过"}}</div>`;
+    }} else {{
+      headHtml += `<div class="kv-item" style="margin-top:4px;color:var(--muted);"><b>最差种子安全核验：</b>暂无多种子核验数据</div>`;
+    }}
+    if (wWarns.length) {{
+      headHtml += `<div style="margin-top:4px;color:var(--amber);font-size:11px;line-height:1.5;background:rgba(251,191,36,0.10);border:1px solid rgba(251,191,36,0.45);border-radius:6px;padding:5px 8px;">⚠ 最差种子安全告警：<br>${{wWarns.map(w => "· " + w).join("<br>")}}</div>`;
+    }}
+    headEl.innerHTML = headHtml;
+    const thrs = (g && g.thresholds) || (dn && dn.thresholds) || {{}};
     const order = ["capture_time", "min_pair_dist", "sector_gap", "path_length", "collision_steps"];
-    tbody.innerHTML = order.map(k => {{
+    let rowsHtml = order.map(k => {{
       const val = dn.metrics[k];
       if (val === undefined) return "";
       const thr = thrs[k];
@@ -809,6 +1070,12 @@ function renderPayload(payload) {{
       }}
       return `<tr><td>${{CN_NAME[k]}}</td><td><b>${{fmtNum(val)}} ${{UNIT[k]}}</b></td><td>${{req}}</td><td>${{statusCell}}</td></tr>`;
     }}).join("");
+    const tgVal = dn.metrics.min_target_dist;
+    if (tgVal !== undefined && tgVal !== null) {{
+      const tgOk = Number(tgVal) >= 2.0 - 1e-6;
+      rowsHtml += `<tr><td>距目标最近</td><td><b>${{fmtNum(tgVal)}} m</b></td><td>≥ 2.0 m</td><td>${{tgOk ? '<span style="color:var(--green);font-weight:700;">PASS</span>' : '<span style="color:var(--red);font-weight:700;">FAIL</span>'}}</td></tr>`;
+    }}
+    tbody.innerHTML = rowsHtml;
     const att = dn.attribution;
     attrEl.textContent = att && typeof att === "object"
       ? `归因：根因=${{att.root_cause || "无"}} | 卡点=${{att.stuck_metric || "无"}} | 建议=${{att.recommended_action || "无"}}`
@@ -830,6 +1097,36 @@ function renderPayload(payload) {{
   }}
   updateCompareCard();
 
+  // Panel 7: 中途动态重规划摘要
+  const midSum = payload.mid_replan_summary || null;
+  const midCard = document.getElementById("midSummaryCard");
+  const midBox = document.getElementById("midSummaryBox");
+  if (midSum) {{
+    midCard.style.display = "block";
+    const mr = midSum.replan_seg2_metrics || {{}};
+    const mb = midSum.baseline_seg2_metrics || {{}};
+    const gain = Number(mr.min_pair_dist || 0) - Number(mb.min_pair_dist || 0);
+    const tgGain = Number(mr.min_target_dist || 0) - Number(mb.min_target_dist || 0);
+    const gainColor = gain >= 0 ? "var(--green)" : "var(--red)";
+    const thr = midSum.new_thresholds || {{}};
+    const thrTxt = Object.keys(thr).length
+      ? Object.keys(thr).map(k => `${{CN_NAME[k] || k}} ${{BETTER[k] === "min" ? "≤" : "≥"}} ${{fmtNum(thr[k])}} ${{UNIT[k] || ""}}`).join("；")
+      : "-";
+    midBox.innerHTML = `
+      <div class="kv-item"><b>切换时刻：</b>${{fmt2(midSum.t_switch)}} s ｜ <b>场景：</b>${{midSum.scenario || "-"}} ｜ <b>保真度：</b>${{midSum.fidelity || "-"}}</div>
+      <div class="kv-item"><b>前段策略 → 后段策略：</b><span style="color:var(--cyan);font-weight:700;">${{midSum.initial_strategy || "-"}}</span> → <span style="color:var(--green);font-weight:700;">${{midSum.replan_strategy || "-"}}</span></div>
+      <div class="kv-item"><b>在线重规划耗时：</b><span style="color:var(--cyan);font-weight:700;">${{fmtMs(midSum.replan_ms)}}</span> ｜ <b>新规约判定：</b>${{midSum.replan_passed_new_spec ? "PASS" : "FAIL"}}</div>
+      <div class="kv-item"><b>后半程 min_pair_dist 提升：</b>反事实基线 ${{fmt2(mb.min_pair_dist)}} m ｜ 在线重规划 ${{fmt2(mr.min_pair_dist)}} m ｜ <span style="color:${{gainColor}};font-weight:700;">${{gain >= 0 ? "+" : ""}}${{fmt2(gain)}} m</span></div>
+      <div class="kv-item"><b>后半程距目标最近：</b>基线 ${{fmt2(mb.min_target_dist)}} m ｜ 重规划 ${{fmt2(mr.min_target_dist)}} m ｜ <span style="color:${{tgGain >= 0 ? "var(--green)" : "var(--red)"}};">${{tgGain >= 0 ? "+" : ""}}${{fmt2(tgGain)}} m</span>（安全线 ≥ 2.0 m）</div>
+      <div class="kv-item"><b>新规约阈值：</b>${{thrTxt}}</div>
+      ${{midSum.diff_summary ? `<div class="kv-item" style="color:var(--muted);"><b>规约差异：</b>${{midSum.diff_summary}}</div>` : ""}}
+      <div class="kv-item" style="color:var(--muted);"><b>初始任务：</b>${{midSum.mission_initial || "-"}}<br><b>中途新指令：</b>${{midSum.mission_mid || "-"}}</div>
+    `;
+  }} else {{
+    midCard.style.display = "none";
+    midBox.innerHTML = "";
+  }}
+
   // Replays
   const replays = payload.replays || [];
   const seedBar = document.getElementById("seedBar");
@@ -840,7 +1137,7 @@ function renderPayload(payload) {{
     replays.forEach((rp, idx) => {{
       const b = document.createElement("button");
       b.className = "btn-secondary" + (idx === 0 ? " active" : "");
-      b.textContent = `Seed ${{rp.seed}} (${{rp.captured ? rp.capture_time + "s" : "未捕获"}})`;
+      b.textContent = rp.label ? rp.label : `Seed ${{rp.seed}} (${{rp.captured ? rp.capture_time + "s" : "未捕获"}})`;
       b.onclick = () => selectSeed(idx);
       seedBar.appendChild(b);
     }});
@@ -1020,7 +1317,7 @@ function drawCurrentFrame() {{
   ctx.restore();
 
   // 目标防撞警戒圈（与安全层 target_safe_dist 对齐）
-  const safeR = (rp.target_safe_dist || 4.2) * scale;
+  const safeR = (rp.target_safe_dist || 3.8) * scale;
   ctx.save();
   ctx.setLineDash([3, 3]);
   ctx.beginPath(); ctx.arc(tx, ty, safeR, 0, Math.PI * 2);
@@ -1085,6 +1382,19 @@ function drawCurrentFrame() {{
     ctx.font = "bold 14px sans-serif";
     ctx.textAlign = "center";
     ctx.fillText(`围捕成功！耗时 ${{fr.t.toFixed(1)}} s`, canvas.width / 2, 54);
+    ctx.textAlign = "left";
+  }}
+
+  // 中途在线切策略横幅（仅重规划 replay，且已过切换时刻、尚未捕获）
+  if (rp.t_switch !== undefined && rp.t_switch !== null && fr.t >= Number(rp.t_switch) && !fr.captured) {{
+    const switchLabel = `t >= ${{Number(rp.t_switch).toFixed(1)}}s 已在线切换至新策略`;
+    ctx.font = "bold 13px sans-serif";
+    const switchW = Math.max(220, ctx.measureText(switchLabel).width + 36);
+    ctx.fillStyle = "rgba(56, 189, 248, 0.92)";
+    ctx.fillRect(canvas.width / 2 - switchW / 2, 8, switchW, 26);
+    ctx.fillStyle = "#06263a";
+    ctx.textAlign = "center";
+    ctx.fillText(switchLabel, canvas.width / 2, 26);
     ctx.textAlign = "left";
   }}
 
@@ -1217,6 +1527,42 @@ def _serve_interactive(port=8765, open_browser=True, initial_payload=None):
                         solve=True,
                     )
                     payload["response"]["spec_state"] = prev
+                    state["last_payload"] = payload
+                    data = json.dumps(payload, ensure_ascii=False, default=str).encode("utf-8")
+                    self._send(200, "application/json; charset=utf-8", data)
+                except Exception as exc:
+                    err = json.dumps({"error": str(exc)}, ensure_ascii=False).encode("utf-8")
+                    self._send(500, "application/json; charset=utf-8", err)
+            elif self.path == "/api/mid_replan":
+                try:
+                    req = json.loads(raw.decode("utf-8")) if raw else {}
+                    scenario = str(req.get("scenario", "greedy") or "greedy")
+                    if scenario not in config.SCENARIOS:
+                        scenario = "greedy"
+                    try:
+                        t_switch = float(req.get("t_switch", 16.0))
+                    except (TypeError, ValueError):
+                        t_switch = 16.0
+                    t_switch = max(4.0, min(float(config.T_SIM) - 5.0, t_switch))
+                    try:
+                        seed = int(req.get("seed", 0))
+                    except (TypeError, ValueError):
+                        seed = 0
+                    fidelity = str(req.get("fidelity", "B2") or "B2")
+                    if fidelity not in ("B2", "B3"):
+                        fidelity = "B2"
+                    mission_initial = str(req.get("mission_initial")
+                                          or "目标主动躲避，70秒内尽快围住，安全第一")
+                    mission_mid = str(req.get("mission_mid")
+                                      or "现在要求更加稳妥，最小安全间距提高到5.5米，安全第一")
+                    print(f"[VisualDemo] 中途重规划演练 ({scenario}/{fidelity}, "
+                          f"t_switch={t_switch:.1f}s, seed={seed})")
+                    res = run_mid_replan_case(
+                        mission_initial, mission_mid, t_switch=t_switch,
+                        scenario=scenario, seed=seed, fidelity=fidelity,
+                        budget_init=10, n_replan_per_strat=12,
+                    )
+                    payload = _mid_replan_payload(res, fidelity=fidelity)
                     state["last_payload"] = payload
                     data = json.dumps(payload, ensure_ascii=False, default=str).encode("utf-8")
                     self._send(200, "application/json; charset=utf-8", data)

@@ -170,6 +170,12 @@ def _build_gap_summary(thresholds, rep, conflicts, calib, scenario):
 
     total = rep.get("total_feasible_samples")
     joint = rep.get("joint_hits")
+    fragile = bool(rep.get("fragile_feasibility", False))
+    if fragile:
+        parts.append(
+            ("仅存在 {} 个单种子偶然命中样本（跨种子一致命中为 0），"
+             "在多随机种子闭环下无法稳定求解，判定为物理不可行。").format(
+                 int(joint) if _num(joint) is not None else 1))
     if not parts:
         bottleneck = rep.get("bottleneck_metric") or "多个约束的联合交集"
         gap = rep.get("bottleneck_gap")
@@ -294,6 +300,7 @@ def ground_and_gate(semantic_spec, calib, scenario):
     single_dim = _as_infeasible_list(report.get("single_dim_infeasible"))
     total = _num(report.get("total_feasible_samples"))
     joint = _num(report.get("joint_hits"))
+    fragile = bool(report.get("fragile_feasibility", False))
 
     if unmeasurable and not constraints:
         status = "unmeasurable"
@@ -301,7 +308,8 @@ def ground_and_gate(semantic_spec, calib, scenario):
         gap_summary = "任务包含当前 7 项白名单无法测量的物理要求：{}。" \
                       "已显式拒识，未进入求解。".format(
                           "、".join(str(u.get("raw_text", "")) for u in unmeasurable))
-    elif conflicts or single_dim or (total is not None and total > 0 and not joint):
+    elif (conflicts or single_dim or fragile or
+          (total is not None and total > 0 and not joint)):
         status = "infeasible"
         feasible = False
         gap_summary = _build_gap_summary(

@@ -25,8 +25,8 @@ class TestE4DatasetGroundTruth(unittest.TestCase):
             gs = spec_eval.make_grounded_spec(c["gold_numbers"])
             r_b2 = diagnose.check_static_feasibility(gs, cal_b2, c["scenario"])
             r_b3 = diagnose.check_static_feasibility(gs, cal_b3, c["scenario"])
-            b2_ok = (not r_b2["single_dim_infeasible"]) and (r_b2["joint_hits"] > 0)
-            b3_ok = (not r_b3["single_dim_infeasible"]) and (r_b3["joint_hits"] > 0)
+            b2_ok = (not r_b2["single_dim_infeasible"]) and (r_b2["joint_hits"] > 0) and (not r_b2.get("fragile_feasibility"))
+            b3_ok = (not r_b3["single_dim_infeasible"]) and (r_b3["joint_hits"] > 0) and (not r_b3.get("fragile_feasibility"))
             if c["bucket"] == "ood_double_neg_unit":
                 self.assertTrue(b2_ok, f"OOD {c['id']} should be feasible in B2: {r_b2}")
                 self.assertTrue(b3_ok, f"OOD {c['id']} should be feasible in B3: {r_b3}")
@@ -43,8 +43,8 @@ class TestE4DatasetGroundTruth(unittest.TestCase):
             gs = spec_eval.make_grounded_spec(c["gold_numbers"])
             r_b2 = diagnose.check_static_feasibility(gs, cal_b2, c["scenario"])
             r_b3 = diagnose.check_static_feasibility(gs, cal_b3, c["scenario"])
-            b2_ok = (not r_b2["single_dim_infeasible"]) and (r_b2["joint_hits"] > 0)
-            b3_ok = (not r_b3["single_dim_infeasible"]) and (r_b3["joint_hits"] > 0)
+            b2_ok = (not r_b2["single_dim_infeasible"]) and (r_b2["joint_hits"] > 0) and (not r_b2.get("fragile_feasibility"))
+            b3_ok = (not r_b3["single_dim_infeasible"]) and (r_b3["joint_hits"] > 0) and (not r_b3.get("fragile_feasibility"))
             if c["bucket"] == "clear_num_unit":
                 self.assertTrue(b2_ok, f"{c['id']} should be feasible in B2: {r_b2}")
                 self.assertTrue(b3_ok, f"{c['id']} should be feasible in B3: {r_b3}")

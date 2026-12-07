@@ -235,7 +235,8 @@ class BOSearcher(StrategySearcher):
 # ----------------------------------------------------------------------
 _NUM_METRICS = ("capture_time", "min_pair_dist", "sector_gap", "path_length",
                 "collision_steps", "thrust_peak", "turn_time")
-_EXTRA_NUM_METRICS = ("sectors_max", "mean_dist_end", "decisions")
+_EXTRA_NUM_METRICS = ("sectors_max", "mean_dist_end", "decisions",
+                      "min_target_dist", "target_collision_steps")
 
 
 def _aggregate_rollouts(rows):
@@ -263,8 +264,12 @@ def _aggregate_rollouts(rows):
 def optimize_strategy(strategy_name, scenario, score_fn, fidelity="B2",
                       executor="ideal", searcher="bo", budget=30,
                       search_seed=0, eval_seeds=(0,), ctrl_params=None,
-                      early_stop_fn=None):
+                      early_stop_fn=None, racing=True):
     """在指定策略族上优化参数。
+
+    racing=True 且 eval_seeds 多于 1 个时启用"首种子竞速早剪枝"：
+    先只仿真 seeds[0]，若其单种子得分已显著劣于当前最优（或丢失捕获），
+    直接跳过剩余种子并把惩罚分数喂给搜索器，降低无效多种子仿真开销。
 
     返回 dict:
       {
@@ -303,10 +308,48 @@ def optimize_strategy(strategy_name, scenario, score_fn, fidelity="B2",
         params = st.clip(srch.ask())
 
         rows = []
-        for seed in seeds:
-            rows.append(sim_env.rollout(
-                scenario, seed, params, strategy=strategy_name,
-                fidelity=fidelity, executor=executor, ctrl_params=ctrl_params))
+        if bool(racing) and len(seeds) > 1 and math.isfinite(best_score):
+            # ---- 首种子竞速：先看 seeds[0]，明显更差则早剪枝 ----
+            r0 = sim_env.rollout(
+                scenario, seeds[0], params, strategy=strategy_name,
+                fidelity=fidelity, executor=executor, ctrl_params=ctrl_params)
+            m0 = _aggregate_rollouts([r0])
+            try:
+                sc0 = float(score_fn(m0))
+            except Exception:
+                sc0 = 1e12
+            if not math.isfinite(sc0):
+                sc0 = 1e12
+
+            capture_regress = (bool(best_metrics.get("captured", False))
+                               and not bool(r0.get("captured", False)))
+            if sc0 > float(best_score) * 1.45 + 2.0 or capture_regress:
+                # 惩罚分数：保证该坏点在 GP 中排名靠后，不干扰最优解搜索
+                sc_pen = max(float(sc0),
+                             float(best_score) * 1.45 + 2.0)
+                srch.tell(params, sc_pen)
+                n_evals += 1
+                history.append({
+                    "iteration": it,
+                    "params": dict(params),
+                    "score": float(sc_pen),
+                    "metrics": m0,
+                    "seeds": list(seeds),
+                    "racing_pruned": True,
+                })
+                continue
+
+            # 首种子不差：复用 r0，再补齐其余种子
+            rows = [r0]
+            for seed in seeds[1:]:
+                rows.append(sim_env.rollout(
+                    scenario, seed, params, strategy=strategy_name,
+                    fidelity=fidelity, executor=executor, ctrl_params=ctrl_params))
+        else:
+            for seed in seeds:
+                rows.append(sim_env.rollout(
+                    scenario, seed, params, strategy=strategy_name,
+                    fidelity=fidelity, executor=executor, ctrl_params=ctrl_params))
         metrics = _aggregate_rollouts(rows)
 
         try:

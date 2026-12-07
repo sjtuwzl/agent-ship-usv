@@ -323,6 +323,7 @@ def _run_verifier_stress_on_real_e4(cases, arm4_b2_rows, cal_b2):
         "mut_priority_inversion": {"n": 0, "flagged": 0},
         "mut_out_of_bounds": {"n": 0, "flagged": 0},
         "mut_slot_misbinding": {"n": 0, "flagged": 0},
+        "mut_slot_misbinding_joint": {"n": 0, "flagged": 0},
         "ctrl_U8_scale_x2.5": {"n": 0, "flagged": 0},
         "ctrl_U9_redundant_slack": {"n": 0, "flagged": 0},
     }
@@ -416,8 +417,12 @@ def _run_verifier_stress_on_real_e4(cases, arm4_b2_rows, cal_b2):
                 gs_sw["thresholds"][m1] = v2
                 gs_sw["thresholds"][m2] = v1
                 r_sw = verifier.run_falsification_battery(gs_sw, ass, cal_b2, scn)
+                bg = verifier.check_binding_consistency(gs_sw, ass)
+                joint_caught = bool(r_sw["flagged"] or not bg["consistent"])
                 stats["mut_slot_misbinding"]["n"] += 1
                 stats["mut_slot_misbinding"]["flagged"] += int(r_sw["flagged"])
+                stats["mut_slot_misbinding_joint"]["n"] += 1
+                stats["mut_slot_misbinding_joint"]["flagged"] += int(joint_caught)
 
     summary = {}
     for k, v in stats.items():
@@ -447,9 +452,11 @@ def _run_closed_loop_panel(cases, bo_budget=12, eval_seeds=(0, 1, 2)):
             c["text"], fidelity=fid, executor="ideal", scenario=None,
             client=client, solve=True, bo_budget=bo_budget,
             eval_seeds=eval_seeds, max_relax_rounds=1, enable_tier2_judge=False,
+            default_no_collision=True, retry_on_search_failure=True,
         )
         dn = res.get("downstream") or {}
         m = dn.get("metrics") or {}
+        w = dn.get("worst_seed_metrics") or {}
         rows.append({
             "id": cid,
             "fidelity": fid,
@@ -461,6 +468,8 @@ def _run_closed_loop_panel(cases, bo_budget=12, eval_seeds=(0, 1, 2)):
             "best_strategy": dn.get("best_strategy"),
             "capture_time": round(float(m.get("capture_time", 0.0)), 2) if m else None,
             "min_pair_dist": round(float(m.get("min_pair_dist", 0.0)), 2) if m else None,
+            "min_target_dist": round(float(m.get("min_target_dist", 0.0)), 2) if m else None,
+            "worst_min_dist": round(float(w.get("min_pair_dist", 0.0)), 2) if w else None,
             "sector_gap": round(float(m.get("sector_gap", 0.0)), 1) if m else None,
             "path_length": round(float(m.get("path_length", 0.0)), 1) if m else None,
             "relax_rounds": len(dn.get("relax_history") or []),
@@ -513,6 +522,7 @@ _STRESS_LABEL = {
     "mut_priority_inversion": ("静默缺陷：优先级反转 (U3)", "应尽量 100%"),
     "mut_out_of_bounds": ("静默缺陷：越出标定包络 (U4)", "应尽量 100%"),
     "mut_slot_misbinding": ("静默缺陷：跨槽位数值错绑 (U7)", "依赖包络/单违约，余量交Binding Gate"),
+    "mut_slot_misbinding_joint": ("静默缺陷：跨槽位错绑 (U7 + Binding Gate 联合)", "Tier-1 + §6.1门控联合应达 100%"),
     "ctrl_U8_scale_x2.5": ("理论不可见对照：目标缩放×2.5 (U8)", "Prop. 6 应严格 0.0%"),
     "ctrl_U9_redundant_slack": ("理论不可见对照：冗余松弛行 (U9)", "Prop. 7 应严格 0.0%"),
 }
@@ -587,8 +597,8 @@ def render_markdown_report(out, cases):
         "",
         f"- **总览**：捕获率 **{cl['captured_rate_pct']:.1f}%** ｜ 全约束达标率 **{cl['pass_rate_pct']:.1f}%** ｜ 零碰撞率 **{cl['collision_free_pct']:.1f}%** ｜ 均摊求解 **{cl['avg_solve_s']} s** ｜ 胜出策略分布 `{cl['strategy_counts']}`",
         "",
-        "| 用例 | 环境/场景 | 判定 | 胜出策略 | 捕获时间 (s) | 最小间距 (m) | 角间隙 (°) | 总航程 (m) | 零碰撞 | 放松轮 | 归因 | 耗时 (s) | 原始指令摘要 |",
-        "| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :--- |",
+        "| 用例 | 环境/场景 | 判定 | 胜出策略 | 捕获时间 (s) | 最小间距 (m) | 最近距目标 (m) | 角间隙 (°) | 总航程 (m) | 零碰撞 | 放松轮 | 归因 | 耗时 (s) | 原始指令摘要 |",
+        "| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :--- |",
     ]
     for r in cl["rows"]:
         tag = "✅ PASS" if r["passed"] else "❌ FAIL"
@@ -598,7 +608,7 @@ def render_markdown_report(out, cases):
             txt += "…"
         lines.append(
             f"| `{r['id']}` | {r['fidelity']}/{r['scenario']} | {tag} | `{r['best_strategy']}` | "
-            f"{r['capture_time']} | {r['min_pair_dist']} | {r['sector_gap']} | {r['path_length']} | "
+            f"{r['capture_time']} | {r['min_pair_dist']} | {r['min_target_dist']} | {r['sector_gap']} | {r['path_length']} | "
             f"{col_tag} | {r['relax_rounds']} | {r['root_cause'] or '—'} | {r['solve_s']} | {txt} |"
         )
 

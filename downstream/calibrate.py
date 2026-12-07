@@ -135,7 +135,7 @@ def calibrate_environment(fidelity="B2", executor="ideal",
             pts = solver.lhs(n_per, st.dim, rng)
 
             samples = []
-            for u in pts:
+            for pi, u in enumerate(pts):
                 params = st.clip({
                     n: float(st.params[n][0] +
                              float(u[i]) * (st.params[n][1] - st.params[n][0]))
@@ -150,9 +150,16 @@ def calibrate_environment(fidelity="B2", executor="ideal",
                         "captured": bool(raw.get("captured", False)),
                         "strategy": str(name),
                         "seed": int(sd),
+                        "param_idx": int(pi),
                     }
                     for metric in PREDICATES:
                         row[metric] = _safe_float(raw.get(metric, 0.0))
+                    # 目标船防撞强化相关的附加指标也进入标定样本，
+                    # 供静态门控/诊断按 (strategy, param_idx) 跨种子复核。
+                    row["min_target_dist"] = _safe_float(
+                        raw.get("min_target_dist", 0.0))
+                    row["target_collision_steps"] = _safe_float(
+                        raw.get("target_collision_steps", 0.0))
                     samples.append(row)
                     all_samples.append(row)
 
@@ -169,6 +176,8 @@ def calibrate_environment(fidelity="B2", executor="ideal",
             item = {"strategy": str(row.get("strategy"))}
             for metric in PREDICATES:
                 item[metric] = _safe_float(row.get(metric, 0.0))
+            item["param_idx"] = int(row.get("param_idx", -1))
+            item["seed"] = int(row.get("seed", 0))
             feasible_samples.append(item)
 
         by_scenario[scenario] = {

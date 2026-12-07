@@ -306,23 +306,29 @@ def rollout(scenario, seed, params, strategy="sector_lock",
                 psi_ref = u.cmd_heading
 
             sr_ref = u.cmd_speed_ratio
+            tg_hit = False
             if sim.get("sep", True):
                 sr_tg, hd_tg, tg_hit = target_guard_command(
                     u, env.target, sim, sr_ref,
-                    math.degrees(psi_ref) % 360.0, goal=g, safe_margin=1.0
+                    math.degrees(psi_ref) % 360.0, goal=g, safe_margin=1.6
                 )
                 if tg_hit:
                     sr_ref = sr_tg
                     psi_ref = math.radians(hd_tg)
 
             new_psi, _r, _d = ex.step(psi_ref, dt)
-            # 速度仍按一阶加速度限幅逼近安全层给出的速度指令
+            # 速度仍按一阶加速度限幅逼近安全层给出的速度指令；
+            # 近目标紧急倒车制动时允许更大减速度，常规加减速仍保持 a_max。
+            accel_max = u.a_max
+            decel_max = u.a_max
+            if tg_hit and sr_ref <= 0.25 and u.dist_to(env.target) < 4.0:
+                decel_max = 1.8 * u.a_max
             v_target = sr_ref * u.v_max
             dv = v_target - u.v
-            if dv > u.a_max * dt:
-                dv = u.a_max * dt
-            elif dv < -u.a_max * dt:
-                dv = -u.a_max * dt
+            if dv > accel_max * dt:
+                dv = accel_max * dt
+            elif dv < -decel_max * dt:
+                dv = -decel_max * dt
             u.v = min(max(u.v + dv, 0.0), u.v_max)
 
             u.heading = controller.wrap_pi(new_psi)

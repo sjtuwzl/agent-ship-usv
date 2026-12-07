@@ -61,7 +61,7 @@ class TestUpstreamBackbone(unittest.TestCase):
                 {"metric": "min_pair_dist", "level": "high", "dir": ">="},
             ],
             "priority": ["min_pair_dist", "capture_time"],
-            "user_numbers": {"capture_time": 90.0, "min_pair_dist": 8.8},
+            "user_numbers": {"capture_time": 90.0, "min_pair_dist": 8.5},
         })
         g_b2 = grounding_gate.ground_and_gate(sem, cal_b2, "straight")
         g_b3 = grounding_gate.ground_and_gate(sem, cal_b3, "straight")
@@ -194,11 +194,11 @@ class TestUpstreamBackbone(unittest.TestCase):
                     {"metric": "min_pair_dist", "level": "high", "dir": ">="},
                 ],
                 "priority": ["min_pair_dist", "capture_time"],
-                "user_numbers": {"capture_time": 90.0, "min_pair_dist": 8.8},
+                "user_numbers": {"capture_time": 90.0, "min_pair_dist": 8.5},
                 "unmeasurable": [],
             },
         }])
-        res_inf = pipeline.run_mission("目标直线逃跑，90秒内抓住且最小安全间距不小于8.8米", fidelity="B3", client=c_inf, solve=True)
+        res_inf = pipeline.run_mission("目标直线逃跑，90秒内抓住且最小安全间距不小于8.5米", fidelity="B3", client=c_inf, solve=True)
         self.assertEqual(res_inf["status"], "infeasible")
         self.assertIsNone(res_inf["downstream"])
 
@@ -297,6 +297,76 @@ class TestUpstreamBackbone(unittest.TestCase):
         self.assertTrue(res_rep["verification"]["repaired"])
         self.assertTrue(res_rep["verification"]["passed_tier1"])
         self.assertIn("path_length", res_rep["spec_state"]["grounded_spec"]["thresholds"])
+
+    def test_fragile_single_seed_gate_and_deterministic_bound_projection(self):
+        # 1) Static gate rejects isolated 1-seed fluke when multi_seed_hits == 0
+        from downstream import diagnose
+        cal_mock = {
+            "seeds": [0, 1],
+            "by_scenario": {
+                "straight": {
+                    "quantiles": {
+                        "capture_time": {"min": 25.0, "p10": 35.0, "p25": 45.0, "p50": 55.0, "p75": 70.0, "p90": 95.0, "max": 118.0},
+                        "min_pair_dist": {"min": 2.0, "p10": 3.0, "p25": 4.0, "p50": 5.0, "p75": 6.5, "p90": 7.5, "max": 8.6},
+                    },
+                    "feasible_samples": [
+                        {"strategy": "wide_spread", "param_idx": 0, "seed": 0, "capture_time": 60.0, "min_pair_dist": 8.55,
+                         "sector_gap": 180.0, "path_length": 400.0, "collision_steps": 0.0, "thrust_peak": 0.0, "turn_time": 0.0},
+                        {"strategy": "wide_spread", "param_idx": 0, "seed": 1, "capture_time": 65.0, "min_pair_dist": 6.20,
+                         "sector_gap": 180.0, "path_length": 410.0, "collision_steps": 0.0, "thrust_peak": 0.0, "turn_time": 0.0},
+                    ],
+                }
+            },
+        }
+        gs_fluke = spec_eval.make_grounded_spec({"capture_time": 90.0, "min_pair_dist": 8.5})
+        rep = diagnose.check_static_feasibility(gs_fluke, cal_mock, "straight")
+        self.assertEqual(rep["joint_hits"], 1)
+        self.assertEqual(rep["multi_seed_hits"], 0)
+        self.assertTrue(rep["fragile_feasibility"])
+        sem_fluke = schema.normalize_semantic_spec({
+            "constraints": [
+                {"metric": "capture_time", "level": "low", "dir": "<="},
+                {"metric": "min_pair_dist", "level": "high", "dir": ">="},
+            ],
+            "priority": ["min_pair_dist", "capture_time"],
+            "user_numbers": {"capture_time": 90.0, "min_pair_dist": 8.5},
+        })
+        gate_fluke = grounding_gate.ground_and_gate(sem_fluke, cal_mock, "straight")
+        self.assertFalse(gate_fluke["feasible"])
+        self.assertEqual(gate_fluke["status"], "infeasible")
+        self.assertIn("单种子偶然命中", gate_fluke["gap_summary"])
+
+        # 2) Deterministic U-A1 projection fallback recovers out-of-bounds threshold if LLM repair stays OOB
+        cal_b2 = grounding_gate.load_calib("B2", "ideal")
+        q_ct = cal_b2["by_scenario"]["straight"]["quantiles"]["capture_time"]
+        bad_ct = round(0.3 * float(q_ct["min"]), 1)
+        sem_bad = schema.normalize_semantic_spec({
+            "constraints": [{"metric": "capture_time", "level": "high", "dir": "<="}],
+            "priority": ["capture_time"],
+            "user_numbers": {"capture_time": bad_ct},
+        })
+        gs_bad = spec_eval.make_grounded_spec({"capture_time": bad_ct}, priority=["capture_time"])
+        ass_ok = schema.normalize_assertions({
+            "expected_constraints": {"capture_time": round(float(q_ct["p50"]), 1)},
+            "expected_priority": ["capture_time"],
+            "user_numbers": {},
+        })
+        # Mock LLM returns still-OOB threshold -> deterministic projection must clamp it cleanly
+        c_oob = _MockClient([{
+            "semantic_spec": {
+                "constraints": [{"metric": "capture_time", "level": "high", "dir": "<="}],
+                "priority": ["capture_time"],
+                "user_numbers": {"capture_time": bad_ct},
+                "unmeasurable": [],
+            }
+        }])
+        vr = verifier.verify_and_repair(
+            "目标直线逃跑，尽快抓到", sem_bad, gs_bad, ass_ok, cal_b2, "straight",
+            client=c_oob, max_repairs=1,
+        )
+        self.assertTrue(vr["deterministic_bound_projected"])
+        self.assertNotIn("U-A1", vr["tier1_report"]["convicting_classes"])
+        self.assertGreaterEqual(vr["repaired_grounded_spec"]["thresholds"]["capture_time"], float(q_ct["min"]))
 
 
 if __name__ == "__main__":

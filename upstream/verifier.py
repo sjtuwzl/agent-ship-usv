@@ -520,7 +520,38 @@ def _ask_json(client, system, user, tag):
         return client.ask_json(system, user)
 
 
-def _repair_prompt(text, semantic_spec, convictions, expected_constraints):
+def _calib_envelope_of(calib, scenario):
+    """从标定档案中提取当前场景的简化分位包络（min/p10/p50/p90/max）。"""
+    if not isinstance(calib, dict):
+        return {}
+    by_scenario = calib.get("by_scenario") or {}
+    if not isinstance(by_scenario, dict):
+        return {}
+    block = by_scenario.get(scenario) or {}
+    if not isinstance(block, dict):
+        return {}
+    quantiles = block.get("quantiles") or {}
+    if not isinstance(quantiles, dict):
+        return {}
+    envelope = {}
+    for metric in ("capture_time", "sector_gap", "path_length",
+                   "collision_steps", "thrust_peak", "turn_time",
+                   "min_pair_dist"):
+        raw = quantiles.get(metric)
+        if not isinstance(raw, dict):
+            continue
+        item = {}
+        for key in ("min", "p10", "p50", "p90", "max"):
+            number = _finite(raw.get(key))
+            if number is not None:
+                item[key] = round(number, 2)
+        if "min" in item and "max" in item:
+            envelope[metric] = item
+    return envelope
+
+
+def _repair_prompt(text, semantic_spec, convictions, expected_constraints,
+                   calib_envelope=None):
     system = (
         "你是 USV 任务规格定向修复器。你只输出一个 JSON 对象，不要输出解释。\n"
         "根据给定的反证清单修正语义规约，只能使用 7 个白名单谓词：\n"
@@ -533,13 +564,43 @@ def _repair_prompt(text, semantic_spec, convictions, expected_constraints):
         "\"hard_no_collision\": true}}。\n"
         "不得猜测物理可行性，不得输出可行性结论。"
     )
-    user = json.dumps({
+    if calib_envelope:
+        system += (
+            "\n若反证包含越出标定包络（U-A1），请参考 `calib_envelope` 将超界阈值"
+            "调整到当前环境可达分位区间（`<=` 型取 `[p10, p90]`，`>=` 型取 `[p10, p90]`）"
+            "或移除明显违背物理极值的 `user_numbers`。"
+        )
+    payload = {
         "mission": text,
         "current_semantic_spec": semantic_spec,
         "convictions": convictions,
         "expected_constraints": expected_constraints,
-    }, ensure_ascii=False, default=str)
+    }
+    if calib_envelope:
+        payload["calib_envelope"] = calib_envelope
+    user = json.dumps(payload, ensure_ascii=False, default=str)
     return system, user
+
+
+def _project_threshold_to_envelope(threshold, direction, envelope):
+    """把越界阈值确定性投影到标定包络的安全可达边界。"""
+    if not isinstance(envelope, dict):
+        return None
+    q_min = _finite(envelope.get("min"))
+    q_max = _finite(envelope.get("max"))
+    p10 = _finite(envelope.get("p10"))
+    p90 = _finite(envelope.get("p90"))
+    if q_min is None or q_max is None:
+        return None
+    if direction == ">=":
+        projected = max(min(threshold, q_max), q_min)
+        if threshold > q_max and p90 is not None:
+            projected = p90
+    else:
+        projected = min(max(threshold, q_min), q_max)
+        if threshold < q_min and p10 is not None:
+            projected = p10
+    return round(float(projected), 2)
 
 
 def verify_and_repair(text, semantic_spec, grounded_spec, assertions, calib,
@@ -596,6 +657,7 @@ def verify_and_repair(text, semantic_spec, grounded_spec, assertions, calib,
     tier1 = run_falsification_battery(
         current_grounded, effective, calib, scenario)
 
+    calib_envelope = _calib_envelope_of(calib, scenario)
     repaired = False
     repaired_semantic = semantic_spec
     repaired_grounded = current_grounded
@@ -616,7 +678,8 @@ def verify_and_repair(text, semantic_spec, grounded_spec, assertions, calib,
                 })
         system, user = _repair_prompt(
             text, repaired_semantic, repair_reasons,
-            effective.get("expected_constraints") or {})
+            effective.get("expected_constraints") or {},
+            calib_envelope=calib_envelope)
         try:
             raw = _ask_json(
                 client, system, user, "upstream_repair")
@@ -655,6 +718,94 @@ def verify_and_repair(text, semantic_spec, grounded_spec, assertions, calib,
             repaired_grounded, effective, calib, scenario)
         repaired = True
 
+    # 确定性超界投影兜底：LLM 1 轮修复后若仍报 U-A1，直接把阈值压回标定包络，
+    # 避免“物理不可达阈值”在 1-shot 修复中反复往返。
+    deterministic_bound_projected = False
+    if repaired and calib_envelope and "U-A1" in (tier1.get("convicting_classes") or []):
+        metrics = []
+        for item in tier1.get("convictions") or []:
+            if item.get("class") != "U-A1":
+                continue
+            metric = item.get("metric")
+            if metric and str(metric) not in metrics:
+                metrics.append(str(metric))
+        if not metrics:
+            try:
+                report = diagnose.check_static_feasibility(
+                    repaired_grounded, calib, scenario)
+            except Exception:
+                report = None
+            infeasible = report.get("single_dim_infeasible") if isinstance(report, dict) else None
+            candidates = []
+            if isinstance(infeasible, dict):
+                candidates = [str(m) for m in infeasible]
+            elif isinstance(infeasible, (list, tuple)):
+                for entry in infeasible:
+                    if isinstance(entry, dict):
+                        metric = entry.get("metric") or entry.get("name")
+                    else:
+                        metric = entry
+                    if metric:
+                        candidates.append(str(metric))
+            metrics = [m for m in candidates if m not in metrics]
+        constraints = _constraint_map(repaired_grounded)
+        if not metrics:
+            for metric, entry in constraints.items():
+                envelope = calib_envelope.get(metric)
+                threshold = _entry_threshold(entry)
+                if not isinstance(envelope, dict) or threshold is None:
+                    continue
+                q_min = _finite(envelope.get("min"))
+                q_max = _finite(envelope.get("max"))
+                if q_min is not None and q_max is not None \
+                        and (threshold < q_min or threshold > q_max):
+                    metrics.append(metric)
+        numbers = repaired_semantic.get("user_numbers")
+        if not isinstance(numbers, dict):
+            numbers = {}
+            repaired_semantic["user_numbers"] = numbers
+        for metric in metrics:
+            envelope = calib_envelope.get(metric)
+            entry = constraints.get(metric)
+            if not isinstance(envelope, dict) or entry is None:
+                continue
+            threshold = _entry_threshold(entry)
+            if threshold is None:
+                continue
+            direction = _entry_dir(entry, metric)
+            projected = _project_threshold_to_envelope(
+                threshold, direction, envelope)
+            if projected is None or abs(projected - threshold) <= 1e-9:
+                continue
+            if not isinstance(entry, dict):
+                entry = {"metric": metric, "threshold": projected,
+                         "dir": direction}
+            else:
+                entry["threshold"] = projected
+            constraints[metric] = entry
+            raw_constraints = repaired_grounded.get("constraints")
+            if isinstance(raw_constraints, dict):
+                raw_constraints[metric] = dict(entry)
+            elif isinstance(raw_constraints, list):
+                repaired_grounded["constraints"] = [
+                    dict(entry) if isinstance(it, dict)
+                    and str(it.get("metric")) == metric else it
+                    for it in raw_constraints]
+            else:
+                repaired_grounded["constraints"] = constraints
+            thresholds = repaired_grounded.get("thresholds")
+            if not isinstance(thresholds, dict):
+                thresholds = {}
+                repaired_grounded["thresholds"] = thresholds
+            thresholds[metric] = projected
+            numbers[metric] = projected
+            deterministic_bound_projected = True
+        if deterministic_bound_projected:
+            binding_gate = check_binding_consistency(
+                repaired_grounded, effective)
+            tier1 = run_falsification_battery(
+                repaired_grounded, effective, calib, scenario)
+
     # 原论文 §6.1 Binding-Consistent Gate 真正生效：
     # 若表面绑定仍不一致，将存疑样本降级交 Tier-2 人工/建议复核，禁止把前端解析噪声变成 Tier-1 硬拒误报！
     escalated_to_tier2 = not bool(binding_gate.get("eligible_for_hard_gate", True))
@@ -688,6 +839,7 @@ def verify_and_repair(text, semantic_spec, grounded_spec, assertions, calib,
         "binding_gate": binding_gate,
         "tier1_report": tier1,
         "repaired": repaired,
+        "deterministic_bound_projected": bool(deterministic_bound_projected),
         "repaired_semantic_spec": repaired_semantic,
         "repaired_grounded_spec": repaired_grounded,
         "confirmation_card": confirmation_card,
