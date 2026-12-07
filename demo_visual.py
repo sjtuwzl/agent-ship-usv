@@ -24,6 +24,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import config
 from downstream import sim_env
 from upstream.pipeline import run_mission
+from upstream.refiner import refine_mission, rollback_spec_state
 
 _PRESETS = [
     ("B2 贪心躲避 + 多目标 + 防撞", "B2", "ideal",
@@ -52,21 +53,7 @@ def _parse_seeds(text):
     return tuple(out) if out else (0, 1, 2)
 
 
-def run_with_replay(text, fidelity="B2", executor="ideal", scenario=None,
-                    bo_budget=12, eval_seeds=(0, 1, 2), solve=True):
-    """运行完整主干，并为胜出策略录制逐帧 2D 闭环围捕轨迹。"""
-    resp = run_mission(
-        text,
-        fidelity=fidelity,
-        executor=executor,
-        scenario=scenario,
-        solve=solve,
-        bo_budget=int(bo_budget),
-        eval_seeds=tuple(eval_seeds),
-        enable_tier2_judge=False,
-        default_scenario="straight",
-    )
-
+def _record_replays(resp, fidelity, executor, eval_seeds):
     replays = []
     dn = resp.get("downstream") or {}
     best_strat = dn.get("best_strategy")
@@ -98,7 +85,24 @@ def run_with_replay(text, fidelity="B2", executor="ideal", scenario=None,
                 "capture_hold": float(rec.get("capture_hold", 3.0)),
                 "frames": rec.get("frames", []),
             })
+    return replays
 
+
+def run_with_replay(text, fidelity="B2", executor="ideal", scenario=None,
+                    bo_budget=12, eval_seeds=(0, 1, 2), solve=True):
+    """运行完整主干，并为胜出策略录制逐帧 2D 闭环围捕轨迹。"""
+    resp = run_mission(
+        text,
+        fidelity=fidelity,
+        executor=executor,
+        scenario=scenario,
+        solve=solve,
+        bo_budget=int(bo_budget),
+        eval_seeds=tuple(eval_seeds),
+        enable_tier2_judge=False,
+        default_scenario="straight",
+    )
+    replays = _record_replays(resp, fidelity, executor, eval_seeds)
     return {
         "mission_text": text,
         "response": resp,
@@ -314,6 +318,7 @@ def _html_template(initial_payload=None, interactive_server=True):
   <h1>多 USV 协同围捕 · <span>自由自然语言智能决策演示台</span></h1>
   <div style="display:flex;gap:8px;align-items:center;">
     <span class="pill" id="modePill">自包含主干 ship_code</span>
+    <button class="btn-secondary" id="pinBtn" style="display:none;" onclick="pinForCompare()">固定为对照 A</button>
     <button class="btn-secondary" id="exportBtn" style="display:none;" onclick="exportHtml()">导出离线 HTML</button>
   </div>
 </header>
@@ -359,6 +364,16 @@ def _html_template(initial_payload=None, interactive_server=True):
       </div>
       <button class="btn-primary" id="runBtn" onclick="runCurrent()">生成围捕策略并可视化演示</button>
       <div class="spinner" id="spinner"><div class="dot"></div><span>正在解析语义、运行 0% FPR 证伪电池并执行闭环优化...</span></div>
+      <div id="refineBox" style="display:none;margin-top:12px;padding-top:10px;border-top:1px solid var(--border);">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+          <span style="font-size:12px;color:var(--green);font-weight:700;">多轮增量改需求（当前 <span id="revBadge">v1</span>）</span>
+          <button class="btn-secondary" id="undoBtn" onclick="undoRefine()" style="font-size:11px;padding:3px 8px;">回退上一版</button>
+        </div>
+        <div style="display:flex;gap:6px;">
+          <input id="refineInput" type="text" placeholder="如：队形再铺开点，时间放宽到85秒" style="flex:1;min-width:0;background:#091524;color:var(--text);border:1px solid var(--border);border-radius:6px;padding:6px 8px;font-size:12px;" />
+          <button class="btn-secondary active" onclick="submitRefine()">增量更新</button>
+        </div>
+      </div>
     </div>
 
     <div class="card" id="presetCard">
@@ -405,6 +420,16 @@ def _html_template(initial_payload=None, interactive_server=True):
             <span><i class="lg-dot" style="background:#a78bfa;"></i>USV-3</span>
             <span><i class="lg-dot" style="background:#f87171;"></i>目标船（红虚圈=15m捕获圈，亮绿=已占扇区）</span>
           </div>
+          <div style="margin-top:10px;display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+            <div style="background:#091524;border:1px solid var(--border);border-radius:6px;padding:6px;">
+              <div style="font-size:11px;color:var(--cyan);margin-bottom:4px;">最小间距曲线 min_pair_dist(t)</div>
+              <canvas id="chartSep" width="260" height="90" style="width:100%;height:90px;display:block;"></canvas>
+            </div>
+            <div style="background:#091524;border:1px solid var(--border);border-radius:6px;padding:6px;">
+              <div style="font-size:11px;color:var(--amber);margin-bottom:4px;">扇区角间隙曲线 sector_gap(t)</div>
+              <canvas id="chartGap" width="260" height="90" style="width:100%;height:90px;display:block;"></canvas>
+            </div>
+          </div>
         </div>
 
         <div style="display:flex;flex-direction:column;gap:12px;">
@@ -420,6 +445,13 @@ def _html_template(initial_payload=None, interactive_server=True):
               <tbody><tr><td colspan="4" style="color:var(--muted);">尚未执行闭环求解</td></tr></tbody>
             </table>
             <div id="attribBox" style="margin-top:8px;font-size:12px;color:var(--muted);"></div>
+          </div>
+          <div class="card" id="compareCard" style="background:#0a1829;display:none;">
+            <h2>⑥ 并排对照（对照 A vs 当前运行 B）</h2>
+            <table class="mtbl" id="compareTable">
+              <thead><tr><th>指标</th><th>对照 A</th><th>当前 B</th><th>变化</th></tr></thead>
+              <tbody></tbody>
+            </table>
           </div>
         </div>
       </div>
@@ -458,6 +490,7 @@ const BETTER = {{
 const USV_COLORS = ["#38bdf8", "#34d399", "#a78bfa"];
 
 let currentPayload = null;
+let pinnedCompare = null;
 let currentSeedIdx = 0;
 let frameIdx = 0;
 let playing = false;
@@ -477,6 +510,7 @@ function initUI() {{
     document.getElementById("presetCard").style.display = "none";
   }} else {{
     document.getElementById("exportBtn").style.display = "inline-block";
+    document.getElementById("pinBtn").style.display = "inline-block";
     const list = document.getElementById("presetList");
     PRESETS.forEach(([title, fid, exec, text]) => {{
       const btn = document.createElement("button");
@@ -563,6 +597,104 @@ async function exportHtml() {{
   const res = await fetch("/api/export", {{ method: "POST" }});
   const data = await res.json();
   if (data.path) alert("已导出离线可回放演示页：\\n" + data.path);
+}}
+
+function pinForCompare() {{
+  if (!currentPayload) return;
+  pinnedCompare = JSON.parse(JSON.stringify(currentPayload));
+  document.getElementById("pinBtn").classList.add("active");
+  const cfg = pinnedCompare.config || {{}};
+  const st = (pinnedCompare.response && pinnedCompare.response.spec_state) || {{}};
+  document.getElementById("pinBtn").textContent = `已固定 A (${{cfg.fidelity || "B2"}}/v${{st.revision || 1}})`;
+  updateCompareCard();
+}}
+
+function updateCompareCard() {{
+  const card = document.getElementById("compareCard");
+  if (!pinnedCompare || !currentPayload) {{ card.style.display = "none"; return; }}
+  const mA = (pinnedCompare.response && pinnedCompare.response.downstream && pinnedCompare.response.downstream.metrics) || null;
+  const mB = (currentPayload.response && currentPayload.response.downstream && currentPayload.response.downstream.metrics) || null;
+  if (!mA || !mB) {{ card.style.display = "none"; return; }}
+  card.style.display = "block";
+  const rows = [
+    ["策略", (pinnedCompare.response.downstream.best_strategy || "-"), (currentPayload.response.downstream.best_strategy || "-"), "—"],
+    ["捕获时间", fmtNum(mA.capture_time) + " s", fmtNum(mB.capture_time) + " s", fmtNum(mB.capture_time - mA.capture_time) + " s"],
+    ["最小间距", fmtNum(mA.min_pair_dist) + " m", fmtNum(mB.min_pair_dist) + " m", fmtNum(mB.min_pair_dist - mA.min_pair_dist) + " m"],
+    ["扇区角间隙", fmtNum(mA.sector_gap, 1) + "°", fmtNum(mB.sector_gap, 1) + "°", fmtNum(mB.sector_gap - mA.sector_gap, 1) + "°"],
+    ["总航程", fmtNum(mA.path_length, 1) + " m", fmtNum(mB.path_length, 1) + " m", fmtNum(mB.path_length - mA.path_length, 1) + " m"],
+  ];
+  document.querySelector("#compareTable tbody").innerHTML = rows.map(r => `<tr><td>${{r[0]}}</td><td>${{r[1]}}</td><td><b>${{r[2]}}</b></td><td style="color:var(--cyan);">${{r[3]}}</td></tr>`).join("");
+}}
+
+async function submitRefine() {{
+  const txt = document.getElementById("refineInput").value.trim();
+  if (!txt) return;
+  const sp = document.getElementById("spinner");
+  sp.classList.add("show");
+  try {{
+    const res = await fetch("/api/refine", {{
+      method: "POST",
+      headers: {{ "Content-Type": "application/json" }},
+      body: JSON.stringify({{ followup: txt, budget: parseInt(document.getElementById("budgetInp").value || "12", 10) }}),
+    }});
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || "增量修改失败");
+    document.getElementById("refineInput").value = "";
+    renderPayload(data);
+  }} catch (err) {{
+    alert("增量修改失败：" + err.message);
+  }} finally {{
+    sp.classList.remove("show");
+  }}
+}}
+
+async function undoRefine() {{
+  const res = await fetch("/api/rollback", {{
+    method: "POST",
+    headers: {{ "Content-Type": "application/json" }},
+    body: JSON.stringify({{ budget: parseInt(document.getElementById("budgetInp").value || "12", 10) }}),
+  }});
+  const data = await res.json();
+  if (!res.ok) {{ alert(data.error || "没有可回退版本"); return; }}
+  renderPayload(data);
+}}
+
+function drawTelemetryCharts(rp) {{
+  const frames = rp.frames || [];
+  if (!frames.length) return;
+  const thrs = (currentPayload && currentPayload.response && currentPayload.response.grounding && currentPayload.response.grounding.thresholds) || {{}};
+  function drawOne(canvasId, key, color, thrVal, yMinFixed, yMaxFixed) {{
+    const c = document.getElementById(canvasId);
+    if (!c) return;
+    const g = c.getContext("2d"), W = c.width, H = c.height, padL = 30, padR = 8, padT = 8, padB = 16;
+    g.fillStyle = "#06101b"; g.fillRect(0, 0, W, H);
+    const vals = frames.map(f => Number(f[key] || 0));
+    const yMin = yMinFixed !== null ? yMinFixed : Math.min(...vals);
+    const yMax = Math.max(yMaxFixed || 1, ...vals, thrVal || 0) * 1.05;
+    const tMax = Math.max(1, frames[frames.length - 1].t);
+    const tx = t => padL + (t / tMax) * (W - padL - padR);
+    const ty = v => H - padB - ((v - yMin) / Math.max(1e-6, yMax - yMin)) * (H - padT - padB);
+    // Threshold dashed line
+    if (thrVal !== undefined && thrVal !== null) {{
+      const yThr = ty(Number(thrVal));
+      g.save(); g.setLineDash([4, 3]); g.strokeStyle = "rgba(248,113,113,0.75)"; g.lineWidth = 1.2;
+      g.beginPath(); g.moveTo(padL, yThr); g.lineTo(W - padR, yThr); g.stroke(); g.restore();
+    }}
+    // Curve
+    g.strokeStyle = color; g.lineWidth = 1.8; g.beginPath();
+    frames.forEach((f, i) => {{ const x = tx(f.t), y = ty(Number(f[key] || 0)); if (i === 0) g.moveTo(x, y); else g.lineTo(x, y); }});
+    g.stroke();
+    // Playhead
+    const curT = frames[Math.min(frameIdx, frames.length - 1)].t;
+    const px = tx(curT);
+    g.strokeStyle = "#ffffff88"; g.lineWidth = 1; g.beginPath(); g.moveTo(px, padT); g.lineTo(px, H - padB); g.stroke();
+    // Y axis ticks
+    g.fillStyle = "#8aa4c1"; g.font = "10px sans-serif";
+    g.fillText(fmtNum(yMax, 0), 2, padT + 8);
+    g.fillText(fmtNum(yMin, 0), 2, H - padB);
+  }}
+  drawOne("chartSep", "min_sep", "#38bdf8", thrs.min_pair_dist, 0, 12);
+  drawOne("chartGap", "gap", "#fbbf24", thrs.sector_gap, 100, 360);
 }}
 
 function fmtNum(v, d=2) {{
@@ -682,6 +814,17 @@ function renderPayload(payload) {{
     tbody.innerHTML = `<tr><td colspan="4" style="color:var(--muted);">未进入下游闭环求解（${{btxt}}）</td></tr>`;
     attrEl.textContent = "";
   }}
+
+  // Multi-turn refine panel visibility
+  const rbox = document.getElementById("refineBox");
+  if (SERVER_MODE && resp.spec_state) {{
+    rbox.style.display = "block";
+    document.getElementById("revBadge").textContent = "v" + (resp.spec_state.revision || 1);
+    document.getElementById("undoBtn").disabled = !(resp.spec_state.history && resp.spec_state.history.length);
+  }} else {{
+    rbox.style.display = "none";
+  }}
+  updateCompareCard();
 
   // Replays
   const replays = payload.replays || [];
@@ -939,6 +1082,7 @@ function drawCurrentFrame() {{
   const holdMax = rp.capture_hold || 3.0;
   document.getElementById("hudHold").textContent = `${{Math.min(fr.hold, holdMax).toFixed(1)}} / ${{holdMax.toFixed(1)}} s`;
   document.getElementById("hudHold").style.color = fr.captured ? "var(--green)" : "var(--amber)";
+  drawTelemetryCharts(rp);
 }}
 
 initUI();
@@ -997,6 +1141,61 @@ def _serve_interactive(port=8765, open_browser=True, initial_payload=None):
                         mission, fidelity=fidelity, executor=executor,
                         scenario=scn, bo_budget=budget, eval_seeds=(0, 1, 2), solve=True,
                     )
+                    state["last_payload"] = payload
+                    data = json.dumps(payload, ensure_ascii=False, default=str).encode("utf-8")
+                    self._send(200, "application/json; charset=utf-8", data)
+                except Exception as exc:
+                    err = json.dumps({"error": str(exc)}, ensure_ascii=False).encode("utf-8")
+                    self._send(500, "application/json; charset=utf-8", err)
+            elif self.path == "/api/refine":
+                if not state["last_payload"] or not (state["last_payload"].get("response") or {}).get("spec_state"):
+                    self._send(400, "application/json; charset=utf-8", b'{"error":"no active spec_state"}')
+                    return
+                try:
+                    req = json.loads(raw.decode("utf-8"))
+                    followup = str(req.get("followup", "")).strip()
+                    cur_st = state["last_payload"]["response"]["spec_state"]
+                    cfg = state["last_payload"].get("config") or {}
+                    budget = max(4, min(40, int(req.get("budget", cfg.get("budget", 12)))))
+                    seeds = tuple(cfg.get("seeds") or (0, 1, 2))
+                    print(f"[VisualDemo] 增量修改 (v{cur_st.get('revision', 1)} -> +1): {followup}")
+                    resp = refine_mission(
+                        cur_st, followup, solve=True, bo_budget=budget, eval_seeds=seeds,
+                    )
+                    replays = _record_replays(resp, cur_st.get("fidelity", "B2"), cur_st.get("executor", "ideal"), seeds)
+                    payload = {
+                        "mission_text": (resp.get("spec_state") or cur_st).get("mission_text", ""),
+                        "response": resp,
+                        "replays": replays,
+                        "config": dict(cfg, budget=budget),
+                    }
+                    state["last_payload"] = payload
+                    data = json.dumps(payload, ensure_ascii=False, default=str).encode("utf-8")
+                    self._send(200, "application/json; charset=utf-8", data)
+                except Exception as exc:
+                    err = json.dumps({"error": str(exc)}, ensure_ascii=False).encode("utf-8")
+                    self._send(500, "application/json; charset=utf-8", err)
+            elif self.path == "/api/rollback":
+                if not state["last_payload"] or not (state["last_payload"].get("response") or {}).get("spec_state"):
+                    self._send(400, "application/json; charset=utf-8", b'{"error":"no active spec_state"}')
+                    return
+                cur_st = state["last_payload"]["response"]["spec_state"]
+                if not cur_st.get("history"):
+                    self._send(400, "application/json; charset=utf-8", b'{"error":"already at v1"}')
+                    return
+                try:
+                    prev = rollback_spec_state(cur_st)
+                    cfg = state["last_payload"].get("config") or {}
+                    payload = run_with_replay(
+                        prev.get("mission_text", ""),
+                        fidelity=prev.get("fidelity", "B2"),
+                        executor=prev.get("executor", "ideal"),
+                        scenario=prev.get("scenario"),
+                        bo_budget=int(cfg.get("budget", 12)),
+                        eval_seeds=tuple(cfg.get("seeds") or (0, 1, 2)),
+                        solve=True,
+                    )
+                    payload["response"]["spec_state"] = prev
                     state["last_payload"] = payload
                     data = json.dumps(payload, ensure_ascii=False, default=str).encode("utf-8")
                     self._send(200, "application/json; charset=utf-8", data)

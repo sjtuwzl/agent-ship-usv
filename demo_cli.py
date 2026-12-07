@@ -9,6 +9,7 @@ import sys
 
 import config
 from upstream.pipeline import run_mission
+from upstream.refiner import refine_mission, rollback_spec_state
 
 _CN_NAME = {
     "capture_time": "捕获时间",
@@ -341,6 +342,8 @@ def _print_help():
     print("  /budget <数字>        -> 调整下游 BO 优化预算（如 /budget 15）")
     print("  /solve on|off         -> 开启/关闭下游闭环求解（off 为极速纯上游体验）")
     print("  /verbose on|off       -> 开启/关闭详细原始 JSON 输出")
+    print("  /refine <修改要求>    -> 在当前规约上增量追改（如 /refine 时间放宽到85秒，队形再铺开）")
+    print("  /undo                 -> 回退到上一版本规约")
     print("  /new                  -> 放弃当前待澄清对话，重新输入新任务")
     print("  /status               -> 查看当前会话配置")
     print("  /help                 -> 显示本帮助")
@@ -471,14 +474,16 @@ def main():
     print("\n提示：直接输入中文任务，或输入 1~5 试跑示例；输入 /help 查看切换 B2/B3 等命令；输入 q 退出。")
 
     pending_mission = None
+    active_state = None
 
     while True:
         scn_tag = state["scenario"] or "auto"
         solve_tag = f"solve:{state['budget']}" if state["solve"] else "no-solve"
+        rev_tag = f"|v{active_state['revision']}" if active_state else ""
         if pending_mission:
-            prompt = f"\n[补充澄清 | 输入 /new 重新开始] 你的回答> "
+            prompt = "\n[补充澄清 | 输入 /new 重新开始] 你的回答> "
         else:
-            prompt = f"\n[{state['fidelity']}|{state['executor']}|{scn_tag}|{solve_tag}] USV任务> "
+            prompt = f"\n[{state['fidelity']}|{state['executor']}|{scn_tag}|{solve_tag}{rev_tag}] USV任务> "
         try:
             text = input(prompt).strip()
         except (EOFError, KeyboardInterrupt):
@@ -490,7 +495,36 @@ def main():
             break
         if text.lower() == "/new":
             pending_mission = None
-            print("已重置，请输入新的 USV 任务。")
+            active_state = None
+            print("已重置会话状态，请输入新的 USV 任务。")
+            continue
+        if text.lower().startswith("/refine "):
+            followup = text[len("/refine "):].strip()
+            if not active_state:
+                print("当前尚无已生效规约，请先运行一条初始任务。")
+                continue
+            try:
+                resp = refine_mission(
+                    active_state, followup, solve=state["solve"],
+                    bo_budget=state["budget"], eval_seeds=state["seeds"],
+                )
+                print(f"\n[增量修改] {resp.get('diff_summary', '')}")
+                _print_grounding(resp)
+                _print_verification(resp)
+                _print_card(resp)
+                _print_downstream(resp, verbose=state["verbose"])
+                _print_summary(resp)
+                if resp.get("spec_state"):
+                    active_state = resp["spec_state"]
+            except Exception as exc:
+                print(f"增量修改失败：{exc}", file=sys.stderr)
+            continue
+        if text.lower() == "/undo":
+            if not active_state or not active_state.get("history"):
+                print("没有可回退的历史规约版本。")
+            else:
+                active_state = rollback_spec_state(active_state)
+                print(f"已回退至规约版本 v{active_state['revision']}。")
             continue
         if text.startswith("/"):
             _handle_command(text, state)
@@ -508,6 +542,8 @@ def main():
                 pending_mission = full_text
             else:
                 pending_mission = None
+                if resp.get("spec_state"):
+                    active_state = resp["spec_state"]
         except Exception as exc:
             pending_mission = None
             print(f"执行失败：{exc}", file=sys.stderr)
