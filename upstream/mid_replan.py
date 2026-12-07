@@ -13,9 +13,9 @@ import numpy as np
 import config
 from downstream import controller, spec_eval, strategies
 from downstream.sim_core.env import EncircleEnv
-from downstream.sim_core.safety import apply_safety
+from downstream.sim_core.safety import apply_safety, target_guard_command
 from downstream.sim_core.scenarios import update_target
-from downstream.sim_env import _apply_actions, _pair_stats, _sector_gap, _view
+from downstream.sim_env import _apply_actions, _pair_stats, _sector_gap, _target_stats, _view
 from llm_client import LLMClient
 
 try:
@@ -85,7 +85,28 @@ def rollout_segment(scenario, seed, params, strategy="apf", fidelity="B2",
     frames = []
     path_length = 0.0
     minsep = 1e9
+    min_tg_dist = 1e9
     collision_steps = 0
+    target_collision_steps = 0
+    active_goals = {}
+    resolve_fn = env._resolve_overlaps
+    step_stats = {"minsep": 1e9, "min_tg": 1e9, "collision_steps": 0, "target_collision_steps": 0, "pre": None}
+
+    def _resolve_with_stats():
+        pos, dmin, pair_hit = _pair_stats(env.usvs)
+        dmin_tg, tg_hit = _target_stats(env.usvs, env.target)
+        step_stats["pre"] = pos
+        if dmin < step_stats["minsep"]:
+            step_stats["minsep"] = dmin
+        if dmin_tg < step_stats["min_tg"]:
+            step_stats["min_tg"] = dmin_tg
+        if tg_hit:
+            step_stats["target_collision_steps"] += 1
+        if pair_hit or tg_hit:
+            step_stats["collision_steps"] += 1
+        resolve_fn()
+
+    env._resolve_overlaps = _resolve_with_stats
     valid_gaps = []
     last_gap = _sector_gap(env.usvs, env.target)
 
@@ -104,6 +125,7 @@ def rollout_segment(scenario, seed, params, strategy="apf", fidelity="B2",
             "occ": sorted(int(s) for s in env.sectors()),
             "hold": round(float(env.hold), 2),
             "min_sep": round(float(env.min_pair_dist()), 2),
+            "min_tg": round(float(_target_stats(env.usvs, env.target)[0]), 2),
             "gap": round(float(_sector_gap(env.usvs, env.target)), 1),
             "captured": bool(env.captured),
         })
@@ -122,24 +144,43 @@ def rollout_segment(scenario, seed, params, strategy="apf", fidelity="B2",
             raw_acts, goals = strat.act(view, params, pstate)
             acts, _fix, _damp = apply_safety(env, raw_acts, sim, goals=goals)
             if fidelity == "B3":
-                pending.append((env.t + b3_delay, acts))
+                pending.append((env.t + b3_delay, acts, goals))
             else:
                 _apply_actions(index, acts)
+                active_goals = goals
 
         for _ in range(steps_per_dec):
             if fidelity == "B3" and pending:
                 due = [it for it in pending if it[0] <= env.t + 1e-9]
                 if due:
                     pending = [it for it in pending if it[0] > env.t + 1e-9]
-                    for _ta, a in due:
+                    for _ta, a, g in due:
                         _apply_actions(index, a)
+                        active_goals = g
             prev_pos = [(u.x, u.y) for u in env.usvs]
+            saved_cmds = []
+            if sim.get("sep", True):
+                for u in env.usvs:
+                    orig_sr, orig_hd = u.cmd_speed_ratio, u.cmd_heading
+                    sr_tg, hd_tg, tg_hit = target_guard_command(
+                        u, env.target, sim, orig_sr,
+                        math.degrees(orig_hd) % 360.0,
+                        goal=active_goals.get(u.uid),
+                    )
+                    if tg_hit:
+                        saved_cmds.append((u, orig_sr, orig_hd))
+                        u.apply_command(sr_tg, hd_tg)
             env.step(None)
-            cur_pos, dmin, hit = _pair_stats(env.usvs)
-            if dmin < minsep:
-                minsep = dmin
-            if hit:
-                collision_steps += 1
+            for u, orig_sr, orig_hd in saved_cmds:
+                u.cmd_speed_ratio = orig_sr
+                u.cmd_heading = orig_hd
+            cur_pos = step_stats["pre"] if step_stats["pre"] is not None else [(u.x, u.y) for u in env.usvs]
+            if step_stats["minsep"] < minsep:
+                minsep = step_stats["minsep"]
+            if step_stats["min_tg"] < min_tg_dist:
+                min_tg_dist = step_stats["min_tg"]
+            collision_steps = step_stats["collision_steps"]
+            target_collision_steps = step_stats["target_collision_steps"]
             for (x0, y0), (x1, y1) in zip(prev_pos, cur_pos):
                 path_length += math.hypot(x1 - x0, y1 - y0)
             gap = _sector_gap(env.usvs, env.target)
@@ -155,9 +196,11 @@ def rollout_segment(scenario, seed, params, strategy="apf", fidelity="B2",
         "captured": bool(env.captured),
         "capture_time": float(env.capture_time) if env.captured and env.capture_time is not None else float(t_end),
         "min_pair_dist": float(minsep) if minsep < 1e8 else 0.0,
+        "min_target_dist": float(min_tg_dist) if min_tg_dist < 1e8 else 0.0,
         "sector_gap": float(sum(valid_gaps) / len(valid_gaps)) if valid_gaps else float(last_gap),
         "path_length": float(path_length),
         "collision_steps": int(collision_steps),
+        "target_collision_steps": int(target_collision_steps),
         "thrust_peak": 0.0,
         "turn_time": 0.0,
         "strategy": str(strategy),

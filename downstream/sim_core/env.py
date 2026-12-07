@@ -107,23 +107,38 @@ class EncircleEnv(object):
 
     # ------------------------------------------------------------------
     def _resolve_overlaps(self):
-        """船体最小间距：纯几何约束，避免两艇重叠导致指标失真。"""
+        """船体最小间距：纯几何约束，避免两艇或艇与目标船重叠导致指标失真。"""
         dmin = float(self.sim.get("min_sep", 2.0))
+        dmin_tg = float(self.sim.get("target_min_sep", dmin))
         n = len(self.usvs)
-        for i in range(n):
-            for j in range(i + 1, n):
-                a, b = self.usvs[i], self.usvs[j]
-                dx, dy = b.x - a.x, b.y - a.y
+        if dmin > 0.0:
+            for i in range(n):
+                for j in range(i + 1, n):
+                    a, b = self.usvs[i], self.usvs[j]
+                    dx, dy = b.x - a.x, b.y - a.y
+                    d = math.hypot(dx, dy)
+                    if d < dmin:
+                        if d < 1e-6:
+                            dx, dy, d = 1.0, 0.0, 1.0
+                        ux, uy = dx / d, dy / d
+                        push = (dmin - d) * 0.5
+                        a.x -= ux * push
+                        a.y -= uy * push
+                        b.x += ux * push
+                        b.y += uy * push
+        if dmin_tg > 0.0:
+            tg = self.target
+            for u in self.usvs:
+                dx, dy = u.x - tg.x, u.y - tg.y
                 d = math.hypot(dx, dy)
-                if d < dmin:
+                if d < dmin_tg:
                     if d < 1e-6:
                         dx, dy, d = 1.0, 0.0, 1.0
                     ux, uy = dx / d, dy / d
-                    push = (dmin - d) * 0.5
-                    a.x -= ux * push
-                    a.y -= uy * push
-                    b.x += ux * push
-                    b.y += uy * push
+                    push = dmin_tg - d
+                    u.x += ux * push
+                    u.y += uy * push
+                    u.keep_inside(self.bounds)
 
     def target_visible(self):
         r = float(self.sim["perception_r"])

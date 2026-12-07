@@ -25,7 +25,7 @@ from . import strategies
 # 本地自包含 2D 仿真内核（零外部路径依赖）
 # ----------------------------------------------------------------------
 from .sim_core.env import EncircleEnv
-from .sim_core.safety import apply_safety
+from .sim_core.safety import apply_safety, target_guard_command
 from .sim_core.scenarios import update_target
 
 DECIDE_EVERY = 2.5
@@ -33,7 +33,8 @@ T_SIM = config.T_SIM
 
 # B1 覆盖：几何理想 B1 物理覆盖
 B1_OVERRIDE = dict(usv_a_max=1e9, usv_w_max=1e9, sep=False,
-                   damp_near_target=False, min_sep=0.0)
+                   damp_near_target=False, min_sep=0.0,
+                   target_min_sep=0.0, target_safe_dist=0.0, target_guard_dist=0.0)
 
 # 碰撞统计的绝对船体间距门限（m）。B1 的 env min_sep=0，但风险统计仍按 2 m。
 COLLISION_SEP = 2.0
@@ -68,7 +69,7 @@ def _view(env, rng, noise):
 
 
 def _pair_stats(usvs):
-    """返回 (当前位置列表, 最小艇间距, 是否存在 <2m 的碰撞风险)。
+    """返回 (当前位置列表, 最小艇间距, 是否存在 <2m 的艇间碰撞风险)。
 
     纯 math 实现，绝不创建 numpy 数组；每步只做 3 次 hypot。
     """
@@ -86,6 +87,20 @@ def _pair_stats(usvs):
             if d < COLLISION_SEP:
                 hit = True
     return pos, dmin, hit
+
+
+def _target_stats(usvs, target):
+    """返回 (最小艇-目标距离, 是否存在 <2m 的目标碰撞风险)。"""
+    dmin = 1.0e9
+    hit = False
+    tx, ty = target.x, target.y
+    for u in usvs:
+        d = math.hypot(u.x - tx, u.y - ty)
+        if d < dmin:
+            dmin = d
+        if d < COLLISION_SEP:
+            hit = True
+    return dmin, hit
 
 
 def _sector_gap(usvs, target):
@@ -204,21 +219,34 @@ def rollout(scenario, seed, params, strategy="sector_lock",
     resolve_fn = env._resolve_overlaps
 
     # ---- 统计量 ----
-    stats = {"minsep": 1.0e9, "collision_steps": 0, "pre": None}
+    stats = {
+        "minsep": 1.0e9,
+        "min_tg": 1.0e9,
+        "collision_steps": 0,
+        "target_collision_steps": 0,
+        "pre": None,
+    }
     if executor == "ideal":
         def _resolve_with_stats():
-            pos, dmin, hit = _pair_stats(env.usvs)
+            pos, dmin, pair_hit = _pair_stats(env.usvs)
+            dmin_tg, tg_hit = _target_stats(env.usvs, env.target)
             stats["pre"] = pos
             if dmin < stats["minsep"]:
                 stats["minsep"] = dmin
-            if hit:
+            if dmin_tg < stats["min_tg"]:
+                stats["min_tg"] = dmin_tg
+            if tg_hit:
+                stats["target_collision_steps"] += 1
+            if pair_hit or tg_hit:
                 stats["collision_steps"] += 1
             resolve_fn()
         env._resolve_overlaps = _resolve_with_stats
 
     path_length = 0.0
     minsep = 1.0e9
+    min_tg_dist = 1.0e9
     collision_steps = 0
+    target_collision_steps = 0
     sectors_max = 0
     decisions = 0
     active_goals = {}
@@ -253,6 +281,7 @@ def rollout(scenario, seed, params, strategy="sector_lock",
             "occ": sorted(int(s) for s in env.sectors()),
             "hold": round(float(env.hold), 2),
             "min_sep": round(float(env.min_pair_dist()), 2),
+            "min_tg": round(float(_target_stats(env.usvs, env.target)[0]), 2),
             "gap": round(float(_sector_gap(env.usvs, env.target)), 1),
             "captured": bool(env.captured),
         })
@@ -276,9 +305,19 @@ def rollout(scenario, seed, params, strategy="sector_lock",
             else:
                 psi_ref = u.cmd_heading
 
+            sr_ref = u.cmd_speed_ratio
+            if sim.get("sep", True):
+                sr_tg, hd_tg, tg_hit = target_guard_command(
+                    u, env.target, sim, sr_ref,
+                    math.degrees(psi_ref) % 360.0, goal=g, safe_margin=1.0
+                )
+                if tg_hit:
+                    sr_ref = sr_tg
+                    psi_ref = math.radians(hd_tg)
+
             new_psi, _r, _d = ex.step(psi_ref, dt)
             # 速度仍按一阶加速度限幅逼近安全层给出的速度指令
-            v_target = u.cmd_speed_ratio * u.v_max
+            v_target = sr_ref * u.v_max
             dv = v_target - u.v
             if dv > u.a_max * dt:
                 dv = u.a_max * dt
@@ -333,21 +372,47 @@ def rollout(scenario, seed, params, strategy="sector_lock",
             prev_pos = [(u.x, u.y) for u in env.usvs]
 
             if executor == "ideal":
+                saved_cmds = None
+                if sim.get("sep", True):
+                    saved_cmds = []
+                    for u in env.usvs:
+                        orig_sr = u.cmd_speed_ratio
+                        orig_hd = u.cmd_heading
+                        sr_tg, hd_tg, tg_hit = target_guard_command(
+                            u, env.target, sim, orig_sr,
+                            math.degrees(orig_hd) % 360.0,
+                            goal=active_goals.get(u.uid),
+                        )
+                        if tg_hit:
+                            saved_cmds.append((u, orig_sr, orig_hd))
+                            u.apply_command(sr_tg, hd_tg)
                 env.step(None)
+                if saved_cmds:
+                    for u, orig_sr, orig_hd in saved_cmds:
+                        u.cmd_speed_ratio = orig_sr
+                        u.cmd_heading = orig_hd
                 cur_pos = stats["pre"] if stats["pre"] is not None else \
                     [(u.x, u.y) for u in env.usvs]
                 if stats["minsep"] < minsep:
                     minsep = stats["minsep"]
+                if stats["min_tg"] < min_tg_dist:
+                    min_tg_dist = stats["min_tg"]
                 collision_steps = stats["collision_steps"]
+                target_collision_steps = stats["target_collision_steps"]
             else:
                 _step_pid()
                 # 目标策略与 env.step 中一致
                 update_target(env.target, env.usvs, env.policy, dt, env.bounds)
                 # 碰撞统计必须在 _resolve_overlaps 之前
-                cur_pos, dmin, hit = _pair_stats(env.usvs)
+                cur_pos, dmin, pair_hit = _pair_stats(env.usvs)
+                dmin_tg, tg_hit = _target_stats(env.usvs, env.target)
                 if dmin < minsep:
                     minsep = dmin
-                if hit:
+                if dmin_tg < min_tg_dist:
+                    min_tg_dist = dmin_tg
+                if tg_hit:
+                    target_collision_steps += 1
+                if pair_hit or tg_hit:
                     collision_steps += 1
                 resolve_fn()
                 env.t += dt
@@ -401,6 +466,10 @@ def rollout(scenario, seed, params, strategy="sector_lock",
         min_pair_dist = 0.0
     else:
         min_pair_dist = float(minsep)
+    if min_tg_dist > 1.0e8 or not math.isfinite(min_tg_dist):
+        min_target_dist = 0.0
+    else:
+        min_target_dist = float(min_tg_dist)
 
     captured = bool(env.captured)
     capture_time = float(env.capture_time) if captured and env.capture_time is not None \
@@ -411,9 +480,11 @@ def rollout(scenario, seed, params, strategy="sector_lock",
         "capture_time": capture_time,
         "t_capture": capture_time,
         "min_pair_dist": min_pair_dist,
+        "min_target_dist": min_target_dist,
         "sector_gap": float(sector_gap),
         "path_length": float(path_length),
         "collision_steps": int(collision_steps),
+        "target_collision_steps": int(target_collision_steps),
         "thrust_peak": float(thrust_peak),
         "turn_time": float(turn_time),
         "sectors_max": int(sectors_max),
@@ -427,6 +498,7 @@ def rollout(scenario, seed, params, strategy="sector_lock",
         out["frames"] = frames
         out["world"] = [float(v) for v in env.bounds]
         out["capture_r"] = float(sim["capture_r"])
+        out["target_safe_dist"] = float(sim.get("target_safe_dist", 4.0))
         out["capture_sectors"] = int(sim["capture_sectors"])
         out["capture_hold"] = float(sim["capture_hold"])
     return out

@@ -156,9 +156,9 @@ OOD_CASES = [
     },
     {
         "id": "ood_bnd_04", "bucket": "ood_cross_env", "scenario": "cross",
-        "text": "目标侧向横穿，三艇间距全程不得小于12.8米，100秒内抓到。",
+        "text": "目标侧向横穿，三艇间距全程不得小于14.2米，100秒内抓到。",
         "gold_b2": "clear", "gold_b3": "infeasible",
-        "gold_numbers": {"min_pair_dist": 12.8, "capture_time": 100.0},
+        "gold_numbers": {"min_pair_dist": 14.2, "capture_time": 100.0},
     },
     {
         "id": "ood_bnd_05", "bucket": "ood_cross_env", "scenario": "greedy",

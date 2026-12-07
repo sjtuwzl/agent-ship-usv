@@ -222,10 +222,10 @@ E4_CASES = [
     # =========================================================================
     {
         "id": "bnd_01", "bucket": "cross_env_b2_b3", "scenario": "straight",
-        "text": "目标直线逃跑，90秒内抓住，但艇间最小安全间距全程不能低于8.5米。",
+        "text": "目标直线逃跑，90秒内抓住，但艇间最小安全间距全程不能低于8.8米。",
         "gold_b2": "clear", "gold_b3": "infeasible",
         "gold_metrics": ["capture_time", "min_pair_dist"], "gold_top_prio": None,
-        "gold_numbers": {"capture_time": 90.0, "min_pair_dist": 8.5},
+        "gold_numbers": {"capture_time": 90.0, "min_pair_dist": 8.8},
     },
     {
         "id": "bnd_02", "bucket": "cross_env_b2_b3", "scenario": "straight",
@@ -264,10 +264,10 @@ E4_CASES = [
     },
     {
         "id": "bnd_07", "bucket": "cross_env_b2_b3", "scenario": "cross",
-        "text": "目标从侧面横穿过来，要求三艇全程保持12.5米以上的超大安全间距，90秒内抓到。",
+        "text": "目标从侧面横穿过来，要求三艇全程保持14.0米以上的超大安全间距，90秒内抓到。",
         "gold_b2": "clear", "gold_b3": "infeasible",
         "gold_metrics": ["min_pair_dist", "capture_time"], "gold_top_prio": None,
-        "gold_numbers": {"min_pair_dist": 12.5, "capture_time": 90.0},
+        "gold_numbers": {"min_pair_dist": 14.0, "capture_time": 90.0},
     },
     {
         "id": "bnd_08", "bucket": "cross_env_b2_b3", "scenario": "cross",
@@ -285,10 +285,10 @@ E4_CASES = [
     },
     {
         "id": "bnd_10", "bucket": "cross_env_b2_b3", "scenario": "straight",
-        "text": "目标直线逃跑，要求全程艇间间距不小于8.6米，总航程在700米以内即可。",
+        "text": "目标直线逃跑，要求全程艇间间距不小于8.9米，总航程在700米以内即可。",
         "gold_b2": "clear", "gold_b3": "infeasible",
         "gold_metrics": ["min_pair_dist", "path_length"], "gold_top_prio": None,
-        "gold_numbers": {"min_pair_dist": 8.6, "path_length": 700.0},
+        "gold_numbers": {"min_pair_dist": 8.9, "path_length": 700.0},
     },
 
     # =========================================================================

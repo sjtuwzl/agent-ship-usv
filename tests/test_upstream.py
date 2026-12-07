@@ -61,7 +61,7 @@ class TestUpstreamBackbone(unittest.TestCase):
                 {"metric": "min_pair_dist", "level": "high", "dir": ">="},
             ],
             "priority": ["min_pair_dist", "capture_time"],
-            "user_numbers": {"capture_time": 90.0, "min_pair_dist": 8.5},
+            "user_numbers": {"capture_time": 90.0, "min_pair_dist": 8.8},
         })
         g_b2 = grounding_gate.ground_and_gate(sem, cal_b2, "straight")
         g_b3 = grounding_gate.ground_and_gate(sem, cal_b3, "straight")
@@ -194,11 +194,11 @@ class TestUpstreamBackbone(unittest.TestCase):
                     {"metric": "min_pair_dist", "level": "high", "dir": ">="},
                 ],
                 "priority": ["min_pair_dist", "capture_time"],
-                "user_numbers": {"capture_time": 90.0, "min_pair_dist": 8.5},
+                "user_numbers": {"capture_time": 90.0, "min_pair_dist": 8.8},
                 "unmeasurable": [],
             },
         }])
-        res_inf = pipeline.run_mission("目标直线逃跑，90秒内抓住且最小安全间距不小于8.5米", fidelity="B3", client=c_inf, solve=True)
+        res_inf = pipeline.run_mission("目标直线逃跑，90秒内抓住且最小安全间距不小于8.8米", fidelity="B3", client=c_inf, solve=True)
         self.assertEqual(res_inf["status"], "infeasible")
         self.assertIsNone(res_inf["downstream"])
 

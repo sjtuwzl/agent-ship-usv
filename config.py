@@ -59,6 +59,9 @@ SIM = dict(
     sep_dist=6.0,
     sep_gain=1.0,
     min_sep=2.0,
+    target_min_sep=2.0,
+    target_safe_dist=3.8,
+    target_guard_dist=9.5,
     sep_tangential=0.6,
     damp_near_target=True,
     arch="center",
@@ -99,7 +102,7 @@ PREDICATE_CATALOG = {
     "collision_steps": {
         "better": "min",
         "unit": "steps",
-        "desc": "两艇间距低于船体最小间距(2.0m)的步数（碰撞硬指标）",
+        "desc": "两艇间距或艇与目标船间距低于船体最小间距(2.0m)的步数（碰撞硬指标）",
         "requires_confirmation": False,
     },
     "thrust_peak": {

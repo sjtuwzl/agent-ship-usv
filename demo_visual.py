@@ -32,7 +32,7 @@ _PRESETS = [
     ("B2 横穿 + 省电 + 一分钟左右", "B2", "ideal",
      "目标横穿过来，尽量省电，一分钟左右围住就行，安全第一"),
     ("B3 跨环境物理越界拦截", "B3", "ideal",
-     "目标直线逃跑，90秒内抓住，但艇间最小安全间距全程不能低于8.5米"),
+     "目标直线逃跑，90秒内抓住，但艇间最小安全间距全程不能低于8.8米"),
     ("不可测要求显式拒识（80分贝）", "B2", "ideal",
      "要求静音航行，水下噪声不能超过80分贝，同时尽快合围"),
     ("歧义指令主动追问澄清", "B2", "ideal",
@@ -76,6 +76,9 @@ def _record_replays(resp, fidelity, executor, eval_seeds):
                 "captured": bool(rec.get("captured")),
                 "capture_time": round(float(rec.get("capture_time", 0.0)), 2),
                 "min_pair_dist": round(float(rec.get("min_pair_dist", 0.0)), 2),
+                "min_target_dist": round(float(rec.get("min_target_dist", 0.0)), 2),
+                "target_collision_steps": int(rec.get("target_collision_steps", 0)),
+                "target_safe_dist": float(rec.get("target_safe_dist", 4.2)),
                 "sector_gap": round(float(rec.get("sector_gap", 0.0)), 1),
                 "path_length": round(float(rec.get("path_length", 0.0)), 1),
                 "collision_steps": int(rec.get("collision_steps", 0)),
@@ -250,7 +253,7 @@ def _html_template(initial_payload=None, interactive_server=True):
     width: 100%; height: auto; aspect-ratio: 1 / 1; display: block; border-radius: 6px;
   }}
   .hud-row {{
-    display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 8px;
+    display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin-top: 8px;
   }}
   .hud {{
     background: #0a1829; border: 1px solid var(--border); border-radius: 6px;
@@ -401,6 +404,7 @@ def _html_template(initial_payload=None, interactive_server=True):
             <div class="hud"><div class="k">实时最小间距</div><div class="v" id="hudSep">-</div></div>
             <div class="hud"><div class="k">实时角间隙</div><div class="v" id="hudGap">-</div></div>
             <div class="hud"><div class="k">捕获保持</div><div class="v" id="hudHold">0.0 / 3.0 s</div></div>
+            <div class="hud"><div class="k">距目标最近</div><div class="v" id="hudTg">-</div></div>
           </div>
           <div class="player-bar">
             <button class="btn-secondary active" id="playBtn" onclick="togglePlay()">暂停</button>
@@ -418,7 +422,7 @@ def _html_template(initial_payload=None, interactive_server=True):
             <span><i class="lg-dot" style="background:#38bdf8;"></i>USV-1</span>
             <span><i class="lg-dot" style="background:#34d399;"></i>USV-2</span>
             <span><i class="lg-dot" style="background:#a78bfa;"></i>USV-3</span>
-            <span><i class="lg-dot" style="background:#f87171;"></i>目标船（红虚圈=15m捕获圈，亮绿=已占扇区）</span>
+            <span><i class="lg-dot" style="background:#f87171;"></i>目标船（红虚圈=15m捕获圈，橙虚圈=目标防撞区，亮绿=已占扇区）</span>
           </div>
           <div style="margin-top:10px;display:grid;grid-template-columns:1fr 1fr;gap:8px;">
             <div style="background:#091524;border:1px solid var(--border);border-radius:6px;padding:6px;">
@@ -1015,6 +1019,16 @@ function drawCurrentFrame() {{
   ctx.stroke();
   ctx.restore();
 
+  // 目标防撞警戒圈（与安全层 target_safe_dist 对齐）
+  const safeR = (rp.target_safe_dist || 4.2) * scale;
+  ctx.save();
+  ctx.setLineDash([3, 3]);
+  ctx.beginPath(); ctx.arc(tx, ty, safeR, 0, Math.PI * 2);
+  ctx.strokeStyle = "rgba(251, 146, 60, 0.70)";
+  ctx.lineWidth = 1.3;
+  ctx.stroke();
+  ctx.restore();
+
   // Trails (Target + 3 USVs)
   ctx.beginPath();
   for (let i = 0; i <= frameIdx; i++) {{
@@ -1082,6 +1096,13 @@ function drawCurrentFrame() {{
   const holdMax = rp.capture_hold || 3.0;
   document.getElementById("hudHold").textContent = `${{Math.min(fr.hold, holdMax).toFixed(1)}} / ${{holdMax.toFixed(1)}} s`;
   document.getElementById("hudHold").style.color = fr.captured ? "var(--green)" : "var(--amber)";
+  // 距目标船最近距离：优先用帧字段，缺省时即时计算
+  const tgD = (typeof fr.min_tg === "number" && Number.isFinite(fr.min_tg))
+    ? fr.min_tg
+    : Math.min(...fr.usvs.map(u => Math.hypot(u.x - fr.tg.x, u.y - fr.tg.y)));
+  const hudTg = document.getElementById("hudTg");
+  hudTg.textContent = tgD.toFixed(2) + " m";
+  hudTg.style.color = tgD < 2.5 ? "var(--red)" : (tgD < 4.0 ? "var(--amber)" : "var(--text)");
   drawTelemetryCharts(rp);
 }}
 

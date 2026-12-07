@@ -88,6 +88,22 @@ class TestSimEnv(unittest.TestCase):
         # 必须保证单次闭环 rollout 足够快（< 0.25 s），避免后续 BO/E4 拖垮
         self.assertLess(dt, 0.25, f"Closed-loop rollout too slow: {dt:.3f}s")
 
+    def test_target_collision_avoidance_and_accounting(self):
+        # B2/B3 ideal 下全部 3 场景 × 4 策略均不得撞穿目标船（min_target_dist >= 2.0 m）
+        for fid in ("B2", "B3"):
+            for sc in ("straight", "greedy", "cross"):
+                for st_name in strategies.list_strategies():
+                    p = strategies.get_strategy(st_name).default()
+                    r = sim_env.rollout(sc, 0, p, strategy=st_name, fidelity=fid, executor="ideal")
+                    self.assertIn("min_target_dist", r)
+                    self.assertIn("target_collision_steps", r)
+                    self.assertGreaterEqual(r["collision_steps"], r["target_collision_steps"])
+                    self.assertEqual(
+                        r["target_collision_steps"], 0,
+                        f"Target collision in {fid}/{sc}/{st_name}: min_target_dist={r['min_target_dist']:.2f}m"
+                    )
+                    self.assertGreaterEqual(r["min_target_dist"], 2.0)
+
 
 class TestSpecEval(unittest.TestCase):
     def test_t_max_truly_affects_score(self):
