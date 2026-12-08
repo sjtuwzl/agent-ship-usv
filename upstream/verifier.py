@@ -562,7 +562,10 @@ def _repair_prompt(text, semantic_spec, convictions, expected_constraints,
         "输出格式：{\"semantic_spec\": {\"constraints\": [...], \"priority\": [...], "
         "\"user_numbers\": {...}, \"unmeasurable\": [...], "
         "\"hard_no_collision\": true}}。\n"
-        "不得猜测物理可行性，不得输出可行性结论。"
+        "不得猜测物理可行性，不得输出可行性结论。\n"
+        "若反证包含优先级交换失效（U-A3 / exchange_prio），必须显式修改输出 "
+        "JSON 的顶层 `priority` 数组顺序，把反证指出的高优先级指标排在低优先级"
+        "指标之前（切勿只调整 `constraints` 列表顺序而忘记更新 `priority` 数组）。"
     )
     if calib_envelope:
         system += (

@@ -212,12 +212,41 @@ def _ambiguous_of(text):
 
 
 def _clean_text(text, tactical):
-    """剥离纯指派/目标顺序子句，避免上游把编组句误判为“异构分工”。"""
+    """剥离纯指派/目标顺序子句，避免上游把编组句误判为“异构分工”。
+
+    同时把沙盘原生障碍物防撞表述归一为上游白名单防撞词：上游
+    ``parser.parse_mission`` 面向空旷水域，会把“礁石/岛礁/暗礁/障碍物”
+    当成不可测物理概念而拒识；但沙盘模式里障碍物碰撞完全可测（已统一计入
+    ``collision_steps`` / ``obstacle_collision_steps``），故在送入上游前先
+    做轻量归一化。障碍物词表不含“分贝/静音/红外/声呐”等真正的不可测词。
+    """
     out = str(text or "")
     spans = sorted(set(tactical.get("spans") or []), reverse=True)
     for start, end in spans:
         if 0 <= start < end <= len(out):
             out = out[:start] + " " + out[end:]
+
+    # —— 沙盘障碍物防撞表述 → 上游白名单防撞词（沙盘内碰撞完全可测）——
+    obst = r"(?:岛礁|礁石|暗礁|礁盘|障碍物|碍航物|礁)"
+    neg = (r"(?:千万别|千万|别|不要|不能|不可|不得|禁止|严禁|避免|防止|"
+           r"切勿|勿|避开|躲开|绕开|绕行|避让|远离|提防|小心|注意|当心|留神)")
+    hit = r"(?:撞|碰|擦|蹭|触)"
+    ship = r"(?:船只|船舶|舰船|船)"
+    # “别撞礁石和船” / “避开船和礁石” → “别撞船”
+    out = re.sub(neg + r"\s*(?:去)?\s*(?:" + hit + r"(?:上|到|着|了)?)?\s*"
+                 + obst + r"\s*(?:和|与|及|、|跟)\s*" + ship, "别撞船", out)
+    out = re.sub(neg + r"\s*(?:去)?\s*(?:" + hit + r"(?:上|到|着|了)?)?\s*"
+                 + ship + r"\s*(?:和|与|及|、|跟)\s*" + obst, "别撞船", out)
+    # “避开礁石” / “绕开岛礁” / “撞上礁石” → “安全第一”
+    out = re.sub(neg + r"\s*(?:去)?\s*(?:" + hit + r"(?:上|到|着|了)?)?\s*"
+                 + obst, "安全第一", out)
+    out = re.sub(hit + r"(?:上|到|着|了)?\s*" + obst, "安全第一", out)
+    # “横穿海峡” → “横穿”（海峡本身不是不可测物理量）
+    out = re.sub(r"(横穿|穿越|横跨|穿过|通过)\s*(?:海峡|水道|航道|狭水道)",
+                 r"\1", out)
+    # 其余裸障碍物词中性化，避免上游误判为不可测概念
+    out = re.sub(obst, " ", out)
+    out = re.sub(r"\s{2,}", " ", out)
     out = re.sub(r"[，,、；;]{2,}", "，", out).strip(" ，,、；;")
     if len(re.sub(r"[\s，,。；;、！？!?]", "", out)) < 2:
         out = "围捕全部目标 " + out

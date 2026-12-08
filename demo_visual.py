@@ -1071,6 +1071,7 @@ def _sandbox_panel_html():
       <button class="btn-secondary" data-tool="place_target" onclick="sbSetTool('place_target')">✚ 放目标船</button>
       <button class="btn-secondary" data-tool="draw_obs" onclick="sbSetTool('draw_obs')">◯ 拖拽画岛礁</button>
       <button class="btn-secondary" data-tool="delete" onclick="sbSetTool('delete')">✕ 删除元素</button>
+      <button class="btn-secondary" data-tool="move" onclick="sbSetTool('move')">✋ 拖拽微调</button>
       <button class="btn-secondary" data-tool="view" onclick="sbSetTool('view')">👁 仅浏览</button>
     </div>
     <label class="field" style="margin-top:8px;">放置目标时的逃逸模式
@@ -1123,6 +1124,14 @@ def _sandbox_panel_html():
   <div class="card">
     <h2>🧠 自然语言战术指令（咋追 + 优先级 + 局部硬指派）</h2>
     <textarea id="sbMissionInput" style="min-height:88px;">先抓T2，1号追T1，要求110秒内全部合围，安全间距第一，千万别撞船和礁石</textarea>
+    <div class="clarify-box" id="sbClarifyBox">
+      <div style="color:var(--amber);font-weight:700;margin-bottom:4px;">需要补充澄清：</div>
+      <div id="sbClarifyQ"></div>
+      <div style="margin-top:8px;display:flex;gap:6px;">
+        <input id="sbClarifyReply" type="text" placeholder="输入你的补充回答..." style="flex:1;background:#091524;color:var(--text);border:1px solid var(--border);border-radius:6px;padding:6px 8px;font-size:12px;" />
+        <button class="btn-secondary active" onclick="sbSubmitClarify()">补充并重跑</button>
+      </div>
+    </div>
     <div style="display:flex;flex-direction:column;gap:4px;margin-top:6px;">
       <button class="preset-btn" onclick="sbPickSample('island_dual','先抓T2，1号追T1，要求110秒内全部合围，安全间距第一，千万别撞船和礁石')">
         <span class="pt">示例 1：岛礁双目标 + 优先级 + 硬指派 (1号→T1)</span>
@@ -1157,6 +1166,8 @@ let sbPlayPayload = null;
 let sbServerPresets = null;
 let sbStdBackup = null;
 let sbPreviewSeq = 0;
+let sbDraggingItem = null;       // {kind: "usv" | "target", idx}：拖拽微调已放置实体
+let sbPendingClarifyText = null; // 沙盘歧义澄清的原始指令
 
 function sbClone(x) { return JSON.parse(JSON.stringify(x)); }
 function sbWorld() { return (sbMap && sbMap.world) || [0, 180, 0, 180]; }
@@ -1227,8 +1238,11 @@ function switchAppMode(mode) {
     if (!sbInitialized) {
       sbInitialized = true;
       sbInitCanvasEvents();
-      sbFetchPresets().then(() => { if (sbActive) sbLoadPreset("island_dual"); })
-        .catch(() => { if (sbActive) sbLoadPreset("island_dual"); });
+      const sbOfflineSnapshot = !!(INITIAL_PAYLOAD && INITIAL_PAYLOAD.mode === "sandbox" && INITIAL_PAYLOAD.sandbox_result);
+      if (!sbOfflineSnapshot) {
+        sbFetchPresets().then(() => { if (sbActive) sbLoadPreset("island_dual"); })
+          .catch(() => { if (sbActive) sbLoadPreset("island_dual"); });
+      }
     } else if (sbMode === "play" && sbPlayPayload) {
       const keepFrame = frameIdx;
       currentPayload = sbPlayPayload;
@@ -1311,15 +1325,19 @@ function sbSetTool(t) {
     place_target: "当前工具：点击画布放置敌方目标船（逃逸模式取上方下拉）。",
     draw_obs: "当前工具：在画布上按下定圆心、拖动拉半径、松手生成圆形岛礁。",
     delete: "当前工具：点击画布上的 USV / 目标船 / 障碍物将其删除。",
-    view: "当前工具：仅浏览，不修改地图；仍可查看分配连线预览。",
+    move: "当前工具：按住 15px 内已放置的 USV / 目标船直接拖拽微调位置，松手后自动刷新分配连线与三算法对照表。",
+    view: "当前工具：仅浏览，不修改地图；按住 15px 内实体也可拖拽微调。",
   };
   document.getElementById("sbToolHint").textContent = hints[t] || "";
+  canvas.style.cursor = (t === "move") ? "grab" : (t === "view" ? "default" : "crosshair");
 }
 
 function sbPickSample(presetName, text) {
   if (presetName) sbLoadPreset(presetName);
   document.getElementById("sbMissionInput").value = text;
   document.getElementById("sbSpinner").classList.remove("show");
+  sbPendingClarifyText = null;
+  document.getElementById("sbClarifyBox").classList.remove("show");
 }
 
 function sbOnExecChange() {
@@ -1372,12 +1390,55 @@ function sbAfterMapEdit() {
   if (SERVER_MODE) sbPreviewAlloc();
 }
 
+// 拖拽微调结束后的统一刷新入口：重算「谁追谁」虚线 + 三算法对照表
+function sbRefreshAllocPreview() {
+  if (!sbActive || !SERVER_MODE || !sbMap) return;
+  sbPreviewAlloc();
+}
+
+// 命中距离 < 15px 的已放置 USV / 目标船（换算到世界坐标距离做判定）
+function sbHitEntity(wx, wy) {
+  if (!sbMap) return null;
+  const world = sbWorld();
+  const pxPerM = (canvas.width - 52) / Math.max(1e-6, world[1] - world[0]);
+  const hitR = 15.0 / Math.max(1e-6, pxPerM);
+  let best = null, bestD = hitR;
+  (sbMap.usvs || []).forEach((u, idx) => {
+    const d = Math.hypot((Number(u.x) || 0) - wx, (Number(u.y) || 0) - wy);
+    if (d < bestD) { bestD = d; best = { kind: "usv", idx: idx }; }
+  });
+  (sbMap.targets || []).forEach((t, idx) => {
+    const d = Math.hypot((Number(t.x) || 0) - wx, (Number(t.y) || 0) - wy);
+    if (d < bestD) { bestD = d; best = { kind: "target", idx: idx }; }
+  });
+  return best;
+}
+
+function sbSubmitClarify() {
+  const reply = document.getElementById("sbClarifyReply").value.trim();
+  if (!reply || !sbPendingClarifyText) return;
+  const baseText = sbPendingClarifyText.split("\\n【用户澄清】")[0].split("（补充说明：")[0].trim();
+  const merged = baseText + "\\n【用户澄清】：以本补充说明为准——" + reply;
+  document.getElementById("sbMissionInput").value = merged;
+  document.getElementById("sbClarifyReply").value = "";
+  sbPendingClarifyText = null;
+  document.getElementById("sbClarifyBox").classList.remove("show");
+  sbRunMission();
+}
+
 function sbInitCanvasEvents() {
   canvas.addEventListener("mousedown", e => {
     if (!sbActive || sbMode !== "edit" || !sbMap) return;
     e.preventDefault();
     const [wx, wy] = sbFromPx(e.clientX, e.clientY);
-    if (sbTool === "view") return;
+    if (sbTool === "move" || sbTool === "view") {
+      const hit = sbHitEntity(wx, wy);
+      if (hit) {
+        sbDraggingItem = hit;
+        canvas.style.cursor = "grabbing";
+      }
+      return;
+    }
     if (sbTool === "place_usv") {
       const nextId = sbMap.usvs.reduce((m, u) => Math.max(m, Number(u.id) || 0), 0) + 1;
       sbMap.usvs.push({ id: nextId, x: Math.round(wx * 10) / 10, y: Math.round(wy * 10) / 10, heading: 0.0, v_max: 4.0 });
@@ -1413,13 +1474,37 @@ function sbInitCanvasEvents() {
     }
   });
   canvas.addEventListener("mousemove", e => {
-    if (!sbActive || sbMode !== "edit" || !sbDraggingObs) return;
+    if (!sbActive || sbMode !== "edit") return;
+    if (sbDraggingItem && sbMap) {
+      const [wx, wy] = sbFromPx(e.clientX, e.clientY);
+      const world = sbWorld();
+      const x = Math.max(world[0] + 2, Math.min(world[1] - 2, wx));
+      const y = Math.max(world[2] + 2, Math.min(world[3] - 2, wy));
+      const list = (sbDraggingItem.kind === "usv") ? sbMap.usvs : sbMap.targets;
+      const item = list && list[sbDraggingItem.idx];
+      if (item) {
+        item.x = Math.round(x * 10) / 10;
+        item.y = Math.round(y * 10) / 10;
+        sbDrawEdit();
+      }
+      return;
+    }
+    if (!sbDraggingObs) return;
     const [wx, wy] = sbFromPx(e.clientX, e.clientY);
     sbDraggingObs.r = Math.max(3.0, Math.min(40.0, Math.hypot(wx - sbDraggingObs.x, wy - sbDraggingObs.y)));
     sbDrawEdit();
   });
   window.addEventListener("mouseup", () => {
-    if (!sbActive || sbMode !== "edit" || !sbDraggingObs || !sbMap) return;
+    if (!sbActive || sbMode !== "edit") return;
+    if (sbDraggingItem) {
+      sbDraggingItem = null;
+      canvas.style.cursor = (sbTool === "move") ? "grab" : "default";
+      sbUpdateCounts();
+      sbDrawEdit();
+      sbRefreshAllocPreview();
+      return;
+    }
+    if (!sbDraggingObs || !sbMap) return;
     const used = new Set(sbMap.obstacles.map(o => String(o.id)));
     let k = 1;
     while (used.has("O" + k)) k++;
@@ -1625,6 +1710,7 @@ async function sbRunMission() {
   if (!sbActive || !SERVER_MODE || !sbMap) return;
   const mission = document.getElementById("sbMissionInput").value.trim();
   if (!mission) { alert("请先输入自然语言战术指令"); return; }
+  document.getElementById("sbClarifyBox").classList.remove("show");
   const btn = document.getElementById("sbRunBtn");
   const sp = document.getElementById("sbSpinner");
   btn.disabled = true;
@@ -1656,6 +1742,21 @@ async function sbRunMission() {
 }
 
 function sbRenderResult(data) {
+  if (!sbMap && data.map_spec) {
+    sbMap = sbClone(data.map_spec);
+    sbUpdateCounts();
+  }
+  const sbClarifyBox = document.getElementById("sbClarifyBox");
+  if (data.status === "needs_clarification") {
+    sbPendingClarifyText = (document.getElementById("sbMissionInput").value || "").trim();
+    const parse = data.parse || {};
+    document.getElementById("sbClarifyQ").textContent =
+      parse.clarification_question || data.user_summary || "请补充具体要求。";
+    if (sbClarifyBox) sbClarifyBox.classList.add("show");
+  } else {
+    sbPendingClarifyText = null;
+    if (sbClarifyBox) sbClarifyBox.classList.remove("show");
+  }
   sbPreviewAllocation = data.allocation || sbPreviewAllocation;
   sbAllocComparison = data.alloc_comparison || sbAllocComparison;
   sbRenderAllocMini(sbPreviewAllocation, sbAllocComparison, null);
@@ -1773,6 +1874,8 @@ function sbBackToEdit() {
   sbMode = "edit";
   sbResetPlayer();
   sbDraggingObs = null;
+  sbDraggingItem = null;
+  canvas.style.cursor = (sbTool === "move") ? "grab" : (sbTool === "view" ? "default" : "crosshair");
   const overlay = document.getElementById("emptyOverlay");
   if (overlay) overlay.classList.add("hidden");
   document.getElementById("playBtn").textContent = "暂停";
@@ -2270,13 +2373,22 @@ function initUI() {{
   }}
   if (INITIAL_PAYLOAD) {{
     document.getElementById("missionInput").value = INITIAL_PAYLOAD.mission_text || "";
-    if (INITIAL_PAYLOAD.config) {{
-      document.getElementById("fidelitySel").value = INITIAL_PAYLOAD.config.fidelity || "B2";
-      document.getElementById("executorSel").value = INITIAL_PAYLOAD.config.executor || "ideal";
-      document.getElementById("scenarioSel").value = INITIAL_PAYLOAD.config.scenario || "auto";
-      document.getElementById("budgetInp").value = INITIAL_PAYLOAD.config.budget || 12;
+    if (INITIAL_PAYLOAD.mode === "sandbox") {{
+      document.getElementById("sbMissionInput").value = INITIAL_PAYLOAD.mission_text || "";
+      const sbInitResult = INITIAL_PAYLOAD.sandbox_result || null;
+      setTimeout(() => {{
+        switchAppMode("sandbox");
+        if (sbInitResult) sbRenderResult(sbInitResult);
+      }}, 0);
+    }} else {{
+      if (INITIAL_PAYLOAD.config) {{
+        document.getElementById("fidelitySel").value = INITIAL_PAYLOAD.config.fidelity || "B2";
+        document.getElementById("executorSel").value = INITIAL_PAYLOAD.config.executor || "ideal";
+        document.getElementById("scenarioSel").value = INITIAL_PAYLOAD.config.scenario || "auto";
+        document.getElementById("budgetInp").value = INITIAL_PAYLOAD.config.budget || 12;
+      }}
+      renderPayload(INITIAL_PAYLOAD);
     }}
-    renderPayload(INITIAL_PAYLOAD);
   }} else {{
     drawBlankGrid();
   }}
@@ -3214,7 +3326,11 @@ def _find_free_port(preferred=8765):
 
 
 def _serve_interactive(port=8765, open_browser=True, initial_payload=None):
-    state = {"last_payload": initial_payload}
+    state = {
+        "last_payload": initial_payload,
+        "last_mode": "standard",
+        "last_sandbox_payload": None,
+    }
     page_html = _html_template(initial_payload=initial_payload, interactive_server=True).encode("utf-8")
 
     class Handler(BaseHTTPRequestHandler):
@@ -3278,6 +3394,7 @@ def _serve_interactive(port=8765, open_browser=True, initial_payload=None):
                         scenario=scn, bo_budget=budget, eval_seeds=(0, 1, 2), solve=True,
                     )
                     state["last_payload"] = payload
+                    state["last_mode"] = "standard"
                     data = json.dumps(payload, ensure_ascii=False, default=str).encode("utf-8")
                     self._send(200, "application/json; charset=utf-8", data)
                 except Exception as exc:
@@ -3306,6 +3423,7 @@ def _serve_interactive(port=8765, open_browser=True, initial_payload=None):
                         "config": dict(cfg, budget=budget),
                     }
                     state["last_payload"] = payload
+                    state["last_mode"] = "standard"
                     data = json.dumps(payload, ensure_ascii=False, default=str).encode("utf-8")
                     self._send(200, "application/json; charset=utf-8", data)
                 except Exception as exc:
@@ -3333,6 +3451,7 @@ def _serve_interactive(port=8765, open_browser=True, initial_payload=None):
                     )
                     payload["response"]["spec_state"] = prev
                     state["last_payload"] = payload
+                    state["last_mode"] = "standard"
                     data = json.dumps(payload, ensure_ascii=False, default=str).encode("utf-8")
                     self._send(200, "application/json; charset=utf-8", data)
                 except Exception as exc:
@@ -3369,6 +3488,7 @@ def _serve_interactive(port=8765, open_browser=True, initial_payload=None):
                     )
                     payload = _mid_replan_payload(res, fidelity=fidelity)
                     state["last_payload"] = payload
+                    state["last_mode"] = "standard"
                     data = json.dumps(payload, ensure_ascii=False, default=str).encode("utf-8")
                     self._send(200, "application/json; charset=utf-8", data)
                 except Exception as exc:
@@ -3420,17 +3540,26 @@ def _serve_interactive(port=8765, open_browser=True, initial_payload=None):
                         micro_calib_per_strat=5 if executor == "ideal" else 3,
                         solve=True,
                     )
+                    state["last_sandbox_payload"] = {
+                        "mode": "sandbox",
+                        "sandbox_result": res,
+                        "mission_text": mission,
+                    }
+                    state["last_mode"] = "sandbox"
                     data = json.dumps(res, ensure_ascii=False, default=str).encode("utf-8")
                     self._send(200, "application/json; charset=utf-8", data)
                 except Exception as exc:
                     err = json.dumps({"error": str(exc)}, ensure_ascii=False).encode("utf-8")
                     self._send(500, "application/json; charset=utf-8", err)
             elif self.path == "/api/export":
-                if not state["last_payload"]:
+                export_payload = state["last_payload"]
+                if state.get("last_mode") == "sandbox" and state.get("last_sandbox_payload"):
+                    export_payload = state["last_sandbox_payload"]
+                if not export_payload:
                     self._send(400, "application/json; charset=utf-8", b'{"error":"no payload"}')
                     return
                 out_path = os.path.join(config.OUTPUTS_DIR, "visual_demo_export.html")
-                html = _html_template(initial_payload=state["last_payload"], interactive_server=False)
+                html = _html_template(initial_payload=export_payload, interactive_server=False)
                 with open(out_path, "w", encoding="utf-8") as fh:
                     fh.write(html)
                 resp = json.dumps({"path": out_path}, ensure_ascii=False).encode("utf-8")

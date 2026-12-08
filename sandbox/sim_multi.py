@@ -651,32 +651,82 @@ def _target_guards(u, targets, sim, sr, hd, goal, safe_margin):
     return best[1], best[2]
 
 
+_EMERG_FRIEND_R = 3.2          # 相互逼近友艇的紧急排斥触发距离
+_EMERG_FRIEND_INNER = 2.5      # 无论相对速度如何都强制触发的距离
+_EMERG_FRIEND_CLOSING = 0.15   # 判定“仍在相互逼近”的相对逼近速度阈值
+_EMERG_FRIEND_GUARD_R = 2.6    # 驻泊看守艇只在运动艇逼近至此距离内才微避
+
+
 def _emergency_friend_guard(u, usvs, sim, sr, hd):
-    """20 Hz 紧急友艇防撞：< 3.0 m 时强斥力 + 降速。"""
+    """20 Hz 紧急友艇防撞：< 3.2 m 时径向外推 + 同侧切向错车 + 内切降速。
+
+    * ``d < 3.2 m`` 且相对逼近速度 ``closing > 0.15``，或 ``d < 2.5 m`` 无条件触发；
+    * 切向错车优先沿自身当前航向同侧偏转；近似正对（顶牛）时按 uid 奇偶
+      打破对称，让两艇自然分左右；
+    * 仍朝对方内切 / 正在逼近的艇适度降速，以缩小转弯半径；
+    * 驻泊看守态（``cmd_speed_ratio <= 1e-6`` 且 ``v < 0.15``）的艇，只有在其
+      他运动艇逼近到 ``< 2.6 m`` 时才做微避，避免把停在看守环里的船再推跑。
+    """
     if not bool(sim.get("sep", True)):
         return sr, hd
+    uhx = math.cos(u.heading)
+    uhy = math.sin(u.heading)
+    guarding = float(u.cmd_speed_ratio) <= 1e-6 and float(u.v) < 0.15
+    trig_r = _EMERG_FRIEND_GUARD_R if guarding else _EMERG_FRIEND_R
+
     best = None
     for v in usvs:
         if v is u:
             continue
         dx, dy = u.x - v.x, u.y - v.y
         d = math.hypot(dx, dy)
-        if d < 3.0 and (best is None or d < best[0]):
-            best = (float(d), dx, dy)
+        if d < 1e-6 or d >= trig_r:
+            continue
+        nx, ny = dx / d, dy / d  # 由对方指向自身的外推方向
+        # closing > 0 表示两艇仍沿视线相互逼近
+        closing = ((u.v * uhx - v.v * math.cos(v.heading)) * nx
+                   + (u.v * uhy - v.v * math.sin(v.heading)) * ny)
+        if guarding:
+            # 驻泊看守艇只对逼近到 < 2.6 m 的运动艇做微避
+            if float(v.v) < 0.15:
+                continue
+        elif not (d < _EMERG_FRIEND_INNER or closing > _EMERG_FRIEND_CLOSING):
+            continue
+        if best is None or d < best[0]:
+            best = (float(d), nx, ny, float(closing))
     if best is None:
         return sr, hd
 
-    d, dx, dy = best
-    if d < 1e-6:
-        dx, dy, d = 1.0, 0.0, 1.0
-    rx, ry = dx / d, dy / d
-    tx, ty = -ry, rx
-    w = clamp((3.0 - d) / 3.0, 0.0, 1.0)
-    hx = math.cos(math.radians(hd)) + (1.2 + 2.2 * w) * rx + 0.9 * tx
-    hy = math.sin(math.radians(hd)) + (1.2 + 2.2 * w) * ry + 0.9 * ty
+    d, nx, ny, closing = best
+    w = clamp((trig_r - d) / trig_r, 0.0, 1.0)
+    cross = uhx * ny - uhy * nx
+    inward = -(uhx * nx + uhy * ny)  # > 0 表示航向仍朝对方内切
+    if abs(cross) > 0.12:
+        # 沿自身当前航向同侧的切线错车，避免硬掉头
+        side = -1.0 if cross > 0.0 else 1.0
+    else:
+        # 近似正对（顶牛）或正背：按 uid 奇偶打破对称，两艇自然分左右
+        side = 1.0 if int(getattr(u, "uid", 0)) % 2 == 0 else -1.0
+        if inward <= 0.0:
+            side = -side
+    tx, ty = side * (-ny), side * nx
+
+    if guarding:
+        # 微避：小幅外推 + 极低航速，只求脱开 2.6 m，不搅乱驻泊看守环
+        hx = uhx + (0.5 + 0.9 * w) * nx + 0.55 * tx
+        hy = uhy + (0.5 + 0.9 * w) * ny + 0.55 * ty
+        hd_new = wrap_deg360(math.degrees(math.atan2(hy, hx)))
+        sr_new = clamp(0.10 + 0.08 * w, 0.0, 0.18)
+        return sr_new, hd_new
+
+    hx = uhx + (1.1 + 2.0 * w) * nx + (0.9 + 0.5 * w) * tx
+    hy = uhy + (1.1 + 2.0 * w) * ny + (0.9 + 0.5 * w) * ty
     hd_new = wrap_deg360(math.degrees(math.atan2(hy, hx)))
-    sr_cap = max(0.10, 0.70 * d / 3.0)
-    return clamp(min(sr, sr_cap), 0.0, 1.0), hd_new
+    sr_cap = 0.70 * d / _EMERG_FRIEND_R
+    if inward > 0.05 or closing > _EMERG_FRIEND_CLOSING:
+        # 仍朝对方内切：适度降速以缩小转弯半径
+        sr_cap *= 0.75
+    return clamp(min(sr, max(0.10, sr_cap)), 0.0, 1.0), hd_new
 
 
 # ----------------------------------------------------------------------
