@@ -365,6 +365,7 @@ def _sandbox_view_html():
           <select id="sbExecutorSel" onchange="sbOnExecChange()">
             <option value="ideal">ideal（一阶运动学）</option>
             <option value="pid_aw_lpf">pid_aw_lpf（Nomoto 抗饱和）</option>
+            <option value="otter">otter（Fossen 6-DOF 欠驱动 + 海流）</option>
           </select>
         </label>
         <label class="field">BO 预算（每策略）
@@ -547,7 +548,16 @@ function sbPickSample(presetName, text) {
 
 function sbOnExecChange() {
   const ex = document.getElementById("sbExecutorSel").value;
-  document.getElementById("sbExecNote").style.display = (ex === "pid_aw_lpf") ? "block" : "none";
+  const note = document.getElementById("sbExecNote");
+  if (ex === "otter") {
+    note.textContent = "提示：Fossen Otter 6-DOF 欠驱动 + 海流模型已启用动力学感知分配与轻量在线探针（约 25~50 秒），请耐心等待。";
+    note.style.display = "block";
+  } else if (ex === "pid_aw_lpf") {
+    note.textContent = "提示：二阶 Nomoto 执行器下微标定 + 分组优化约需 20~35 秒，请耐心等待。";
+    note.style.display = "block";
+  } else {
+    note.style.display = "none";
+  }
 }
 
 function sbBackToEdit() {
@@ -1106,6 +1116,7 @@ def _sandbox_panel_html():
         <select id="sbExecutorSel" onchange="sbOnExecChange()">
           <option value="ideal">ideal（一阶运动学）</option>
           <option value="pid_aw_lpf">pid_aw_lpf（Nomoto 抗饱和）</option>
+          <option value="otter">otter（Fossen 6-DOF 欠驱动 + 海流）</option>
         </select>
       </label>
     </div>
@@ -1342,7 +1353,16 @@ function sbPickSample(presetName, text) {
 
 function sbOnExecChange() {
   const ex = document.getElementById("sbExecutorSel").value;
-  document.getElementById("sbExecNote").style.display = (ex === "pid_aw_lpf") ? "block" : "none";
+  const note = document.getElementById("sbExecNote");
+  if (ex === "otter") {
+    note.textContent = "提示：Fossen Otter 6-DOF 欠驱动 + 海流模型已启用动力学感知分配与轻量在线探针（约 25~50 秒），请耐心等待。";
+    note.style.display = "block";
+  } else if (ex === "pid_aw_lpf") {
+    note.textContent = "提示：二阶 Nomoto 执行器下微标定 + 分组优化约需 20~35 秒，请耐心等待。";
+    note.style.display = "block";
+  } else {
+    note.style.display = "none";
+  }
 }
 
 function sbOnAllocChange() {
@@ -2154,6 +2174,7 @@ def _html_template(initial_payload=None, interactive_server=True):
           <select id="executorSel">
             <option value="ideal">ideal（一阶运动学）</option>
             <option value="pid_aw_lpf">pid_aw_lpf（Nomoto 抗饱和）</option>
+            <option value="otter">otter（Fossen 6-DOF 欠驱动 + 海流）</option>
           </select>
         </label>
         <label class="field">目标场景
@@ -3537,7 +3558,7 @@ def _serve_interactive(port=8765, open_browser=True, initial_payload=None):
                         fidelity=fidelity,
                         executor=executor,
                         bo_budget=max(4, min(25, int(budget))),
-                        micro_calib_per_strat=5 if executor == "ideal" else 3,
+                        micro_calib_per_strat=5 if executor == "ideal" else (2 if executor == "otter" else 3),
                         solve=True,
                     )
                     state["last_sandbox_payload"] = {
@@ -3591,7 +3612,7 @@ def _build_parser():
     cli.add_argument("mission", nargs="?", default=None,
                      help="可选：单次运行一句自由中文任务并直接生成离线可视化网页打开（省略则启动交互式 Web 演示台）")
     cli.add_argument("--fidelity", choices=("B2", "B3"), default="B2")
-    cli.add_argument("--executor", choices=("ideal", "pid_aw_lpf"), default="ideal")
+    cli.add_argument("--executor", choices=("ideal", "pid_aw_lpf", "otter"), default="ideal")
     cli.add_argument("--scenario", choices=config.SCENARIOS, default=None)
     cli.add_argument("--budget", type=int, default=12)
     cli.add_argument("--seeds", default="0,1,2")

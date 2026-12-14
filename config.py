@@ -37,7 +37,7 @@ T_SIM = 120.0
 DECIDE_EVERY = 2.5
 SCENARIOS = ("straight", "greedy", "cross")
 FIDELITIES = ("B1", "B2", "B3")
-EXECUTORS = ("ideal", "pid_bare", "pid_aw_lpf")
+EXECUTORS = ("ideal", "pid_bare", "pid_aw_lpf", "otter")
 
 SIM = dict(
     dt=0.05,

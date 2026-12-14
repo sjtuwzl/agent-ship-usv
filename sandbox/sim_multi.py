@@ -22,6 +22,7 @@ import config
 
 from downstream.sim_core.model import Body, clamp, wrap_deg360, wrap_pi
 from downstream.sim_core.safety import target_guard_command
+from downstream.sim_core import otter_adapter
 from downstream import controller
 from downstream import strategies
 
@@ -755,7 +756,7 @@ def rollout_map(
     """
     if fidelity not in ("B2", "B3"):
         raise ValueError("unknown fidelity: %r (sandbox 支持 B2/B3)" % (fidelity,))
-    if executor not in ("ideal", "pid_aw_lpf", "pid_bare"):
+    if executor not in ("ideal", "pid_aw_lpf", "pid_bare", "otter"):
         raise ValueError("unknown executor: %r" % (executor,))
 
     spec = normalize_map_spec(map_spec)
@@ -864,6 +865,7 @@ def rollout_map(
             "switch_events": [],
             "thrust_peak": 0.0,
             "turn_time": 0.0,
+            "max_sideslip_deg": 0.0,
             "decisions": 0,
             "fidelity": str(fidelity),
             "executor": str(executor),
@@ -961,6 +963,10 @@ def rollout_map(
 
     target_margin = 1.6 if executor != "ideal" else 0.0
     obstacle_margin = 1.2 if executor != "ideal" else 0.0
+    if executor == "otter":
+        # 6-DOF 侧滑会额外占用横向净空：放大安全裕度。
+        target_margin = 1.8
+        obstacle_margin = 1.6
 
     def _lookup_angle(tid, uid, ids):
         d = slot_angles_by_target.get(tid) or {}
@@ -1220,7 +1226,18 @@ def rollout_map(
 
     # ---- 执行器 ----
     executors = {}
-    if executor != "ideal":
+    if executor == "otter":
+        # 海流参数由 ctrl_params 覆盖（缺省 0.25 m/s / 45°）
+        v_cur = float((ctrl_params or {}).get("v_current", 0.25))
+        beta_cur = float((ctrl_params or {}).get("beta_current_deg", 45.0))
+        for u in usvs:
+            # Otter 官方 6 节最大航速 = 3.0864 m/s，与下游 sim_env 保持一致
+            u.v_max = float(otter_adapter.U_MAX)
+            executors[u.uid] = otter_adapter.OtterExecutor(
+                x0=u.x, y0=u.y, psi_enu0=u.heading,
+                V_current=v_cur, beta_current_deg=beta_cur,
+                seed=int(seed) * 1009 + int(u.uid))
+    elif executor != "ideal":
         K, Tn = controller.NOMINAL_KT
         if ctrl_params:
             base_params = dict(ctrl_params)
@@ -1275,6 +1292,28 @@ def rollout_map(
         sr, hd, obs_hit = obstacle_guard_command(
             u, obstacles, sim, sr, hd, safe_margin=obstacle_margin)
         sr, hd = _emergency_friend_guard(u, usvs, sim, sr, hd)
+
+        if executor == "otter":
+            if obs_hit:
+                # 欠驱动 Otter 绕障时保留最低舵效航速：刹停会失去
+                # 横向阻力平衡而侧滑，因此用 0.22 的航速下限维持舵效。
+                sr = clamp(max(sr, 0.22), 0.0, 1.0)
+            # 6-DOF 执行器：纵向速度目标 + ENU 期望航向，直接由 Otter 推进
+            u_ref = sr * u.v_max
+            psi_ref = math.radians(hd)
+            # OtterExecutor 的入参是 (psi_ref, speed_ratio_ref)，其内部把
+            # 比例换算为 u_ref = ratio * U_MAX，与 u_ref / U_MAX 等价。
+            speed_ref = clamp(u_ref / max(float(otter_adapter.U_MAX), 1e-6),
+                              0.0, 1.0)
+            x, y, psi, speed, _slip = ex.step(psi_ref, speed_ref, dt)
+            u.x = float(x)
+            u.y = float(y)
+            u.heading = wrap_pi(float(psi))
+            u.v = float(speed)
+            u.keep_inside(bounds)
+            # keep_inside 触壁反射可能改航向，回写令 Otter NED 状态同步
+            ex.sync_position(u.x, u.y, u.heading)
+            return
 
         new_psi, _r, _d = ex.step(math.radians(hd), dt)
         accel_max = u.a_max
@@ -1604,6 +1643,9 @@ def rollout_map(
         "switch_events": copy.deepcopy(switch_events),
         "thrust_peak": float(thrust_peak),
         "turn_time": float(turn_time),
+        "max_sideslip_deg": float(max(
+            (float(getattr(ex, "max_sideslip_deg", 0.0))
+             for ex in executors.values()), default=0.0)),
         "decisions": int(decisions),
         "fidelity": str(fidelity),
         "executor": str(executor),

@@ -3,10 +3,11 @@
 
 特性：
 1. 三级保真度：B1（几何理想）/ B2（名义运动学）/ B3（通信延迟+丢包+感知噪声）；
-2. 三种底层执行器模式：
+2. 四种底层执行器模式：
    - "ideal"      : 一阶运动学限幅（与历史实验完全一致）
    - "pid_bare"   : Nomoto + 裸 PID（无抗饱和，带扰动/噪声）
    - "pid_aw_lpf" : Nomoto + 固定 PID_AW_LPF + 20 Hz LOS 航点制导（带扰动/噪声）
+   - "otter"      : Fossen Otter 6-DOF 欠驱动 USV 动力学 + 20 Hz LOS 制导（海流/噪声）
 3. 输出全部 7 项白名单谓词观测量：
    capture_time, min_pair_dist, sector_gap, path_length, collision_steps, thrust_peak, turn_time
     以及 captured, sectors_max, mean_dist_end, decisions, fidelity, executor, strategy。
@@ -25,6 +26,7 @@ from . import strategies
 # 本地自包含 2D 仿真内核（零外部路径依赖）
 # ----------------------------------------------------------------------
 from .sim_core.env import EncircleEnv
+from .sim_core.otter_adapter import OtterExecutor
 from .sim_core.safety import apply_safety, target_guard_command
 from .sim_core.scenarios import update_target
 
@@ -151,7 +153,8 @@ def _controllers_summary(executors):
 def rollout(scenario, seed, params, strategy="sector_lock",
             fidelity="B2", executor="ideal", T=config.T_SIM,
             ctrl_params=None, kt=None, disturbance=None, noise_std=None,
-            record_frames=False, frame_every_s=0.2):
+            record_frames=False, frame_every_s=0.2,
+            v_current=None, beta_current=None):
     """运行单个围捕 episode 并返回完整指标字典。
 
     参数：
@@ -160,23 +163,26 @@ def rollout(scenario, seed, params, strategy="sector_lock",
       params     : dict（对应 strategy 的参数字典）
       strategy   : "apf" | "sector_lock" | "intercept" | "wide_spread"
       fidelity   : "B1" | "B2" | "B3"
-      executor   : "ideal" | "pid_bare" | "pid_aw_lpf"
+      executor   : "ideal" | "pid_bare" | "pid_aw_lpf" | "otter"
       T          : 仿真总时长（默认 120.0 s）
       ctrl_params: 可选覆盖底层控制器增益 dict
       kt         : 可选覆盖 Nomoto (K, T) 元组
       disturbance: 可选覆盖风流扰动幅值（默认 executor!="ideal" 时取 0.08 rad/s^2）
       noise_std  : 可选覆盖航向测量噪声标准差（默认 executor!="ideal" 时取 0.5 deg）
+      v_current  : 可选覆盖 Otter 海流速度（m/s，默认 0.25）
+      beta_current: 可选覆盖 Otter 海流方向（deg，默认 45.0）
 
     返回 dict 必含键：
       captured (bool), capture_time (float), min_pair_dist (float),
       sector_gap (float, deg), path_length (float, m), collision_steps (int),
       thrust_peak (float, deg), turn_time (float, s),
+      max_sideslip_deg (float, deg，非 otter 执行器为 0.0),
       sectors_max (int), mean_dist_end (float), decisions (int),
       fidelity (str), executor (str), strategy (str)
     """
     if fidelity not in ("B1", "B2", "B3"):
         raise ValueError("unknown fidelity: %r" % (fidelity,))
-    if executor not in ("ideal", "pid_bare", "pid_aw_lpf"):
+    if executor not in ("ideal", "pid_bare", "pid_aw_lpf", "otter"):
         raise ValueError("unknown executor: %r" % (executor,))
 
     over = dict(B1_OVERRIDE) if fidelity == "B1" else {}
@@ -198,7 +204,18 @@ def rollout(scenario, seed, params, strategy="sector_lock",
 
     # ---- 底层执行器 ----
     executors = {}
-    if executor != "ideal":
+    if executor == "otter":
+        cur_v = 0.25 if v_current is None else float(v_current)
+        cur_beta = 45.0 if beta_current is None else float(beta_current)
+        noise = math.radians(0.5) if noise_std is None else float(noise_std)
+        for u in env.usvs:
+            # Otter 官方 6 节最大航速 = 3.0864 m/s
+            u.v_max = 3.0864
+            executors[u.uid] = OtterExecutor(
+                u.x, u.y, u.heading,
+                V_current=cur_v, beta_current_deg=cur_beta,
+                noise_std=noise, seed=int(seed) * 1009 + int(u.uid))
+    elif executor != "ideal":
         if kt is None:
             K, Tn = controller.NOMINAL_KT
         else:
@@ -316,6 +333,17 @@ def rollout(scenario, seed, params, strategy="sector_lock",
                     sr_ref = sr_tg
                     psi_ref = math.radians(hd_tg)
 
+            if executor == "otter":
+                x, y, hd, spd, _slip = ex.step(psi_ref, sr_ref, dt)
+                u.x = float(x)
+                u.y = float(y)
+                u.heading = controller.wrap_pi(float(hd))
+                u.v = max(0.0, float(spd))
+                u.keep_inside(env.bounds)
+                # 触壁反射会改 heading，令 Otter 内部 NED 状态同步
+                ex.sync_position(u.x, u.y, u.heading)
+                continue
+
             new_psi, _r, _d = ex.step(psi_ref, dt)
             # 速度仍按一阶加速度限幅逼近安全层给出的速度指令；
             # 近目标紧急倒车制动时允许更大减速度，常规加减速仍保持 a_max。
@@ -421,6 +449,10 @@ def rollout(scenario, seed, params, strategy="sector_lock",
                 if pair_hit or tg_hit:
                     collision_steps += 1
                 resolve_fn()
+                if executor == "otter":
+                    # 几何推开/边界回推后，保持 Otter 内部 NED 位置同步
+                    for u in env.usvs:
+                        executors[u.uid].sync_position(u.x, u.y, u.heading)
                 env.t += dt
                 env.step_idx += 1
                 # 可见性更新
@@ -463,10 +495,16 @@ def rollout(scenario, seed, params, strategy="sector_lock",
         sector_gap = last_gap
     sector_gap = max(120.0, min(360.0, float(sector_gap)))
 
-    if executor == "pid_bare" or executor == "pid_aw_lpf":
+    if executor in ("pid_bare", "pid_aw_lpf", "otter"):
         thrust_peak, turn_time = _controllers_summary(executors)
     else:
         thrust_peak, turn_time = 0.0, 0.0
+
+    max_sideslip_deg = 0.0
+    if executor == "otter":
+        for ex in executors.values():
+            if ex.max_sideslip_deg > max_sideslip_deg:
+                max_sideslip_deg = float(ex.max_sideslip_deg)
 
     if minsep > 1.0e8 or not math.isfinite(minsep):
         min_pair_dist = 0.0
@@ -493,6 +531,7 @@ def rollout(scenario, seed, params, strategy="sector_lock",
         "target_collision_steps": int(target_collision_steps),
         "thrust_peak": float(thrust_peak),
         "turn_time": float(turn_time),
+        "max_sideslip_deg": float(max_sideslip_deg),
         "sectors_max": int(sectors_max),
         "mean_dist_end": float(env.mean_dist()),
         "decisions": int(decisions),

@@ -118,15 +118,30 @@ def _segment_blocked_penalty(x1, y1, x2, y2, obstacles):
     return float(penalty)
 
 
-def _pair_cost(usv, tx, ty, obstacles):
-    """欧氏距离 + 绕障附加代价 + 轻微航向转向代价。"""
+def _pair_cost(usv, tx, ty, obstacles, dynamics_aware=False,
+               v_max=3.0864, v_current=0.25, beta_current_deg=45.0):
+    """欧氏距离 + 绕障附加代价 + 轻微航向转向代价。
+
+    ``dynamics_aware=False``（默认）时返回与原实现 100% 相同的几何代价，
+    保证既有调用方 / 单元测试完全不受影响。``dynamics_aware=True`` 时改为
+    **预计航行时间**（s）：绕障后的有效航程除以沿方位投影的有效航速，再叠加
+    欠驱动转向的时间惩罚 ``2.5 * turn``。
+    """
     ux, uy = _usv_xy(usv)
     dist = math.hypot(float(tx) - ux, float(ty) - uy)
     bearing = math.atan2(float(ty) - uy, float(tx) - ux)
     heading = math.radians(_usv_heading_deg(usv))
     turn = abs(_angle_diff_rad(heading, bearing))
-    return float(dist + _segment_blocked_penalty(ux, uy, tx, ty, obstacles)
-                 + 2.0 * turn)
+    if not dynamics_aware:
+        return float(dist + _segment_blocked_penalty(ux, uy, tx, ty, obstacles)
+                     + 2.0 * turn)
+
+    eff_dist = float(dist) + _segment_blocked_penalty(
+        ux, uy, tx, ty, obstacles)
+    beta_rad = math.radians(float(beta_current_deg))
+    v_eff = max(0.6, float(v_max) + float(v_current) *
+                math.cos(bearing - beta_rad))
+    return float(eff_dist / v_eff + 2.5 * turn)
 
 
 def _target_slots(target, k, r_slot=9.0):
@@ -190,11 +205,14 @@ def _count_path_crossings(segments):
     return int(crossings)
 
 
-def _slot_assignment(usv_by_id, ids, target, obstacles, r_slot=9.0):
+def _slot_assignment(usv_by_id, ids, target, obstacles, r_slot=9.0,
+                     dynamics_aware=False, v_max=3.0864,
+                     v_current=0.25, beta_current_deg=45.0):
     """把一组 USV 对齐到目标周围均匀槽位，返回 uid -> 记录 dict。
 
     优先使用匈牙利算法求全局最小代价；scipy 不可用时退化为按方位角排序后
-    枚举循环移位的确定性匹配。
+    枚举循环移位的确定性匹配。``dynamics_aware`` 等参数原样透传给
+    ``_pair_cost``；默认关闭时行为与旧实现完全一致。
     """
     ids = [int(u) for u in ids]
     k = len(ids)
@@ -205,7 +223,10 @@ def _slot_assignment(usv_by_id, ids, target, obstacles, r_slot=9.0):
     else:
         tx, ty = float(getattr(target, "x", 0.0)), float(getattr(target, "y", 0.0))
     slots = _target_slots(target, k, r_slot=r_slot)
-    costs = [[_pair_cost(usv_by_id[uid], slots[s][0], slots[s][1], obstacles)
+    costs = [[_pair_cost(usv_by_id[uid], slots[s][0], slots[s][1], obstacles,
+                         dynamics_aware=dynamics_aware, v_max=v_max,
+                         v_current=v_current,
+                         beta_current_deg=beta_current_deg)
               for s in range(k)] for uid in ids]
 
     pairs = []
@@ -254,15 +275,17 @@ def _allowed(uid, tid, forbidden):
 
 
 def _solve_greedy(usv_by_id, ids, ordered_targets, need, obstacles,
-                  fixed=None, forbidden=None, quotas=None):
+                  fixed=None, forbidden=None, quotas=None, dynamics_kw=None):
     """按目标优先级逐组挑选最近 USV，多余艇按最近目标归属。
 
     ``quotas`` 给出每个活跃目标的最终配额（simultaneous 富余兵力已按优先级
-    轮询展开），缺省时退化为每目标 ``need`` 艘。
+    轮询展开），缺省时退化为每目标 ``need`` 艘。``dynamics_kw`` 透传给
+    ``_pair_cost``，缺省（None）时保持纯几何代价。
     """
     fixed = dict(fixed or {})
     forbidden = set(forbidden or set())
     quotas = {str(k): max(int(need), int(v)) for k, v in (quotas or {}).items()}
+    dkw = dict(dynamics_kw or {})
     ids = [int(u) for u in ids]
     if not ids:
         return {}, []
@@ -291,7 +314,8 @@ def _solve_greedy(usv_by_id, ids, ordered_targets, need, obstacles,
             continue
         candidates = [uid for uid in pool if _allowed(uid, tid, forbidden)]
         candidates.sort(key=lambda uid: (_pair_cost(
-            usv_by_id[uid], target["x"], target["y"], obstacles), uid))
+            usv_by_id[uid], target["x"], target["y"], obstacles,
+            **dkw), uid))
         for uid in candidates[:need_more]:
             assign[uid] = tid
             load[tid] += 1
@@ -311,24 +335,27 @@ def _solve_greedy(usv_by_id, ids, ordered_targets, need, obstacles,
             _pair_cost(usv_by_id[uid],
                        ordered_targets[target_ids.index(t)]["x"],
                        ordered_targets[target_ids.index(t)]["y"],
-                       obstacles), t))
+                       obstacles, **dkw), t))
         assign[uid] = tid
         load[tid] = load.get(tid, 0) + 1
     return assign, warnings
 
 
 def _solve_hungarian(usv_by_id, ids, ordered_targets, need, obstacles,
-                     fixed=None, forbidden=None, quotas=None):
+                     fixed=None, forbidden=None, quotas=None,
+                     dynamics_kw=None):
     """槽位展开 + 匈牙利一步求全局最优无交叉分配。
 
     ``quotas`` 决定每个活跃目标展开多少个外围槽位（simultaneous 下富余
-    兵力全部参与合围），缺省时每目标 ``need`` 艘。
+    兵力全部参与合围），缺省时每目标 ``need`` 艘。``dynamics_kw`` 透传给
+    ``_pair_cost``，缺省（None）时保持纯几何代价。
 
     返回 ``(assign, warnings)``；无法满足固定指派配额时 ``assign=None``。
     """
     fixed = dict(fixed or {})
     forbidden = set(forbidden or set())
     quotas = {str(k): max(int(need), int(v)) for k, v in (quotas or {}).items()}
+    dkw = dict(dynamics_kw or {})
     ids = [int(u) for u in ids]
     target_ids = [t["id"] for t in ordered_targets]
     warnings = []
@@ -382,7 +409,8 @@ def _solve_hungarian(usv_by_id, ids, ordered_targets, need, obstacles,
         for i, uid in enumerate(rows):
             for j, (tid, _sidx, sx, sy) in enumerate(slots):
                 if _allowed(uid, tid, forbidden):
-                    mat[i, j] = _pair_cost(usv_by_id[uid], sx, sy, obstacles)
+                    mat[i, j] = _pair_cost(usv_by_id[uid], sx, sy, obstacles,
+                                           **dkw)
         try:
             ri, ci = _linear_sum_assignment(mat)
         except Exception as exc:  # noqa: BLE001
@@ -402,7 +430,7 @@ def _solve_hungarian(usv_by_id, ids, ordered_targets, need, obstacles,
                 warnings.append("禁止约束导致槽位无法分配")
                 return None, warnings
             uid = min(cand, key=lambda u: (_pair_cost(usv_by_id[u], sx, sy,
-                                                      obstacles), u))
+                                                      obstacles, **dkw), u))
             assign[uid] = tid
             remaining.discard(uid)
 
@@ -417,11 +445,13 @@ def _solve_hungarian(usv_by_id, ids, ordered_targets, need, obstacles,
 
 
 def _solve_milp(usv_by_id, ids, ordered_targets, need, obstacles,
-                fixed=None, forbidden=None, sequential=False, quotas=None):
+                fixed=None, forbidden=None, sequential=False, quotas=None,
+                dynamics_kw=None):
     """0-1 MILP 编组。
 
     ``quotas`` 给出每个活跃目标的最终兵力；simultaneous 富余时按配额做等式
     约束（固定指派超额时放宽上界），sequential 下沿用原 ``need`` 语义。
+    ``dynamics_kw`` 透传给 ``_pair_cost``，缺省（None）时保持纯几何代价。
 
     返回 ``(assign, warnings, impossible)``；``impossible=True`` 表示硬约束
     本身无解（调用方应记录 constraint_conflict 并降级）。
@@ -429,6 +459,7 @@ def _solve_milp(usv_by_id, ids, ordered_targets, need, obstacles,
     fixed = dict(fixed or {})
     forbidden = set(forbidden or set())
     quotas = {str(k): max(int(need), int(v)) for k, v in (quotas or {}).items()}
+    dkw = dict(dynamics_kw or {})
     ids = [int(u) for u in ids]
     target_ids = [t["id"] for t in ordered_targets]
     warnings = []
@@ -446,7 +477,7 @@ def _solve_milp(usv_by_id, ids, ordered_targets, need, obstacles,
     for i, uid in enumerate(ids):
         for j, target in enumerate(ordered_targets):
             cost[i * m + j] = _pair_cost(usv_by_id[uid], target["x"],
-                                         target["y"], obstacles)
+                                         target["y"], obstacles, **dkw)
 
     lb = _np.zeros(nvar, dtype=float)
     ub = _np.ones(nvar, dtype=float)
@@ -561,14 +592,27 @@ def allocate_tasks(
     forbidden_assignments=None,
     need_per_target=3,
     active_target_ids=None,
+    dynamics_aware=False,
+    v_max=3.0864,
+    v_current=0.25,
+    beta_current_deg=45.0,
 ):
     """多目标任务分配主入口。
 
     返回标准字典（见模块 docstring 与论文 2A 决策输出格式），包含编组、
     槽位角、总代价、航线交叉数、是否发生硬约束冲突、耗时等字段。
+
+    ``dynamics_aware=True`` 时把代价切换为考虑海流投影与欠驱动转向的
+    预计航行时间（见 ``_pair_cost``）；默认 ``False`` 与旧行为完全一致。
     """
     t0 = time.perf_counter()
     warnings = []
+    dynamics_kw = {
+        "dynamics_aware": bool(dynamics_aware),
+        "v_max": float(v_max),
+        "v_current": float(v_current),
+        "beta_current_deg": float(beta_current_deg),
+    }
     method = str(method or "milp").strip().lower()
     if method not in ("milp", "hungarian", "greedy"):
         raise ValueError("unknown allocation method: %r (可选 milp/hungarian/greedy)"
@@ -702,7 +746,8 @@ def allocate_tasks(
                           if uid not in forced and uid not in fixed
                           and (int(uid), str(q0["id"])) not in forbidden]
             candidates.sort(key=lambda uid: (_pair_cost(
-                usv_by_id[uid], q0["x"], q0["y"], obstacles), uid))
+                usv_by_id[uid], q0["x"], q0["y"], obstacles,
+                **dynamics_kw), uid))
             need_extra = max(0, extra - len(forced))
             shadow_ids = list(forced) + candidates[:need_extra]
         elif fixed_shadow:
@@ -749,11 +794,13 @@ def allocate_tasks(
     if method == "greedy":
         assign, solver_warnings = _solve_greedy(
             usv_by_id, main_ids, active_targets, need, obstacles,
-            fixed=fixed, forbidden=forbidden, quotas=quotas)
+            fixed=fixed, forbidden=forbidden, quotas=quotas,
+            dynamics_kw=dynamics_kw)
     elif method == "hungarian":
         assign, solver_warnings = _solve_hungarian(
             usv_by_id, main_ids, active_targets, need, obstacles,
-            fixed=fixed, forbidden=forbidden, quotas=quotas)
+            fixed=fixed, forbidden=forbidden, quotas=quotas,
+            dynamics_kw=dynamics_kw)
         if assign is None:
             if fixed or forbidden:
                 constraint_conflict = True
@@ -761,14 +808,16 @@ def allocate_tasks(
             warnings.append("hungarian 无法满足硬约束，已放宽禁止约束重解")
             assign, g_warnings = _solve_greedy(
                 usv_by_id, main_ids, active_targets, need, obstacles,
-                fixed=fixed, forbidden=set(), quotas=quotas)
+                fixed=fixed, forbidden=set(), quotas=quotas,
+                dynamics_kw=dynamics_kw)
             solver_warnings = list(g_warnings)
             effective_method = "greedy"
     else:  # milp
         assign, solver_warnings, impossible = _solve_milp(
             usv_by_id, main_ids, active_targets, need, obstacles,
             fixed=fixed, forbidden=forbidden,
-            sequential=(mode == "sequential"), quotas=quotas)
+            sequential=(mode == "sequential"), quotas=quotas,
+            dynamics_kw=dynamics_kw)
         if assign is None:
             if impossible:
                 constraint_conflict = True
@@ -776,7 +825,8 @@ def allocate_tasks(
             warnings.append("MILP 硬约束无解/不可用，已自动降级为 hungarian")
             assign, h_warnings = _solve_hungarian(
                 usv_by_id, main_ids, active_targets, need, obstacles,
-                fixed=fixed, forbidden=forbidden, quotas=quotas)
+                fixed=fixed, forbidden=forbidden, quotas=quotas,
+                dynamics_kw=dynamics_kw)
             solver_warnings = list(h_warnings)
             effective_method = "hungarian"
             if assign is None:
@@ -784,7 +834,8 @@ def allocate_tasks(
                 warnings.append("hungarian 仍无法满足硬约束，已放宽禁止约束重解")
                 assign, g_warnings = _solve_greedy(
                     usv_by_id, main_ids, active_targets, need, obstacles,
-                    fixed=fixed, forbidden=set(), quotas=quotas)
+                    fixed=fixed, forbidden=set(), quotas=quotas,
+                    dynamics_kw=dynamics_kw)
                 solver_warnings = list(g_warnings)
                 effective_method = "greedy"
     warnings.extend(solver_warnings)
@@ -817,7 +868,8 @@ def allocate_tasks(
             warnings.append("活跃目标 %s 未分到 USV" % tid)
             continue
         slots, sub_cost = _slot_assignment(
-            usv_by_id, ids, target, obstacles, r_slot=9.0)
+            usv_by_id, ids, target, obstacles, r_slot=9.0,
+            **dynamics_kw)
         slot_angles = {int(uid): float(rec["angle"])
                        for uid, rec in slots.items()}
         groups.append({
@@ -838,7 +890,8 @@ def allocate_tasks(
         q0 = queued_targets[0]
         ids = sorted(int(u) for u in shadow_ids)
         slots, sub_cost = _slot_assignment(
-            usv_by_id, ids, q0, obstacles, r_slot=16.5)
+            usv_by_id, ids, q0, obstacles, r_slot=16.5,
+            **dynamics_kw)
         slot_angles = {int(uid): float(rec["angle"])
                        for uid, rec in slots.items()}
         groups.append({
@@ -883,6 +936,10 @@ def compare_allocators(
     forbidden_assignments=None,
     need_per_target=3,
     active_target_ids=None,
+    dynamics_aware=False,
+    v_max=3.0864,
+    v_current=0.25,
+    beta_current_deg=45.0,
 ):
     """一次性运行 greedy / hungarian / milp 并返回对比表。"""
     rows = []
@@ -896,6 +953,10 @@ def compare_allocators(
                 forbidden_assignments=forbidden_assignments,
                 need_per_target=need_per_target,
                 active_target_ids=active_target_ids,
+                dynamics_aware=dynamics_aware,
+                v_max=v_max,
+                v_current=v_current,
+                beta_current_deg=beta_current_deg,
             )
             rows.append({
                 "method": name,

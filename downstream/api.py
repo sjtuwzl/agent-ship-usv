@@ -211,7 +211,7 @@ def solve_and_verify(spec, scenario, calib, fidelity="B2", executor="ideal",
                      strategies_to_try=None, bo_budget=25, eval_seeds=(0, 1, 2),
                      search_seed=0, ctrl_params=None, auto_attribute=True,
                      max_relax_rounds=0, strict_safety=False,
-                     retry_on_search_failure=False):
+                     retry_on_search_failure=False, init_points_map=None):
     """端到端运行下游 A：规约落地 -> 静态门控 -> 策略枚举/BO 求解 -> 多种子验证 -> 归因（可选自动放松）。
 
     参数：
@@ -226,6 +226,7 @@ def solve_and_verify(spec, scenario, calib, fidelity="B2", executor="ideal",
       eval_seeds        : 最终复核的随机种子元组
       auto_attribute    : 未达标时是否运行 diagnose.diagnose_failure
       max_relax_rounds  : 仅当 spec 为语义规约时，允许按 priority 自动放松的最多轮数（默认 0 不自动放松）
+      init_points_map   : 可选 dict，strategy_name -> 该策略的暖启动参数列表
 
     返回 dict:
       {
@@ -259,6 +260,7 @@ def solve_and_verify(spec, scenario, calib, fidelity="B2", executor="ideal",
     attribution = None
     total_evals = 0
     best = None
+    warm_map = init_points_map if isinstance(init_points_map, dict) else {}
 
     # ---- 1) 规约落地 ----
     is_semantic = ("thresholds" not in spec) and any(
@@ -327,7 +329,8 @@ def solve_and_verify(spec, scenario, calib, fidelity="B2", executor="ideal",
                     budget=use_budget, search_seed=search_seed,
                     eval_seeds=(int(search_seed),),
                     ctrl_params=ctrl_params,
-                    racing=True)
+                    racing=True,
+                    init_points=warm_map.get(name))
             except Exception:
                 continue
 

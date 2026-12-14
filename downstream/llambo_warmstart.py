@@ -1,0 +1,912 @@
+# -*- coding: utf-8 -*-
+"""LLAMBO-style zero-shot warmstarting for the four USV strategies.
+
+The module turns a natural-language mission, a semantic specification and
+(optionally) the current calibration archive into a policy recommendation plus
+a few diverse parameter points.  The points are clipped by the same
+``StrategySpec`` used by the downstream solver, so they can be handed directly
+to ``solver.optimize_strategy(..., init_points=...)``.
+
+This module depends only on ``numpy`` plus modules inside ``ship_code``
+(``downstream.strategies`` / ``downstream.solver`` / ``downstream.diagnose``);
+it never imports anything outside ``ship_code`` except numpy.
+"""
+import json
+import math
+
+import numpy as np
+
+from . import diagnose, solver, strategies
+
+
+# Physical mechanism, strengths and cross-model caveats for each strategy.
+# The caveat text is intentionally explicit: the simulator/OTTER-style model is
+# a surrogate for the real USV plant, so a policy that looks good in the model
+# can still fail after actuator lag, hydrodynamic coupling or sensing noise.
+STRATEGY_DESCRIPTIONS = {
+    "apf": (
+        "Physical mechanism: Artificial potential field (APF).  Each USV is "
+        "pulled toward a ring around the target, pushed away from neighbouring "
+        "USVs, and rotated "
+        "toward a stable angular slot by a tangential term.  r_ring sets the "
+        "ring radius, k_att/k_rep scale attraction/repulsion, d_rep sets the "
+        "repulsion range, k_tan controls how quickly the formation spreads, "
+        "and speed_gain scales the approach speed.  Strengths: smooth reactive "
+        "encirclement, good spread and clump avoidance, and graceful behaviour "
+        "when target motion is uncertain.  OTTER-model/surrogate caveat: the "
+        "model may under-represent actuator lag and hydrodynamic coupling; "
+        "large k_rep or small d_rep can cause oscillation/local minima, and "
+        "high speed_gain can inflate collisions under B3 sensing noise."
+    ),
+    "sector_lock": (
+        "Physical mechanism: Fixed sector lock.  Assigns each USV a fixed "
+        "angular sector on a ring around the target, then drives it to that "
+        "sector with a two-stage "
+        "far/near speed law.  goal_r sets the ring radius, mix scales the "
+        "angular spacing, phase rotates the whole pattern, speed_far/speed_min "
+        "set the speed envelope, and damp_r sets where the slow-down begins.  "
+        "Strengths: deterministic, low-variance geometry with predictable "
+        "safety spacing and easy reproducibility.  OTTER-model/surrogate "
+        "caveat: the rigid wheel can lag a fast or turning target, and a poor "
+        "phase/mix can collapse the formation; the surrogate may not capture "
+        "yaw-rate limits or the true turn dynamics, so the nominal geometry "
+        "can overstate real encirclement performance."
+    ),
+    "intercept": (
+        "Physical mechanism: Velocity feed-forward intercept.  Estimates "
+        "target velocity from successive positions, predicts the target "
+        "position lead_s seconds "
+        "ahead, and encircles that predicted point.  lead_s controls the "
+        "look-ahead, goal_r sets the ring radius, phase rotates the ring, "
+        "speed_far sets the far-field speed and damp_r the slow-down range.  "
+        "Strengths: fast against a moving/escaping target and often shorter "
+        "than pure pursuit.  OTTER-model/surrogate caveat: finite-difference "
+        "velocity is noisy, so a large lead_s can overshoot or cut corners; "
+        "the model may understate target acceleration and sensing latency, "
+        "and aggressive feed-forward can reduce the realised safety margin."
+    ),
+    "wide_spread": (
+        "Physical mechanism: Wide spread then tighten.  First sends USVs to a "
+        "large ring to occupy well-separated angular slots, then switches to "
+        "a tighter ring once "
+        "the angular alignment error is within align_tol.  r_wide/r_tight set "
+        "the two radii, align_tol sets the switching tolerance, and "
+        "speed_cruise/speed_hold set the cruise and tightening speeds.  "
+        "Strengths: high minimum pair distance and low sector gap, with good "
+        "robustness to initial formation errors.  OTTER-model/surrogate "
+        "caveat: spreading costs capture time and can let a fast target slip "
+        "through; the model may not reproduce alignment hysteresis, and a too "
+        "low speed_hold or too large align_tol can make the final tightening "
+        "slow or incomplete."
+    ),
+}
+
+_STRATEGY_ORDER = tuple(strategies.STRATEGY_NAMES)
+_CALIB_METRICS = ("capture_time", "min_pair_dist", "sector_gap")
+
+
+def _safe_float(value, default=None):
+    """Return a finite float or ``default`` for missing/invalid input."""
+    try:
+        out = float(value)
+    except (TypeError, ValueError):
+        return default
+    if not math.isfinite(out):
+        return default
+    return out
+
+
+def _fmt(value):
+    out = _safe_float(value)
+    if out is None:
+        return "n/a"
+    return "{:.3f}".format(out)
+
+
+def _fmt_rate(value):
+    out = _safe_float(value)
+    if out is None:
+        return "n/a"
+    return "{:.1f}%".format(100.0 * out)
+
+
+def _quantile_triple(quantiles, metric):
+    item = quantiles.get(metric) if isinstance(quantiles, dict) else None
+    if not isinstance(item, dict):
+        return "p10=n/a,p50=n/a,p90=n/a"
+    return "p10={},p50={},p90={}".format(
+        _fmt(item.get("p10")),
+        _fmt(item.get("p50")),
+        _fmt(item.get("p90")),
+    )
+
+
+def reconstruct_sample_params(calib, scenario, strategy_name, param_idx):
+    """Rebuild the exact parameter dict used by ``calibrate.py`` for a sample.
+
+    ``calibrate.calibrate_environment`` derives a deterministic LHS design per
+    ``(scenario, strategy)`` from ``default_rng(0x5EED + 1009 * si + 97 * gi)``.
+    Replaying that formula lets the warm-start prompt quote the *real* verified
+    parameters behind a calibration row without storing them in the archive.
+
+    Returns ``None`` for any missing field or out-of-range ``param_idx``.
+    """
+    try:
+        calib = calib if isinstance(calib, dict) else {}
+        scenarios = list(calib.get("scenarios") or [])
+        strat_list = list(calib.get("strategies") or [])
+        n_per = int(calib.get("n_samples_per_strategy") or 0)
+        if n_per <= 0:
+            return None
+        si = scenarios.index(scenario)
+        gi = strat_list.index(strategy_name)
+        idx = int(param_idx)
+        if idx < 0 or idx >= n_per:
+            return None
+        st = strategies.get_strategy(strategy_name)
+        rng = np.random.default_rng(0x5EED + 1009 * si + 97 * gi)
+        pts = solver.lhs(n_per, st.dim, rng)
+        u = pts[idx]
+        return st.clip({
+            n: float(st.params[n][0] +
+                     float(u[i]) * (st.params[n][1] - st.params[n][0]))
+            for i, n in enumerate(st.names)
+        })
+    except Exception:
+        return None
+
+
+def _anchor_sort_key(score_fn, candidate):
+    """Score one candidate anchor; lower is better (``inf`` when unknown)."""
+    metrics = candidate.get("metrics") or {}
+    if score_fn is not None:
+        # Feasible calibration rows are captured rollouts; ``compile_score``
+        # expects that flag, while the archive row may omit it.
+        rank_metrics = dict(metrics)
+        rank_metrics.setdefault("captured", True)
+        try:
+            score = float(score_fn(rank_metrics))
+        except Exception:
+            score = float("inf")
+    else:
+        try:
+            score = float(metrics.get("capture_time", float("inf")))
+        except (TypeError, ValueError):
+            score = float("inf")
+    if not math.isfinite(score):
+        score = float("inf")
+    return (score, int(candidate.get("_order", 0)))
+
+
+def retrieve_calib_anchors(calib, scenario, strategy_name, score_fn=None,
+                           grounded_spec=None, top_k=2):
+    """Return up to ``top_k`` real calibration anchors for one strategy.
+
+    Rows in ``calib["by_scenario"][scenario]["feasible_samples"]`` belonging to
+    ``strategy_name`` are grouped by ``param_idx`` (seed replicates of the same
+    parameter point) and their numeric metrics are averaged.  Parameters come
+    from an explicit ``params`` dict when present, otherwise they are rebuilt
+    with :func:`reconstruct_sample_params`.
+
+    Ranking is ``score_fn(metrics)`` ascending when ``score_fn`` is given, and
+    ``capture_time`` ascending otherwise.  Each returned item is
+    ``{"params": dict, "metrics": dict, "score": float}``.
+    """
+    try:
+        top_k = int(top_k)
+    except (TypeError, ValueError):
+        return []
+    if top_k <= 0:
+        return []
+    calib = calib if isinstance(calib, dict) else {}
+    sc = ((calib.get("by_scenario") or {}).get(scenario) or {})
+    sc = sc if isinstance(sc, dict) else {}
+    rows = sc.get("feasible_samples") or []
+    if not isinstance(rows, (list, tuple)):
+        return []
+    try:
+        st = strategies.get_strategy(strategy_name)
+    except Exception:
+        return []
+
+    _skip = frozenset(("strategy", "param_idx", "seed", "params"))
+    groups = {}
+    order = []
+    unindexed = 0
+    for row in rows:
+        if not isinstance(row, dict):
+            continue
+        if str(row.get("strategy")) != str(strategy_name):
+            continue
+        try:
+            idx = int(row.get("param_idx"))
+        except (TypeError, ValueError):
+            idx = -1
+        if idx >= 0:
+            key = ("idx", idx)
+        else:
+            key = ("row", unindexed)
+            unindexed += 1
+        group = groups.get(key)
+        if group is None:
+            group = {"params": None, "sums": {}, "counts": {},
+                     "order": len(order)}
+            groups[key] = group
+            order.append(key)
+
+        raw_params = row.get("params")
+        if isinstance(raw_params, dict):
+            try:
+                params = st.clip(raw_params)
+            except Exception:
+                params = None
+        elif idx >= 0:
+            params = reconstruct_sample_params(
+                calib, scenario, strategy_name, idx)
+        else:
+            params = None
+        if params is not None and group["params"] is None:
+            group["params"] = params
+
+        for name, value in row.items():
+            if name in _skip:
+                continue
+            try:
+                numeric = float(value)
+            except (TypeError, ValueError):
+                continue
+            if not math.isfinite(numeric):
+                continue
+            group["sums"][name] = group["sums"].get(name, 0.0) + numeric
+            group["counts"][name] = group["counts"].get(name, 0) + 1
+
+    candidates = []
+    for key in order:
+        group = groups[key]
+        if group["params"] is None:
+            continue
+        metrics = {
+            name: group["sums"][name] / float(max(1, group["counts"][name]))
+            for name in group["sums"]
+        }
+        candidates.append({
+            "params": dict(group["params"]),
+            "metrics": metrics,
+            "_order": int(group["order"]),
+        })
+
+    candidates.sort(key=lambda c: _anchor_sort_key(score_fn, c))
+    anchors = []
+    for candidate in candidates[:top_k]:
+        score = _anchor_sort_key(score_fn, candidate)[0]
+        anchors.append({
+            "params": dict(candidate["params"]),
+            "metrics": dict(candidate["metrics"]),
+            "score": float(score),
+        })
+    return anchors
+
+
+def format_calib_summary(calib, scenario, static_report=None):
+    """Format per-strategy calibration evidence as a compact prompt block.
+
+    The summary reports ``capture_rate`` and the P10/P50/P90 values of
+    ``capture_time``, ``min_pair_dist`` and ``sector_gap`` for each strategy
+    available in the requested scenario.  When ``static_report`` (the output of
+    ``diagnose.check_static_feasibility``) carries a ``by_strategy`` mapping, a
+    second section ranks the same strategies by their joint-constraint hits for
+    the current mission.  Missing fields are rendered as ``n/a`` rather than
+    raising.
+    """
+    calib = calib if isinstance(calib, dict) else {}
+    by_scenario = calib.get("by_scenario")
+    by_scenario = by_scenario if isinstance(by_scenario, dict) else {}
+    sc = by_scenario.get(scenario)
+    sc = sc if isinstance(sc, dict) else {}
+
+    stats = (static_report.get("by_strategy")
+             if isinstance(static_report, dict) else None)
+    has_stats = isinstance(stats, dict)
+    if not has_stats:
+        stats = {}
+
+    if not sc:
+        lines = ["Calibration (scenario={}): no calibration data available."
+                 .format(scenario)]
+    else:
+        lines = [
+            "Calibration (scenario={} | fidelity={} | executor={}; "
+            "capture_rate and p10/p50/p90 per strategy):".format(
+                scenario, calib.get("fidelity", "n/a"),
+                calib.get("executor", "n/a")),
+        ]
+        by_strategy = sc.get("by_strategy")
+        by_strategy = by_strategy if isinstance(by_strategy, dict) else {}
+
+        any_row = False
+        for name in _STRATEGY_ORDER:
+            item = by_strategy.get(name)
+            if not isinstance(item, dict):
+                continue
+            any_row = True
+            quantiles = item.get("quantiles")
+            quantiles = quantiles if isinstance(quantiles, dict) else {}
+            parts = ["  %-12s capture_rate=%s" % (
+                name, _fmt_rate(item.get("capture_rate")))]
+            for metric in _CALIB_METRICS:
+                parts.append("%s[%s]" % (
+                    metric, _quantile_triple(quantiles, metric)))
+            lines.append(" | ".join(parts))
+
+        if not any_row:
+            lines.append("  no per-strategy calibration data")
+
+    if has_stats:
+        lines.append("Joint constraint feasibility (current mission):")
+
+        def _stat_key(item):
+            name, value = item
+            value = value if isinstance(value, dict) else {}
+            try:
+                hits = int(value.get("joint_hits", 0) or 0)
+            except (TypeError, ValueError):
+                hits = 0
+            try:
+                avg = float(value.get("avg_violation", 0.0) or 0.0)
+            except (TypeError, ValueError):
+                avg = 0.0
+            if not math.isfinite(avg):
+                avg = 0.0
+            return (-hits, avg, str(name))
+
+        for name, value in sorted(stats.items(), key=_stat_key):
+            value = value if isinstance(value, dict) else {}
+            try:
+                hits = int(value.get("joint_hits", 0) or 0)
+            except (TypeError, ValueError):
+                hits = 0
+            try:
+                n_samples = int(value.get("n_samples", 0) or 0)
+            except (TypeError, ValueError):
+                n_samples = 0
+            rate = float(hits) / float(n_samples) if n_samples > 0 else 0.0
+            lines.append(
+                "  %-12s joint_hits=%d/%d joint_rate=%s avg_violation=%s" % (
+                    str(name), hits, n_samples, _fmt_rate(rate),
+                    _fmt(value.get("avg_violation"))))
+    return "\n".join(lines)
+
+
+def _strategy_catalog_text():
+    """Describe every strategy with its actual parameter bounds."""
+    lines = []
+    for name in _STRATEGY_ORDER:
+        try:
+            st = strategies.get_strategy(name)
+        except Exception:
+            continue
+        bounds = []
+        for pname in st.names:
+            lo, hi = st.params[pname]
+            bounds.append("%s=[%s,%s]" % (
+                pname, _fmt(lo), _fmt(hi)))
+        lines.append("- %s | bounds: %s\n  %s" % (
+            name, ", ".join(bounds),
+            STRATEGY_DESCRIPTIONS.get(name, getattr(st, "desc", ""))))
+    return "\n".join(lines)
+
+
+def _build_sys_msg(k_init):
+    return (
+        "You are an expert in multi-USV encirclement and Bayesian "
+        "optimization.  Select exactly one policy family from: {}.\n"
+        "Use the physical mechanism of each policy, the scenario, the "
+        "semantic constraints/objectives/priority, and (when supplied) the "
+        "calibration evidence.  Prefer a policy that can satisfy the hard "
+        "safety constraints while keeping capture time low.  Safety note: "
+        "under OTTER underactuated dynamics (current drift + sideslip), "
+        "overly aggressive speed or a tiny ring radius often causes "
+        "collisions on unseen seeds, so candidates must preserve safe "
+        "clearance (collision_steps == 0).\n"
+        "Return ONLY a JSON object with these keys: selected_strategy "
+        "(one of the valid names), rationale (short string), and init_points "
+        "(a list of at most {} distinct parameter objects for the selected "
+        "policy).  Use only parameter names shown in the strategy catalog.  "
+        "Values outside the stated bounds will be clipped and missing values "
+        "will use defaults, so choose diverse, physically plausible points "
+        "rather than repeating the default.".format(
+            ", ".join(_STRATEGY_ORDER), int(k_init))
+    )
+
+
+def _strategy_sort_key(name):
+    """Stable catalog ordering for prompt sections and anchor collection."""
+    name = str(name)
+    try:
+        return (0, _STRATEGY_ORDER.index(name))
+    except ValueError:
+        return (1, name)
+
+
+def _format_anchor_block(anchor_examples, limit):
+    """Render real calibration anchors plus the two grounding instructions."""
+    lines = [
+        "In-Context Few-shot Calibration Anchors "
+        "(real verified params -> metrics):",
+    ]
+    for name in sorted(anchor_examples, key=_strategy_sort_key):
+        lines.append("- strategy={}".format(name))
+        for rank, anchor in enumerate(anchor_examples[name], 1):
+            params = anchor.get("params") or {}
+            metrics = anchor.get("metrics") or {}
+            params_text = json.dumps(
+                params, ensure_ascii=False, sort_keys=True, default=str)
+            metric_text = ", ".join(
+                "{}={}".format(metric, _fmt(metrics.get(metric)))
+                for metric in _CALIB_METRICS)
+            lines.append(
+                "  anchor{} params={} -> {} | score={}".format(
+                    rank, params_text, metric_text, _fmt(anchor.get("score"))))
+    lines.append("Instructions for init_points:")
+    lines.append(
+        "  (a) prioritize strategies with high joint_hits (see the joint "
+        "constraint feasibility section) unless the user priority clearly "
+        "favors another feasible strategy;")
+    lines.append(
+        "  (b) generate k_init={} refined parameter candidates grounded in "
+        "(and exploring around) the real working anchor params above, rather "
+        "than guessing from scratch.".format(int(limit)))
+    return "\n".join(lines)
+
+
+def _collect_anchor_examples(calib, scenario, score_fn=None,
+                             grounded_spec=None):
+    """Collect up to two real anchors for every strategy with feasible rows."""
+    calib = calib if isinstance(calib, dict) else {}
+    sc = ((calib.get("by_scenario") or {}).get(scenario) or {})
+    sc = sc if isinstance(sc, dict) else {}
+    names = []
+    for row in sc.get("feasible_samples") or []:
+        if not isinstance(row, dict):
+            continue
+        name = row.get("strategy")
+        if name is None:
+            continue
+        name = str(name)
+        if name not in names:
+            names.append(name)
+    out = {}
+    for name in sorted(names, key=_strategy_sort_key):
+        anchors = retrieve_calib_anchors(
+            calib, scenario, name, score_fn=score_fn,
+            grounded_spec=grounded_spec, top_k=2)
+        if anchors:
+            out[name] = anchors
+    return out
+
+
+def _params_equal(left, right):
+    """Exact-match comparison used to de-duplicate anchor/LLM points."""
+    if not (isinstance(left, dict) and isinstance(right, dict)):
+        return False
+    for name in set(left) | set(right):
+        try:
+            if abs(float(left[name]) - float(right[name])) > 1e-12:
+                return False
+        except (KeyError, TypeError, ValueError):
+            return False
+    return True
+
+
+def _build_user_msg(user_text, semantic_spec, scenario, calib,
+                    blind, k_init, static_report=None, anchors_text=None):
+    sem = semantic_spec if isinstance(semantic_spec, dict) else {}
+    semantic_payload = {
+        "constraints": sem.get("constraints", []),
+        "objectives": sem.get("objectives", []),
+        "priority": sem.get("priority", []),
+    }
+    sem_text = json.dumps(
+        semantic_payload, ensure_ascii=False, default=str, sort_keys=True)
+
+    pieces = [
+        "User request: {}".format(user_text if user_text is not None else ""),
+        "Scenario: {}".format(scenario),
+        "Semantic spec (constraints / objectives / priority): {}".format(
+            sem_text),
+    ]
+    if not blind and calib is not None:
+        pieces.append("Calibration evidence:\n{}".format(
+            format_calib_summary(calib, scenario, static_report=static_report)))
+        if anchors_text:
+            pieces.append(anchors_text)
+    pieces.append(
+        "Safety note: under OTTER underactuated dynamics (current drift + "
+        "sideslip), overly aggressive speed or a tiny ring radius often "
+        "causes collisions on unseen seeds; keep safe clearance "
+        "(collision_steps == 0) while chasing capture time.")
+    pieces.append(
+        "Return the JSON object now (at most {} init_points).".format(
+            int(k_init)))
+    return "\n".join(pieces)
+
+
+def _fallback_strategy(calib, scenario):
+    """Pick the highest calibration capture rate, else the intercept default."""
+    calib = calib if isinstance(calib, dict) else {}
+    by_scenario = calib.get("by_scenario")
+    by_scenario = by_scenario if isinstance(by_scenario, dict) else {}
+    sc = by_scenario.get(scenario)
+    sc = sc if isinstance(sc, dict) else {}
+    by_strategy = sc.get("by_strategy")
+    by_strategy = by_strategy if isinstance(by_strategy, dict) else {}
+
+    best_name = None
+    best_rate = None
+    for name in _STRATEGY_ORDER:
+        item = by_strategy.get(name)
+        if not isinstance(item, dict):
+            continue
+        rate = _safe_float(item.get("capture_rate"))
+        if rate is None:
+            continue
+        if best_rate is None or rate > best_rate:
+            best_rate = rate
+            best_name = name
+    return best_name or "intercept"
+
+
+def _clip_points(raw_points, strategy_name, k_init):
+    """Clip up to ``k_init`` raw parameter dicts to the chosen strategy."""
+    try:
+        limit = max(0, int(k_init))
+    except (TypeError, ValueError):
+        limit = 0
+    if limit <= 0 or not isinstance(raw_points, (list, tuple)):
+        return []
+
+    try:
+        st = strategies.get_strategy(strategy_name)
+    except Exception:
+        return []
+
+    out = []
+    for point in raw_points:
+        if len(out) >= limit:
+            break
+        if not isinstance(point, dict):
+            continue
+        try:
+            out.append(st.clip(point))
+        except Exception:
+            continue
+    return out
+
+
+def _json_compact(value, sort_keys=False):
+    """Compact JSON rendering that never raises on exotic values."""
+    try:
+        return json.dumps(value, ensure_ascii=False, default=str,
+                          sort_keys=bool(sort_keys))
+    except Exception:
+        return str(value)
+
+
+def _feedback_history_text(history_rows):
+    """Render evaluated Batch-1 rows with the metrics needed for diagnosis."""
+    rows = history_rows if isinstance(history_rows, (list, tuple)) else []
+    if not rows:
+        return "  (no Batch-1 evaluations were supplied)"
+    lines = []
+    for idx, row in enumerate(rows, 1):
+        row = row if isinstance(row, dict) else {}
+        params = row.get("params")
+        params = params if isinstance(params, dict) else {}
+        metrics = row.get("metrics")
+        metrics = metrics if isinstance(metrics, dict) else {}
+        violations = row.get("violations")
+        if violations is None:
+            violations = []
+        captured = metrics.get("captured")
+        captured_text = "n/a" if captured is None else str(bool(captured))
+        lines.append(
+            "  candidate {}: params={}".format(
+                idx, _json_compact(params, sort_keys=True)))
+        lines.append(
+            "    metrics: captured={} capture_time={} min_pair_dist={} "
+            "sector_gap={} collision_steps={}".format(
+                captured_text,
+                _fmt(metrics.get("capture_time")),
+                _fmt(metrics.get("min_pair_dist")),
+                _fmt(metrics.get("sector_gap")),
+                _fmt(metrics.get("collision_steps"))))
+        lines.append(
+            "    score={} violations={}".format(
+                _fmt(row.get("score")), _json_compact(violations)))
+    return "\n".join(lines)
+
+
+def refine_from_feedback(client, user_text, semantic_spec, scenario,
+                         strategy_name, history_rows, grounded_spec=None,
+                         k_next=4):
+    """Ask the LLM for a feedback-driven refinement of evaluated points.
+
+    ``history_rows`` items are expected to contain ``params``, ``metrics``,
+    ``score`` and ``violations``.  The returned points are clipped by the same
+    chosen ``StrategySpec`` used by the solver.  LLM/JSON failures are swallowed
+    and reported as an empty refinement with ``raw_valid=False``.
+    """
+    empty = {"init_points": [], "rationale": "", "raw_valid": False}
+    try:
+        limit = max(0, int(k_next))
+    except (TypeError, ValueError):
+        limit = 0
+    if limit <= 0:
+        return empty
+
+    try:
+        st = strategies.get_strategy(strategy_name)
+    except Exception:
+        return empty
+
+    try:
+        bounds_text = ", ".join(
+            "{} in [{}, {}]".format(name, _fmt(st.params[name][0]),
+                                    _fmt(st.params[name][1]))
+            for name in st.names)
+        mechanism = STRATEGY_DESCRIPTIONS.get(
+            str(strategy_name), getattr(st, "desc", ""))
+        grounded_text = (
+            _json_compact(grounded_spec, sort_keys=True)
+            if grounded_spec is not None else "(not provided)")
+        sem = semantic_spec if isinstance(semantic_spec, dict) else {}
+        semantic_payload = {
+            "constraints": sem.get("constraints", []),
+            "objectives": sem.get("objectives", []),
+            "priority": sem.get("priority", []),
+        }
+
+        sys_msg = (
+            "You are an expert in multi-USV encirclement, OTTER underactuated "
+            "dynamics, and Bayesian optimization.  Diagnose the evaluated "
+            "Batch-1 candidates and propose refined parameter points for the "
+            "chosen policy.  Return ONLY a JSON object with keys init_points "
+            "(a list of parameter objects) and rationale (a short string).  "
+            "Use only parameter names shown in the bounds, and choose diverse, "
+            "physically plausible points.  Values outside bounds will be "
+            "clipped.  Safety note: under OTTER underactuated dynamics "
+            "(current drift + sideslip), overly aggressive speed or a tiny "
+            "ring radius often causes collisions on unseen seeds; candidates "
+            "must preserve safe clearance (collision_steps == 0)."
+        )
+        user_msg = "\n".join([
+            "Mission: {}".format(
+                user_text if user_text is not None else ""),
+            "Scenario: {}".format(scenario),
+            "Chosen strategy: {}".format(strategy_name),
+            "Semantic spec: {}".format(
+                _json_compact(semantic_payload, sort_keys=True)),
+            "Parameter bounds: {}".format(bounds_text),
+            "Physical mechanism: {}".format(mechanism),
+            "Grounded thresholds: {}".format(grounded_text),
+            "Batch-1 evaluated candidates:",
+            _feedback_history_text(history_rows),
+            "Refinement instructions:",
+            "  1. Fix every listed violation; do not merely repeat failed "
+            "points.",
+            "  2. If collision_steps > 0 or min_pair_dist is below its "
+            "threshold, increase the applicable ring/repulsion radius "
+            "(e.g. goal_r, r_ring, d_rep, r_wide or r_tight) and/or reduce "
+            "aggressive speed (e.g. speed_far, speed_gain, speed_cruise or "
+            "speed_hold).",
+            "  3. If capture_time is exceeded or the target was not captured, "
+            "increase speed_far/lead_s/speed_cruise where applicable, or "
+            "tighten damp_r/r_wide/align_tol where applicable.",
+            "  4. Keep parameters and metrics that already satisfy the "
+            "constraints intact; change only what is needed to repair the "
+            "observed failures.",
+            "  5. Propose up to {} diverse refined parameter dicts for the "
+            "chosen strategy.".format(limit),
+            "Return the JSON object now.",
+        ])
+
+        raw = client.ask_json(sys_msg, user_msg, tag="llambo_iter_refine")
+        if isinstance(raw, str):
+            try:
+                raw = json.loads(raw)
+            except (TypeError, ValueError):
+                return empty
+        if not isinstance(raw, dict):
+            return empty
+
+        raw_points = raw.get("init_points")
+        clipped = _clip_points(raw_points, str(strategy_name), limit)
+        rationale = raw.get("rationale", "")
+        if rationale is None:
+            rationale = ""
+        elif not isinstance(rationale, str):
+            rationale = str(rationale)
+        return {
+            "init_points": clipped,
+            "rationale": rationale.strip(),
+            "raw_valid": bool(isinstance(raw_points, (list, tuple))),
+        }
+    except Exception:
+        return empty
+
+
+def select_and_warmstart(client, user_text, semantic_spec, scenario,
+                         calib=None, k_init=4, blind=False,
+                         grounded_spec=None, score_fn=None,
+                         static_report=None):
+    """Select a USV strategy and produce clipped warm-start parameters.
+
+    Parameters
+    ----------
+    client : object
+        Must expose ``ask_json(sys_msg, user_msg, tag=...)``.
+    user_text : str
+        Natural-language mission request.
+    semantic_spec : dict
+        Semantic specification containing at least ``constraints``,
+        ``objectives`` and ``priority`` when available.
+    scenario : str
+        Current scenario name (``straight`` / ``greedy`` / ``cross`` / custom).
+    calib : dict, optional
+        Calibration archive.  It is shown to the LLM only when ``blind`` is
+        False, and it is used for the fallback policy ranking.
+    k_init : int
+        Maximum number of warm-start points to return.
+    blind : bool
+        If True, stay completely blind: no calibration evidence, no static
+        report, no anchors, and no calibration-based fallback; the
+        ``llm_blind`` cache/log tag is used.
+    grounded_spec : dict, optional
+        Grounded mission spec.  When supplied with ``calib`` and no explicit
+        ``static_report``, the static feasibility report is computed here.
+    score_fn : callable, optional
+        Compiled score function used to rank real calibration anchors.
+    static_report : dict, optional
+        Pre-computed ``diagnose.check_static_feasibility`` output.  Its
+        ``by_strategy`` hits are shown to the LLM.
+
+    Returns
+    -------
+    dict
+        ``{"strategy": str, "init_points": list, "rationale": str,
+        "used_fallback": bool, "raw_valid": bool, "n_anchors_used": int}``.
+        ``raw_valid`` is True only when the response is an object whose
+        ``selected_strategy`` is one of ``strategies.STRATEGY_NAMES``;
+        ``used_fallback`` is the negation.  ``n_anchors_used`` counts how many
+        verified calibration anchors were injected into ``init_points``.
+    """
+    try:
+        limit = max(0, int(k_init))
+    except (TypeError, ValueError):
+        limit = 0
+    blind = bool(blind)
+
+    # ``blind=True`` must ignore calibration entirely (prompt, fallback and
+    # anchor injection alike).
+    effective_calib = None if blind else calib
+    if not isinstance(effective_calib, dict):
+        effective_calib = None
+    if not isinstance(static_report, dict):
+        static_report = None
+
+    anchor_examples = {}
+    anchors_text = None
+    if effective_calib is not None:
+        if static_report is None and grounded_spec is not None:
+            try:
+                static_report = diagnose.check_static_feasibility(
+                    grounded_spec, effective_calib, scenario)
+            except Exception:
+                static_report = None
+        try:
+            anchor_examples = _collect_anchor_examples(
+                effective_calib, scenario, score_fn=score_fn,
+                grounded_spec=grounded_spec)
+        except Exception:
+            anchor_examples = {}
+        if anchor_examples:
+            anchors_text = _format_anchor_block(anchor_examples, limit)
+
+    sys_msg = _build_sys_msg(limit)
+    user_msg = _build_user_msg(
+        user_text, semantic_spec, scenario, effective_calib, blind, limit,
+        static_report=static_report, anchors_text=anchors_text)
+    tag = "llm_blind" if blind else "llambo_warmstart"
+
+    raw = None
+    try:
+        raw = client.ask_json(sys_msg, user_msg, tag=tag)
+    except Exception:
+        raw = None
+
+    if isinstance(raw, str):
+        try:
+            raw = json.loads(raw)
+        except (TypeError, ValueError):
+            raw = None
+    if not isinstance(raw, dict):
+        raw = {}
+
+    raw_strategy = raw.get("selected_strategy")
+    if isinstance(raw_strategy, str):
+        raw_strategy = raw_strategy.strip()
+    raw_valid = (isinstance(raw_strategy, str) and
+                 raw_strategy in _STRATEGY_ORDER)
+
+    rationale = raw.get("rationale", "")
+    if rationale is None:
+        rationale = ""
+    elif not isinstance(rationale, str):
+        rationale = str(rationale)
+    rationale = rationale.strip()
+
+    if raw_valid:
+        selected_strategy = str(raw_strategy)
+    else:
+        selected_strategy = _fallback_strategy(effective_calib, scenario)
+        rationale = (
+            "Fallback policy selection for {} using the calibration "
+            "capture-rate prior (or the intercept default).".format(
+                selected_strategy)
+        )
+
+    init_points = _clip_points(
+        raw.get("init_points"), selected_strategy, limit)
+
+    # Inject real *verified* anchors first, then the LLM's targeted refinements:
+    # k_init >= 4 gets up to two anchors (leaving >= 2 LLM slots); k_init 2/3
+    # keeps a single anchor.  Exact duplicates are dropped from both sources.
+    n_anchors_used = 0
+    anchor_params = []
+    max_anchors = 2 if limit >= 4 else (1 if limit >= 2 else 0)
+    if (not blind) and effective_calib is not None and max_anchors > 0:
+        try:
+            top = retrieve_calib_anchors(
+                effective_calib, scenario, selected_strategy,
+                score_fn=score_fn, grounded_spec=grounded_spec,
+                top_k=max_anchors)
+        except Exception:
+            top = []
+        try:
+            st = strategies.get_strategy(selected_strategy)
+        except Exception:
+            st = None
+        for anchor in top or []:
+            if len(anchor_params) >= max_anchors:
+                break
+            if not isinstance(anchor, dict) or st is None:
+                continue
+            raw_params = anchor.get("params")
+            if not isinstance(raw_params, dict):
+                continue
+            try:
+                params = st.clip(raw_params)
+            except Exception:
+                continue
+            if not any(_params_equal(params, kept) for kept in anchor_params):
+                anchor_params.append(params)
+
+    if anchor_params:
+        merged = list(anchor_params)
+        n_anchors_used = len(merged)
+        for point in init_points:
+            if len(merged) >= limit:
+                break
+            if any(_params_equal(point, kept) for kept in merged):
+                continue
+            merged.append(point)
+        init_points = merged
+
+    return {
+        "strategy": selected_strategy,
+        "init_points": init_points,
+        "rationale": rationale,
+        "used_fallback": bool(not raw_valid),
+        "raw_valid": bool(raw_valid),
+        "n_anchors_used": int(n_anchors_used),
+    }

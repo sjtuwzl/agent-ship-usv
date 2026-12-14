@@ -1,0 +1,1837 @@
+# -*- coding: utf-8 -*-
+"""Stage 3 OTTER benchmark: eight budget-aligned strategy-selection arms.
+
+The script is self-contained inside ``ship_code`` (standard library only plus
+modules from this repository).  It intentionally keeps the pipeline run,
+search budget and final verification accounting separate:
+
+* the upstream pipeline is executed exactly once per (case, fidelity);
+* each search arm spends exactly ``--budget`` simulator evaluations, never
+  including final verification rollouts;
+* all search arms race ``eval_seeds=(0, 1)`` so no arm can overfit seed 0;
+* the selected best point is re-checked on ``eval_seeds=(0, 1)``.
+
+Run from the ``ship_code`` directory::
+
+    python -m benchmarks.run_stage3_otter
+    python -m benchmarks.run_stage3_otter --mode full --budget 12 \
+        --fidelities B2,B3 --out-json results/stage3_otter.json
+"""
+
+from __future__ import annotations
+
+import argparse
+import datetime
+import json
+import math
+import os
+import time
+from collections import Counter
+
+from benchmarks import e4_dataset
+from downstream import (
+    api,
+    diagnose,
+    grounder,
+    llambo_warmstart,
+    sim_env,
+    solver,
+    spec_eval,
+    strategies,
+)
+from llm_client import LLMClient
+from upstream import grounding_gate, pipeline
+
+
+PILOT_IDS = (
+    "std_01",
+    "std_02",
+    "std_03",
+    "std_05",
+    "std_08",
+    "std_09",
+)
+
+# Six pilot cases plus six additional clear cases that cover the priority and
+# numeric-unit buckets (and all three scenarios).  All 12 are clear in B2/B3.
+FULL_IDS = PILOT_IDS + (
+    "prio_01",
+    "prio_02",
+    "prio_03",
+    "num_01",
+    "num_03",
+    "num_05",
+)
+
+ARM_ORDER = ("random_all", "bo_all", "calib_bo", "calib_warm_bo", "llm_blind",
+             "calib_llambo", "calib_llambo_iter", "calib_sh_cbo")
+ARM_LABELS = {
+    "random_all": "Random-All",
+    "bo_all": "BO-All",
+    "calib_bo": "Calib-BO",
+    "calib_warm_bo": "Calib-WarmBO",
+    "llm_blind": "LLM-Blind",
+    "calib_llambo": "Calib-LLAMBO",
+    "calib_llambo_iter": "Calib-LLAMBO-Iter",
+    "calib_sh_cbo": "Calib-SH-CBO",
+}
+
+_EXECUTOR = "otter"
+_SEARCH_SEED = 0
+_EVAL_SEEDS = (0, 1)
+_METRICS = ("capture_time", "min_pair_dist", "sector_gap", "collision_steps")
+
+
+# ----------------------------------------------------------------------
+# CLI and case selection
+# ----------------------------------------------------------------------
+def _fidelity_list(raw):
+    """Parse and validate a comma-separated fidelity list."""
+    items = raw if isinstance(raw, (list, tuple)) else str(raw).split(",")
+    out = []
+    for item in items:
+        fid = str(item).strip().upper()
+        if not fid:
+            continue
+        if fid not in ("B2", "B3"):
+            raise ValueError("unsupported fidelity %r (expected B2 or B3)" % item)
+        if fid not in out:
+            out.append(fid)
+    if not out:
+        raise ValueError("at least one fidelity is required")
+    return out
+
+
+def _seed_list(raw):
+    """Parse and validate a comma-separated search-seed list."""
+    items = raw if isinstance(raw, (list, tuple)) else str(raw).split(",")
+    out = []
+    for item in items:
+        text = str(item).strip()
+        if not text:
+            continue
+        try:
+            seed = int(text)
+        except (TypeError, ValueError):
+            raise ValueError(
+                "invalid search seed %r (expected an integer)" % item)
+        if seed not in out:
+            out.append(seed)
+    if not out:
+        raise ValueError("at least one search seed is required")
+    return out
+
+
+def _resolve_arms(arms):
+    """Return selected arm keys in canonical ARM_ORDER order."""
+    if not arms:
+        return list(ARM_ORDER)
+    if isinstance(arms, str):
+        keys = [part.strip() for part in arms.split(",") if part.strip()]
+    else:
+        keys = [str(part).strip() for part in arms if str(part).strip()]
+    chosen = set(keys)
+    return [arm for arm in ARM_ORDER if arm in chosen]
+
+
+def _arm_list(raw):
+    """Parse and validate an optional comma-separated arm-key list."""
+    if raw is None:
+        return list(ARM_ORDER)
+    items = raw if isinstance(raw, (list, tuple)) else str(raw).split(",")
+    requested = []
+    for item in items:
+        key = str(item).strip()
+        if not key:
+            continue
+        if key not in ARM_ORDER:
+            raise ValueError(
+                "unknown arm %r (expected one of: %s)"
+                % (item, ", ".join(ARM_ORDER)))
+        if key not in requested:
+            requested.append(key)
+    if not requested:
+        raise ValueError("at least one arm is required")
+    return _resolve_arms(requested)
+
+
+def _select_cases(mode):
+    by_id = {str(c.get("id")): c for c in e4_dataset.E4_CASES}
+    ids = PILOT_IDS if mode == "pilot" else FULL_IDS
+    missing = [cid for cid in ids if cid not in by_id]
+    if missing:
+        raise ValueError("E4_CASES is missing ids: %s" % ", ".join(missing))
+    cases = [by_id[cid] for cid in ids]
+    if mode == "full":
+        not_clear = [
+            c["id"] for c in cases
+            if c.get("gold_b2") != "clear" or c.get("gold_b3") != "clear"
+        ]
+        if not_clear:
+            raise ValueError(
+                "full mode must select clear B2/B3 cases only: %s"
+                % ", ".join(not_clear))
+    return cases
+
+
+def _non_negative_int(raw):
+    try:
+        value = int(raw)
+    except (TypeError, ValueError):
+        raise argparse.ArgumentTypeError("expected an integer, got %r" % raw)
+    if value < 0:
+        raise argparse.ArgumentTypeError("budget must be >= 0")
+    return value
+
+
+# ----------------------------------------------------------------------
+# Small numeric / result helpers
+# ----------------------------------------------------------------------
+def _maybe_round(value, ndigits=4):
+    try:
+        out = float(value)
+    except (TypeError, ValueError):
+        return None
+    if not math.isfinite(out):
+        return None
+    return round(out, ndigits)
+
+
+def _safe_score(score_fn, metrics):
+    try:
+        out = float(score_fn(metrics))
+    except Exception:
+        return 1e12
+    if not math.isfinite(out):
+        return 1e12
+    return out
+
+
+def _split_budget(total, n):
+    """Split ``total`` as evenly as possible, remainder to the first shares."""
+    total = max(0, int(total))
+    n = max(1, int(n))
+    base, remainder = divmod(total, n)
+    return [base + (1 if i < remainder else 0) for i in range(n)]
+
+
+def _verify_candidate(scenario, params, strategy, fidelity, seeds,
+                      grounded_spec, score_fn):
+    """Aggregate rollouts and check all hard constraints."""
+    metrics, rows = api._aggregate(
+        scenario,
+        tuple(int(s) for s in seeds),
+        params,
+        strategy,
+        fidelity,
+        _EXECUTOR,
+        None,
+    )
+    passed, violations = spec_eval.check_satisfied(metrics, grounded_spec)
+    return {
+        "params": dict(params or {}),
+        "strategy": str(strategy),
+        "metrics": metrics,
+        "per_seed": rows,
+        "passed": bool(passed),
+        "violations": violations,
+        "score": _safe_score(score_fn, metrics),
+    }
+
+
+def _best_candidate(candidates):
+    """Pick the best candidate dict from a non-empty list.
+
+    Ranking order: hard-constraint satisfaction first, then capture, then the
+    lowest (best) score.  Every call site treats the result as a candidate
+    record (``strategy``/``passed``/``score``/``metrics``/``violations``/...).
+    """
+    pool = [c for c in (candidates or []) if isinstance(c, dict)]
+    if not pool:
+        raise ValueError("_best_candidate requires a non-empty candidate list")
+    return min(pool, key=lambda c: (
+        0 if bool(c.get("passed")) else 1,
+        0 if bool((c.get("metrics") or {}).get("captured")) else 1,
+        api._safe_float(c.get("score"), 1e12),
+    ))
+
+
+def _candidate_from_rows(params, strategy, grounded_spec, score_fn, rows,
+                         score_override=None, racing_pruned=False,
+                         seeds=None):
+    """Build one candidate record from already-executed rollout rows."""
+    metrics = solver._aggregate_rollouts(rows)
+    passed, violations = spec_eval.check_satisfied(metrics, grounded_spec)
+    if score_override is None:
+        score = _safe_score(score_fn, metrics)
+    else:
+        try:
+            score = float(score_override)
+        except (TypeError, ValueError):
+            score = 1e12
+        if not math.isfinite(score):
+            score = 1e12
+    return {
+        "params": dict(params or {}),
+        "strategy": str(strategy),
+        "metrics": metrics,
+        "per_seed": list(rows),
+        "passed": bool(passed),
+        "violations": violations,
+        "score": score,
+        "racing_pruned": bool(racing_pruned),
+        "seeds": list(seeds or ()),
+    }
+
+
+def _evaluate_candidate_racing(scenario, params, strategy, fidelity, seeds,
+                               grounded_spec, score_fn, best_score=1e12):
+    """Evaluate one point with seed-0-first racing on ``eval_seeds``.
+
+    Seed 0 is always executed.  Seed 1 (and any later seed) is skipped when the
+    first seed was not captured or when its score is more than twice the best
+    score seen so far (and that best score is below the ``1e9`` sentinel).  A
+    pruned candidate receives a penalty score so it cannot displace a fully
+    evaluated good point.
+    """
+    seed_list = tuple(int(s) for s in (seeds or _EVAL_SEEDS))
+    if not seed_list:
+        seed_list = tuple(int(s) for s in _EVAL_SEEDS)
+    params = dict(params or {})
+
+    rows = [sim_env.rollout(
+        scenario, seed_list[0], params, strategy=strategy,
+        fidelity=fidelity, executor=_EXECUTOR, ctrl_params=None)]
+    first_metrics = solver._aggregate_rollouts(rows)
+    first_score = _safe_score(score_fn, first_metrics)
+
+    try:
+        best = float(best_score)
+    except (TypeError, ValueError):
+        best = 1e12
+    if not math.isfinite(best):
+        best = 1e12
+
+    first_captured = bool(rows[0].get("captured", False))
+    too_slow = (first_captured and best < 1e9 and
+                first_score > 2.0 * best)
+    if not first_captured or too_slow:
+        if not first_captured:
+            penalty = max(float(first_score), 1e12)
+        else:
+            penalty = max(float(first_score), 2.0 * best)
+        return _candidate_from_rows(
+            params, strategy, grounded_spec, score_fn, rows,
+            score_override=penalty, racing_pruned=True, seeds=seed_list)
+
+    for seed in seed_list[1:]:
+        rows.append(sim_env.rollout(
+            scenario, seed, params, strategy=strategy,
+            fidelity=fidelity, executor=_EXECUTOR, ctrl_params=None))
+    return _candidate_from_rows(
+        params, strategy, grounded_spec, score_fn, rows,
+        score_override=None, racing_pruned=False, seeds=seed_list)
+
+
+def _fill_random_points(strategy_name, points, k, seed):
+    """Clip ``points`` to ``k`` slots, filling any shortfall with RandomSearcher."""
+    try:
+        limit = max(0, int(k))
+    except (TypeError, ValueError):
+        limit = 0
+    if limit <= 0:
+        return []
+    st = strategies.get_strategy(strategy_name)
+    out = []
+    for point in list(points or []):
+        if len(out) >= limit:
+            break
+        if not isinstance(point, dict):
+            continue
+        try:
+            out.append(st.clip(point))
+        except Exception:
+            continue
+    remaining = limit - len(out)
+    if remaining > 0:
+        random_searcher = solver.RandomSearcher(
+            st, budget=remaining, seed=int(seed))
+        for _ in range(remaining):
+            out.append(st.clip(random_searcher.ask()))
+    return out
+
+
+def _bo_debug_trace(history):
+    """Flatten ``result["history"]`` into the lightweight per-iteration trace."""
+    trace = []
+    for row in history or []:
+        if not isinstance(row, dict):
+            continue
+        metrics = row.get("metrics")
+        metrics = metrics if isinstance(metrics, dict) else {}
+        try:
+            score = float(row.get("score"))
+        except (TypeError, ValueError):
+            score = None
+        if score is not None and not math.isfinite(score):
+            score = None
+        try:
+            coll = float(metrics.get("collision_steps", 0.0))
+        except (TypeError, ValueError):
+            coll = 0.0
+        if not math.isfinite(coll):
+            coll = 0.0
+        debug = row.get("bo_debug")
+        trace.append({
+            "it": row.get("iteration"),
+            "score": score,
+            "captured": bool(metrics.get("captured", False)),
+            "coll": coll,
+            "debug": dict(debug) if isinstance(debug, dict) else {},
+        })
+    return trace
+
+
+def _bo_trace_summary(trace):
+    """Convergence / GP-health summary derived from one arm's ``bo_trace``."""
+    items = [t for t in (trace or []) if isinstance(t, dict)]
+    first_safe = None
+    n_safe = 0
+    n_eic = 0
+    p_vals = []
+    ls_vals = []
+    for index, item in enumerate(items, 1):
+        debug = item.get("debug")
+        debug = debug if isinstance(debug, dict) else {}
+        try:
+            coll = float(item.get("coll", 0.0))
+        except (TypeError, ValueError):
+            coll = 0.0
+        safe = bool(item.get("captured")) and coll <= 0.0
+        if safe:
+            n_safe += 1
+            if first_safe is None:
+                first_safe = index
+        if str(debug.get("phase")) == "gp_eic":
+            n_eic += 1
+        try:
+            p_safe = float(debug.get("p_safe"))
+        except (TypeError, ValueError):
+            p_safe = None
+        if p_safe is not None and math.isfinite(p_safe):
+            p_vals.append(p_safe)
+        try:
+            ls_mean = float(debug.get("ls_mean"))
+        except (TypeError, ValueError):
+            ls_mean = None
+        if ls_mean is not None and math.isfinite(ls_mean):
+            ls_vals.append(ls_mean)
+    return {
+        "first_safe_eval": first_safe,
+        "n_safe_evals": int(n_safe),
+        "n_eic_steps": int(n_eic),
+        "mean_p_safe": (
+            round(sum(p_vals) / float(len(p_vals)), 6) if p_vals else None),
+        "mean_ls": (
+            round(sum(ls_vals) / float(len(ls_vals)), 6) if ls_vals else None),
+    }
+
+
+def _with_bo_trace(record, trace):
+    """Attach the rich BO trace plus its summary to one arm record."""
+    record["bo_trace"] = list(trace or [])
+    record["bo_trace_summary"] = _bo_trace_summary(record["bo_trace"])
+    return record
+
+
+def _relaxed_pass(record, semantic_spec, calib, scenario):
+    """1-round priority-relaxed pass check (zero extra simulation)."""
+    if not isinstance(record, dict) or record.get("error"):
+        return False
+    if record.get("passed"):
+        return True
+    metrics = record.get("metrics")
+    if not isinstance(metrics, dict) or not metrics:
+        return False
+    violations = record.get("violations") or []
+    if not isinstance(violations, (list, tuple)) or not violations:
+        return False
+
+    stuck = None
+    for violation in violations:
+        if not isinstance(violation, dict):
+            continue
+        metric = violation.get("metric")
+        if metric and str(metric) not in ("captured", "collision_steps"):
+            stuck = str(metric)
+            break
+    if stuck is None:
+        first = violations[0]
+        if isinstance(first, dict) and first.get("metric"):
+            stuck = str(first.get("metric"))
+    if not stuck:
+        return False
+
+    try:
+        relaxed = grounder.relax_spec(semantic_spec, stuck)
+    except Exception:
+        return False
+    if not isinstance(relaxed, dict) or not relaxed.get("relaxed"):
+        return False
+    try:
+        regrounded = grounder.ground_by_rules(
+            relaxed.get("spec"), calib, scenario)
+    except Exception:
+        return False
+    relaxed_gs = (regrounded or {}).get("grounded_spec") or {}
+    if not isinstance(relaxed_gs, dict) or not relaxed_gs:
+        return False
+    try:
+        ok, _ = spec_eval.check_satisfied(metrics, relaxed_gs)
+    except Exception:
+        return False
+    return bool(ok)
+
+
+def _arm_record(candidate, strategy, n_search_evals, started,
+                llm_s=0.0, sim_started=None, sim_s=None):
+    ended = time.perf_counter()
+    if sim_started is None:
+        sim_started = started
+    metrics = candidate.get("metrics") or {}
+    if sim_s is None:
+        sim_s = max(0.0, ended - float(sim_started))
+    record = {
+        "passed": bool(candidate.get("passed")),
+        "captured": bool(metrics.get("captured", False)),
+        "strategy": str(strategy),
+        "n_search_evals": int(n_search_evals),
+        "llm_s": round(float(llm_s), 3),
+        "sim_s": round(float(sim_s), 3),
+        "total_s": round(max(0.0, ended - float(started)), 3),
+        "capture_time": _maybe_round(metrics.get("capture_time")),
+        "min_pair_dist": _maybe_round(metrics.get("min_pair_dist")),
+        "sector_gap": _maybe_round(metrics.get("sector_gap")),
+        "collision_steps": _maybe_round(metrics.get("collision_steps")),
+        "best_score": _maybe_round(candidate.get("score"), 6),
+        "n_violations": len(candidate.get("violations") or []),
+        "violations": list(candidate.get("violations") or []),
+        "metrics": dict(metrics),
+        "params": dict(candidate.get("params") or {}),
+    }
+    record["bo_trace"] = []
+    record["bo_trace_summary"] = _bo_trace_summary([])
+    return record
+
+
+def _error_record(message, strategy=None, started=None, llm_s=0.0,
+                  sim_started=None):
+    ended = time.perf_counter()
+    if started is None:
+        started = ended
+    if sim_started is None:
+        sim_started = started
+    return {
+        "passed": False,
+        "captured": False,
+        "strategy": strategy,
+        "n_search_evals": 0,
+        "llm_s": round(float(llm_s), 3),
+        "sim_s": round(max(0.0, ended - float(sim_started)), 3),
+        "total_s": round(max(0.0, ended - float(started)), 3),
+        "capture_time": None,
+        "min_pair_dist": None,
+        "sector_gap": None,
+        "collision_steps": None,
+        "best_score": None,
+        "n_violations": 0,
+        "violations": [],
+        "metrics": {},
+        "params": {},
+        "error": str(message),
+        "bo_trace": [],
+        "bo_trace_summary": _bo_trace_summary([]),
+    }
+
+
+# ----------------------------------------------------------------------
+# Search arms
+# ----------------------------------------------------------------------
+def _run_split_arm(scenario, grounded_spec, score_fn, fidelity, budget,
+                   searcher, arm_name, search_seed=0):
+    """Random-All / BO-All: equal four-way budget split."""
+    started = time.perf_counter()
+    try:
+        names = list(strategies.STRATEGY_NAMES)
+        shares = _split_budget(budget, len(names))
+        candidates = []
+        traces = []
+        n_search_evals = 0
+
+        for name, share in zip(names, shares):
+            if share <= 0:
+                continue
+            extra = {}
+            if str(searcher).lower() in ("bo", "cbo", "eic"):
+                # Split-arm budgets are small (budget / 4), so cap the initial
+                # design at half the share to guarantee GP-EI iterations.
+                extra["n_init"] = max(1, int(share) // 2)
+            result = solver.optimize_strategy(
+                name,
+                scenario,
+                score_fn,
+                fidelity=fidelity,
+                executor=_EXECUTOR,
+                searcher=searcher,
+                budget=share,
+                search_seed=int(search_seed),
+                eval_seeds=_EVAL_SEEDS,
+                racing=True,
+                ctrl_params=None,
+                **extra
+            )
+            n_search_evals += int(result.get("n_evals", 0) or 0)
+            traces.extend(_bo_debug_trace(result.get("history")))
+            candidate = _verify_candidate(
+                scenario, result.get("best_params") or {},
+                name, fidelity, _EVAL_SEEDS, grounded_spec, score_fn)
+            candidates.append(candidate)
+
+        if not candidates:
+            name = names[0]
+            candidates.append(_verify_candidate(
+                scenario, strategies.get_strategy(name).default(),
+                name, fidelity, _EVAL_SEEDS, grounded_spec, score_fn))
+
+        best = _best_candidate(candidates)
+        record = _arm_record(
+            best, best["strategy"], n_search_evals, started)
+        return _with_bo_trace(record, traces)
+    except Exception as exc:
+        return _error_record(
+            "{} failed: {}".format(arm_name, exc), started=started)
+
+
+def _run_calib_bo(scenario, grounded_spec, score_fn, fidelity, calib, budget,
+                  bo_mode="cbo", search_seed=0):
+    """Calib-BO: calibration-ranked Top-1 strategy, full BO budget."""
+    started = time.perf_counter()
+    try:
+        names = list(strategies.STRATEGY_NAMES)
+        static_report = diagnose.check_static_feasibility(
+            grounded_spec, calib, scenario)
+        ordered = api._strategy_priority(static_report, names)
+        top = ordered[0] if ordered else names[0]
+
+        result = solver.optimize_strategy(
+            top,
+            scenario,
+            score_fn,
+            fidelity=fidelity,
+            executor=_EXECUTOR,
+            searcher=bo_mode,
+            budget=budget,
+            search_seed=int(search_seed),
+            eval_seeds=_EVAL_SEEDS,
+            racing=True,
+            ctrl_params=None,
+        )
+        n_search_evals = int(result.get("n_evals", 0) or 0)
+        candidate = _verify_candidate(
+            scenario, result.get("best_params") or {},
+            top, fidelity, _EVAL_SEEDS, grounded_spec, score_fn)
+        record = _arm_record(candidate, top, n_search_evals, started)
+        return _with_bo_trace(record, _bo_debug_trace(result.get("history")))
+    except Exception as exc:
+        return _error_record("Calib-BO failed: %s" % exc, started=started)
+
+
+def _run_calib_warm_bo(scenario, grounded_spec, score_fn, fidelity, calib,
+                       budget, bo_mode="cbo", search_seed=0):
+    """Calib-WarmBO: calibration Top-1 strategy + verified historical warm start.
+
+    This arm is deliberately LLM-free (``llm_s = 0.0``): the BO initial design
+    is seeded with up to four real, already-verified calibration anchors for the
+    Top-1 strategy, retrieved straight from ``calib`` by
+    :func:`llambo_warmstart.retrieve_calib_anchors`.  The remaining budget is
+    spent by the standard GP-EI searcher, and the best point is re-verified on
+    ``_EVAL_SEEDS`` exactly like every other calibration arm.
+    """
+    started = time.perf_counter()
+    try:
+        names = list(strategies.STRATEGY_NAMES)
+        static_report = diagnose.check_static_feasibility(
+            grounded_spec, calib, scenario)
+        ordered = api._strategy_priority(static_report, names)
+        top = ordered[0] if ordered else names[0]
+
+        budget = max(0, int(budget))
+        top_k = min(4, budget)
+        anchors = llambo_warmstart.retrieve_calib_anchors(
+            calib,
+            scenario,
+            top,
+            score_fn=score_fn,
+            grounded_spec=grounded_spec,
+            top_k=top_k,
+        )
+        anchor_params = []
+        for anchor in anchors or []:
+            if len(anchor_params) >= top_k:
+                break
+            if not isinstance(anchor, dict):
+                continue
+            params = anchor.get("params")
+            if isinstance(params, dict) and params:
+                anchor_params.append(dict(params))
+
+        result = solver.optimize_strategy(
+            top,
+            scenario,
+            score_fn,
+            fidelity=fidelity,
+            executor=_EXECUTOR,
+            searcher=bo_mode,
+            budget=budget,
+            search_seed=int(search_seed),
+            eval_seeds=_EVAL_SEEDS,
+            racing=True,
+            init_points=anchor_params,
+        )
+        n_search_evals = int(result.get("n_evals", 0) or 0)
+        candidate = _verify_candidate(
+            scenario, result.get("best_params") or {},
+            top, fidelity, _EVAL_SEEDS, grounded_spec, score_fn)
+        record = _arm_record(
+            candidate, top, n_search_evals, started, llm_s=0.0)
+        return _with_bo_trace(record, _bo_debug_trace(result.get("history")))
+    except Exception as exc:
+        return _error_record("Calib-WarmBO failed: %s" % exc, started=started)
+
+
+def _run_llm_blind(case_text, semantic_spec, scenario, grounded_spec,
+                   score_fn, fidelity, calib, client, budget, search_seed=0):
+    """LLM-Blind: evaluate free-form LLM points, fill rest with LHS."""
+    started = time.perf_counter()
+    llm_started = started
+    try:
+        selection = llambo_warmstart.select_and_warmstart(
+            client,
+            case_text,
+            semantic_spec,
+            scenario,
+            calib=None,
+            k_init=budget,
+            blind=True,
+        )
+    except Exception as exc:
+        return _error_record(
+            "LLM-Blind selection failed: %s" % exc,
+            started=started,
+            llm_s=time.perf_counter() - llm_started)
+
+    llm_ended = time.perf_counter()
+    llm_s = llm_ended - llm_started
+
+    try:
+        strategy = str(selection.get("strategy") or "intercept")
+        st = strategies.get_strategy(strategy)
+        init_points = list(selection.get("init_points") or [])[:max(0, budget)]
+
+        candidates = []
+        n_search_evals = 0
+        best_score = float("inf")
+        for point in init_points:
+            params = st.clip(point)
+            candidate = _evaluate_candidate_racing(
+                scenario, params, strategy, fidelity, _EVAL_SEEDS,
+                grounded_spec, score_fn, best_score=best_score)
+            n_search_evals += 1
+            candidates.append(candidate)
+            best_score = min(best_score, float(candidate.get("score", 1e12)))
+
+        remaining = max(0, int(budget) - n_search_evals)
+        if remaining > 0:
+            random_searcher = solver.RandomSearcher(
+                st, budget=remaining, seed=int(search_seed))
+            for _ in range(remaining):
+                params = st.clip(random_searcher.ask())
+                candidate = _evaluate_candidate_racing(
+                    scenario, params, strategy, fidelity, _EVAL_SEEDS,
+                    grounded_spec, score_fn, best_score=best_score)
+                n_search_evals += 1
+                candidates.append(candidate)
+                best_score = min(
+                    best_score, float(candidate.get("score", 1e12)))
+
+        if candidates:
+            best = _best_candidate(candidates)
+            final = _verify_candidate(
+                scenario, best.get("params") or {}, strategy,
+                fidelity, _EVAL_SEEDS, grounded_spec, score_fn)
+        else:
+            final = _verify_candidate(
+                scenario, st.default(), strategy, fidelity,
+                _EVAL_SEEDS, grounded_spec, score_fn)
+
+        return _arm_record(
+            final, strategy, n_search_evals, started,
+            llm_s=llm_s, sim_started=llm_ended)
+    except Exception as exc:
+        return _error_record(
+            "LLM-Blind evaluation failed: %s" % exc,
+            strategy=str(selection.get("strategy") or ""),
+            started=started,
+            llm_s=llm_s,
+            sim_started=llm_ended,
+        )
+
+
+def _run_calib_llambo(case_text, semantic_spec, scenario, grounded_spec,
+                      score_fn, fidelity, calib, client, budget, bo_mode="cbo",
+                      search_seed=0):
+    """Calib-LLAMBO: calibrated strategy choice + clipped warm-start BO."""
+    started = time.perf_counter()
+    llm_started = started
+    try:
+        try:
+            static_rep = diagnose.check_static_feasibility(
+                grounded_spec, calib, scenario)
+        except Exception:
+            static_rep = None
+        selection = llambo_warmstart.select_and_warmstart(
+            client,
+            case_text,
+            semantic_spec,
+            scenario,
+            calib=calib,
+            k_init=min(4, budget),
+            blind=False,
+            grounded_spec=grounded_spec,
+            score_fn=score_fn,
+            static_report=static_rep,
+        )
+    except Exception as exc:
+        return _error_record(
+            "Calib-LLAMBO selection failed: %s" % exc,
+            started=started,
+            llm_s=time.perf_counter() - llm_started)
+
+    llm_ended = time.perf_counter()
+    llm_s = llm_ended - llm_started
+
+    try:
+        strategy = str(selection.get("strategy") or "intercept")
+        try:
+            st = strategies.get_strategy(strategy)
+        except Exception:
+            strategy = "intercept"
+            st = strategies.get_strategy(strategy)
+        init_points = list(selection.get("init_points") or [])
+
+        result = solver.optimize_strategy(
+            strategy,
+            scenario,
+            score_fn,
+            fidelity=fidelity,
+            executor=_EXECUTOR,
+            searcher=bo_mode,
+            budget=budget,
+            search_seed=int(search_seed),
+            eval_seeds=_EVAL_SEEDS,
+            racing=True,
+            ctrl_params=None,
+            init_points=init_points,
+        )
+        n_search_evals = int(result.get("n_evals", 0) or 0)
+        best_params = result.get("best_params") or st.default()
+        final = _verify_candidate(
+            scenario, best_params, strategy, fidelity,
+            _EVAL_SEEDS, grounded_spec, score_fn)
+        record = _arm_record(
+            final, strategy, n_search_evals, started,
+            llm_s=llm_s, sim_started=llm_ended)
+        return _with_bo_trace(record, _bo_debug_trace(result.get("history")))
+    except Exception as exc:
+        return _error_record(
+            "Calib-LLAMBO BO failed: %s" % exc,
+            strategy=str(selection.get("strategy") or ""),
+            started=started,
+            llm_s=llm_s,
+            sim_started=llm_ended,
+        )
+
+
+def _run_calib_llambo_iter(case_text, semantic_spec, scenario, grounded_spec,
+                           score_fn, fidelity, calib, client, budget,
+                           bo_mode="cbo", search_seed=0):
+    """Calib-LLAMBO-Iter: LLM warm start -> feedback refinement -> GP-EI."""
+    started = time.perf_counter()
+    llm_s = 0.0
+    sim_s = 0.0
+    selection = None
+    strategy = "intercept"
+
+    try:
+        budget = max(0, int(budget))
+        if budget <= 0:
+            k1 = k2 = k3 = 0
+        else:
+            k1 = min(4, max(1, budget // 3))
+            k2 = min(4, max(0, (budget - k1) // 2))
+            k3 = max(0, budget - k1 - k2)
+
+        try:
+            static_rep = diagnose.check_static_feasibility(
+                grounded_spec, calib, scenario)
+        except Exception:
+            static_rep = None
+
+        llm_started = time.perf_counter()
+        selection = llambo_warmstart.select_and_warmstart(
+            client,
+            case_text,
+            semantic_spec,
+            scenario,
+            calib=calib,
+            k_init=k1,
+            blind=False,
+            grounded_spec=grounded_spec,
+            score_fn=score_fn,
+            static_report=static_rep,
+        )
+        llm_s += time.perf_counter() - llm_started
+
+        strategy = str(selection.get("strategy") or "intercept")
+        try:
+            st = strategies.get_strategy(strategy)
+        except Exception:
+            strategy = "intercept"
+            st = strategies.get_strategy(strategy)
+
+        candidates = []
+        history_rows = []
+        warm_observations = []
+        best_score = float("inf")
+
+        # Stage 1: evaluate the LLM-chosen warm-start points on both seeds.
+        stage1_points = _fill_random_points(
+            strategy, selection.get("init_points"), k1, int(search_seed))
+        if stage1_points:
+            sim_started = time.perf_counter()
+            for point in stage1_points:
+                params = st.clip(point)
+                candidate = _evaluate_candidate_racing(
+                    scenario, params, strategy, fidelity, _EVAL_SEEDS,
+                    grounded_spec, score_fn, best_score=best_score)
+                candidates.append(candidate)
+                history_rows.append({
+                    "params": dict(params),
+                    "metrics": dict(candidate.get("metrics") or {}),
+                    "score": float(candidate.get("score", 1e12)),
+                    "violations": list(candidate.get("violations") or []),
+                })
+                warm_observations.append(
+                    (dict(params), float(candidate.get("score", 1e12)),
+                     solver._metrics_safe(candidate.get("metrics") or {})))
+                best_score = min(
+                    best_score, float(candidate.get("score", 1e12)))
+            sim_s += time.perf_counter() - sim_started
+
+        # Stage 2: diagnose the exact violations and refine the candidates.
+        if k2 > 0:
+            llm_started = time.perf_counter()
+            try:
+                refined = llambo_warmstart.refine_from_feedback(
+                    client,
+                    case_text,
+                    semantic_spec,
+                    scenario,
+                    strategy,
+                    history_rows,
+                    grounded_spec=grounded_spec,
+                    k_next=k2,
+                )
+            except Exception:
+                refined = {"init_points": []}
+            if not isinstance(refined, dict):
+                refined = {"init_points": []}
+            llm_s += time.perf_counter() - llm_started
+
+            stage2_points = _fill_random_points(
+                strategy, refined.get("init_points"), k2,
+                int(search_seed) + 1)
+            if stage2_points:
+                sim_started = time.perf_counter()
+                for point in stage2_points:
+                    params = st.clip(point)
+                    candidate = _evaluate_candidate_racing(
+                        scenario, params, strategy, fidelity, _EVAL_SEEDS,
+                        grounded_spec, score_fn, best_score=best_score)
+                    candidates.append(candidate)
+                    history_rows.append({
+                        "params": dict(params),
+                        "metrics": dict(candidate.get("metrics") or {}),
+                        "score": float(candidate.get("score", 1e12)),
+                        "violations": list(
+                            candidate.get("violations") or []),
+                    })
+                    warm_observations.append(
+                        (dict(params), float(candidate.get("score", 1e12)),
+                         solver._metrics_safe(candidate.get("metrics") or {})))
+                    best_score = min(
+                        best_score, float(candidate.get("score", 1e12)))
+                sim_s += time.perf_counter() - sim_started
+
+        # Stage 3: GP-EI conditioned on all observed points.
+        traces = []
+        if k3 > 0:
+            sim_started = time.perf_counter()
+            result = solver.optimize_strategy(
+                strategy,
+                scenario,
+                score_fn,
+                fidelity=fidelity,
+                executor=_EXECUTOR,
+                searcher=bo_mode,
+                budget=k3,
+                search_seed=int(search_seed),
+                eval_seeds=_EVAL_SEEDS,
+                racing=True,
+                warm_observations=warm_observations,
+            )
+            sim_s += time.perf_counter() - sim_started
+            traces.extend(_bo_debug_trace(result.get("history")))
+
+            stage3_params = result.get("best_params") or st.default()
+            stage3_metrics = result.get("best_metrics") or {}
+            passed3, violations3 = spec_eval.check_satisfied(
+                stage3_metrics, grounded_spec)
+            candidates.append({
+                "params": dict(stage3_params),
+                "strategy": strategy,
+                "metrics": dict(stage3_metrics),
+                "passed": bool(passed3),
+                "violations": violations3,
+                "score": _safe_score(score_fn, stage3_metrics),
+            })
+
+        if candidates:
+            best = _best_candidate(candidates)
+            final = _verify_candidate(
+                scenario, best.get("params") or {}, strategy, fidelity,
+                _EVAL_SEEDS, grounded_spec, score_fn)
+        else:
+            final = _verify_candidate(
+                scenario, st.default(), strategy, fidelity,
+                _EVAL_SEEDS, grounded_spec, score_fn)
+
+        total_search_evals = int(k1 + k2 + k3)
+        record = _arm_record(
+            final, strategy, total_search_evals, started,
+            llm_s=llm_s, sim_s=sim_s)
+        record["total_search_evals"] = total_search_evals
+        return _with_bo_trace(record, traces)
+    except Exception as exc:
+        return _error_record(
+            "Calib-LLAMBO-Iter failed: %s" % exc,
+            strategy=strategy,
+            started=started,
+            llm_s=llm_s,
+        )
+
+
+def _run_calib_sh_cbo(scenario, grounded_spec, score_fn, fidelity, calib,
+                      budget, bo_mode="cbo", search_seed=0):
+    """T5: Top-2 successive halving + constrained BO (Calib-SH-CBO).
+
+    Phase 1 gives each of the two calibration-ranked best strategies
+    ``probe_each = max(2, budget // 3)`` constrained-BO evaluations, seeded with
+    up to two real verified anchors.  Phase 2 compares the two best scores and
+    hands all ``rem = budget - 2 * probe_each`` evaluations to the winner,
+    warm-starting its GP with every Phase-1 observation.  The overall best point
+    is re-verified on ``_EVAL_SEEDS``; no LLM is involved (``llm_s = 0.0``).
+    """
+    started = time.perf_counter()
+    try:
+        names = list(strategies.STRATEGY_NAMES)
+        static_report = diagnose.check_static_feasibility(
+            grounded_spec, calib, scenario)
+        ordered = api._strategy_priority(static_report, names)
+        top = list(ordered[:2]) or names[:1]
+
+        budget = max(0, int(budget))
+        probe_each = max(2, budget // 3)
+        rem = max(0, budget - 2 * probe_each)
+        traces = []
+
+        if budget <= 0:
+            best_name = top[0]
+            final = _verify_candidate(
+                scenario, strategies.get_strategy(best_name).default(),
+                best_name, fidelity, _EVAL_SEEDS, grounded_spec, score_fn)
+            record = _arm_record(final, best_name, 0, started, llm_s=0.0)
+            return _with_bo_trace(record, traces)
+
+        # ---- Phase 1: two short constrained-BO probes with real anchors ----
+        phase_one = []
+        for name in top:
+            top_k = max(0, min(2, probe_each))
+            anchor_params = []
+            if top_k > 0:
+                try:
+                    anchors = llambo_warmstart.retrieve_calib_anchors(
+                        calib, scenario, name, score_fn=score_fn,
+                        grounded_spec=grounded_spec, top_k=top_k)
+                except Exception:
+                    anchors = []
+                for anchor in anchors or []:
+                    if len(anchor_params) >= top_k:
+                        break
+                    if not isinstance(anchor, dict):
+                        continue
+                    params = anchor.get("params")
+                    if isinstance(params, dict) and params:
+                        anchor_params.append(dict(params))
+            try:
+                result = solver.optimize_strategy(
+                    name,
+                    scenario,
+                    score_fn,
+                    fidelity=fidelity,
+                    executor=_EXECUTOR,
+                    searcher=bo_mode,
+                    budget=probe_each,
+                    search_seed=int(search_seed),
+                    eval_seeds=_EVAL_SEEDS,
+                    racing=True,
+                    ctrl_params=None,
+                    init_points=anchor_params,
+                )
+            except Exception:
+                continue
+            traces.extend(_bo_debug_trace(result.get("history")))
+            try:
+                score = float(result.get("best_score"))
+            except (TypeError, ValueError):
+                score = 1e12
+            if not math.isfinite(score):
+                score = 1e12
+            phase_one.append({
+                "strategy": name,
+                "result": result,
+                "score": score,
+            })
+
+        if not phase_one:
+            best_name = top[0]
+            final = _verify_candidate(
+                scenario, strategies.get_strategy(best_name).default(),
+                best_name, fidelity, _EVAL_SEEDS, grounded_spec, score_fn)
+            record = _arm_record(final, best_name, budget, started, llm_s=0.0)
+            return _with_bo_trace(record, traces)
+
+        # ---- Phase 2: all remaining evals go to the better probe ----
+        winner = min(phase_one, key=lambda item: item["score"])
+        winner_name = winner["strategy"]
+        winner_result = winner["result"]
+        best_score = float(winner["score"])
+        best_params = dict(winner_result.get("best_params") or {})
+
+        warm_observations = []
+        for row in winner_result.get("history") or []:
+            if not isinstance(row, dict):
+                continue
+            params = row.get("params")
+            if not isinstance(params, dict):
+                continue
+            try:
+                score = float(row.get("score"))
+            except (TypeError, ValueError):
+                continue
+            if not math.isfinite(score):
+                continue
+            warm_observations.append((
+                dict(params),
+                score,
+                solver._metrics_safe(row.get("metrics") or {}),
+            ))
+
+        if rem > 0:
+            try:
+                result2 = solver.optimize_strategy(
+                    winner_name,
+                    scenario,
+                    score_fn,
+                    fidelity=fidelity,
+                    executor=_EXECUTOR,
+                    searcher=bo_mode,
+                    budget=rem,
+                    search_seed=int(search_seed),
+                    eval_seeds=_EVAL_SEEDS,
+                    racing=True,
+                    ctrl_params=None,
+                    warm_observations=warm_observations,
+                )
+            except Exception:
+                result2 = None
+            if isinstance(result2, dict):
+                traces.extend(_bo_debug_trace(result2.get("history")))
+                try:
+                    score2 = float(result2.get("best_score"))
+                except (TypeError, ValueError):
+                    score2 = 1e12
+                if math.isfinite(score2) and score2 <= best_score:
+                    best_score = score2
+                    best_params = dict(
+                        result2.get("best_params") or best_params)
+
+        if not best_params:
+            best_params = strategies.get_strategy(winner_name).default()
+        final = _verify_candidate(
+            scenario, best_params, winner_name, fidelity,
+            _EVAL_SEEDS, grounded_spec, score_fn)
+        record = _arm_record(final, winner_name, budget, started, llm_s=0.0)
+        return _with_bo_trace(record, traces)
+    except Exception as exc:
+        return _error_record("Calib-SH-CBO failed: %s" % exc, started=started)
+
+
+def _run_arm(arm, case_text, semantic_spec, scenario, grounded_spec,
+             score_fn, fidelity, calib, client, budget, bo_mode="cbo",
+             search_seed=0):
+    if arm == "random_all":
+        return _run_split_arm(
+            scenario, grounded_spec, score_fn, fidelity, budget,
+            "random", "Random-All", search_seed=search_seed)
+    if arm == "bo_all":
+        return _run_split_arm(
+            scenario, grounded_spec, score_fn, fidelity, budget,
+            bo_mode, "BO-All", search_seed=search_seed)
+    if arm == "calib_bo":
+        return _run_calib_bo(
+            scenario, grounded_spec, score_fn, fidelity, calib, budget,
+            bo_mode=bo_mode, search_seed=search_seed)
+    if arm == "calib_warm_bo":
+        return _run_calib_warm_bo(
+            scenario, grounded_spec, score_fn, fidelity, calib, budget,
+            bo_mode=bo_mode, search_seed=search_seed)
+    if arm == "llm_blind":
+        return _run_llm_blind(
+            case_text, semantic_spec, scenario, grounded_spec, score_fn,
+            fidelity, calib, client, budget, search_seed=search_seed)
+    if arm == "calib_llambo":
+        return _run_calib_llambo(
+            case_text, semantic_spec, scenario, grounded_spec, score_fn,
+            fidelity, calib, client, budget, bo_mode=bo_mode,
+            search_seed=search_seed)
+    if arm == "calib_llambo_iter":
+        return _run_calib_llambo_iter(
+            case_text, semantic_spec, scenario, grounded_spec, score_fn,
+            fidelity, calib, client, budget, bo_mode=bo_mode,
+            search_seed=search_seed)
+    if arm == "calib_sh_cbo":
+        return _run_calib_sh_cbo(
+            scenario, grounded_spec, score_fn, fidelity, calib, budget,
+            bo_mode=bo_mode, search_seed=search_seed)
+    raise ValueError("unknown arm: %r" % arm)
+
+
+# ----------------------------------------------------------------------
+# Case driver
+# ----------------------------------------------------------------------
+def _case_error_row(case, fidelity, scenario, message, started,
+                    pipeline_status=None, arms=None):
+    selected_arms = _resolve_arms(arms)
+    return {
+        "id": case.get("id"),
+        "bucket": case.get("bucket"),
+        "fidelity": fidelity,
+        "scenario": scenario,
+        "text": case.get("text"),
+        "pipeline_status": pipeline_status,
+        "pipeline_s": round(time.perf_counter() - started, 3),
+        "grounding_fallback": False,
+        "grounded_spec": {},
+        "arms": {
+            arm: _error_record(message, started=started)
+            for arm in selected_arms
+        },
+    }
+
+
+def _run_case(case, fidelity, calib, client, budget, bo_mode="cbo",
+              arms=None, search_seed=0):
+    selected_arms = _resolve_arms(arms)
+    scenario = str(case.get("scenario") or "straight")
+    case_text = str(case.get("text") or "")
+    started = time.perf_counter()
+
+    try:
+        response = pipeline.run_mission(
+            case_text,
+            fidelity=fidelity,
+            executor=_EXECUTOR,
+            scenario=scenario,
+            client=client,
+            solve=False,
+        )
+    except Exception as exc:
+        return _case_error_row(
+            case, fidelity, scenario,
+            "pipeline.run_mission failed: %s" % exc, started,
+            arms=selected_arms)
+
+    parse = response.get("parse") or {}
+    semantic_spec = parse.get("semantic_spec") or {}
+    grounding = response.get("grounding") or {}
+    grounded_spec = grounding.get("grounded_spec") or {}
+    grounding_fallback = False
+
+    if not isinstance(grounded_spec, dict) or not grounded_spec:
+        grounding_fallback = True
+        try:
+            fallback = grounder.ground_by_rules(
+                semantic_spec, calib, scenario)
+            grounded_spec = fallback.get("grounded_spec") or {}
+        except Exception as exc:
+            return _case_error_row(
+                case, fidelity, scenario,
+                "grounded_spec fallback failed: %s" % exc, started,
+                pipeline_status=response.get("status"),
+                arms=selected_arms)
+
+    if not isinstance(semantic_spec, dict) or not semantic_spec:
+        return _case_error_row(
+            case, fidelity, scenario,
+            "pipeline returned no semantic_spec", started,
+            pipeline_status=response.get("status"), arms=selected_arms)
+    if not isinstance(grounded_spec, dict) or not grounded_spec:
+        return _case_error_row(
+            case, fidelity, scenario,
+            "pipeline returned no grounded_spec and fallback was empty",
+            started, pipeline_status=response.get("status"),
+            arms=selected_arms)
+
+    score_fn = spec_eval.compile_score(
+        grounded_spec, ref_scales=api._ref_scales(calib, scenario))
+
+    arm_records = {}
+    for arm in selected_arms:
+        try:
+            record = _run_arm(
+                arm, case_text, semantic_spec, scenario, grounded_spec,
+                score_fn, fidelity, calib, client, budget, bo_mode=bo_mode,
+                search_seed=search_seed)
+        except Exception as exc:
+            record = _error_record("%s failed: %s" % (arm, exc))
+        # 1-round priority-relaxed verdict (zero extra simulation).
+        record["relaxed_passed"] = _relaxed_pass(
+            record, semantic_spec, calib, scenario)
+        arm_records[arm] = record
+
+    return {
+        "id": case.get("id"),
+        "bucket": case.get("bucket"),
+        "fidelity": fidelity,
+        "scenario": scenario,
+        "text": case_text,
+        "pipeline_status": response.get("status"),
+        "pipeline_s": round(time.perf_counter() - started, 3),
+        "grounding_fallback": bool(grounding_fallback),
+        "grounded_spec": grounded_spec,
+        "arms": arm_records,
+    }
+
+
+# ----------------------------------------------------------------------
+# Summaries and output
+# ----------------------------------------------------------------------
+def _mean_numeric(records, key):
+    values = []
+    for record in records:
+        value = record.get(key)
+        if value is None:
+            continue
+        try:
+            value = float(value)
+        except (TypeError, ValueError):
+            continue
+        if math.isfinite(value):
+            values.append(value)
+    if not values:
+        return None
+    return round(sum(values) / float(len(values)), 4)
+
+
+def _mean_trace_field(records, field):
+    """Mean of one numeric ``bo_trace_summary`` field across arm records."""
+    values = []
+    for record in records:
+        if not isinstance(record, dict):
+            continue
+        summary = record.get("bo_trace_summary")
+        if not isinstance(summary, dict):
+            continue
+        value = summary.get(field)
+        if value is None:
+            continue
+        try:
+            value = float(value)
+        except (TypeError, ValueError):
+            continue
+        if math.isfinite(value):
+            values.append(value)
+    if not values:
+        return None
+    return round(sum(values) / float(len(values)), 4)
+
+
+def _summarize_rows(rows, budget, arms=None):
+    summary = {}
+    selected_arms = _resolve_arms(arms)
+    for arm in selected_arms:
+        records = [
+            row["arms"][arm] for row in rows
+            if isinstance(row.get("arms"), dict) and arm in row["arms"]
+        ]
+        n = len(records)
+        passed = sum(1 for record in records if record.get("passed"))
+        relaxed = sum(
+            1 for record in records if record.get("relaxed_passed"))
+        captured = sum(1 for record in records if record.get("captured"))
+        zero_collision = 0
+        for record in records:
+            value = record.get("collision_steps")
+            metrics = record.get("metrics")
+            if isinstance(metrics, dict) and "collision_steps" in metrics:
+                value = metrics.get("collision_steps")
+            if value is None:
+                continue
+            try:
+                value = float(value)
+            except (TypeError, ValueError):
+                continue
+            if math.isfinite(value) and value <= 0.0:
+                zero_collision += 1
+        strategies_used = [
+            record.get("strategy")
+            for record in records
+            if record.get("strategy")
+        ]
+        search_evals = [
+            int(record.get("n_search_evals", 0) or 0)
+            for record in records
+        ]
+        summary[arm] = {
+            "n_cases": n,
+            "passed": passed,
+            "pass_rate_pct": (
+                round(100.0 * passed / float(n), 1) if n else 0.0),
+            "relaxed_passed": int(relaxed),
+            "relaxed_pass_rate_pct": (
+                round(100.0 * relaxed / float(n), 1) if n else 0.0),
+            "capture_rate_pct": (
+                round(100.0 * captured / float(n), 1) if n else 0.0),
+            "zero_collision_rate_pct": (
+                round(100.0 * zero_collision / float(n), 1) if n else 0.0),
+            "n_captured": int(captured),
+            "n_zero_collision": int(zero_collision),
+            "n_errors": sum(1 for r in records if r.get("error")),
+            "mean_best_score": _mean_numeric(records, "best_score"),
+            "mean_capture_time": _mean_numeric(records, "capture_time"),
+            "mean_min_pair_dist": _mean_numeric(records, "min_pair_dist"),
+            "mean_sector_gap": _mean_numeric(records, "sector_gap"),
+            "mean_collision_steps": _mean_numeric(records, "collision_steps"),
+            "mean_search_evals": _mean_numeric(records, "n_search_evals"),
+            "search_evals_total": int(sum(search_evals)),
+            "budget_per_case": int(budget),
+            "all_cases_within_budget": all(e <= int(budget)
+                                           for e in search_evals),
+            "mean_llm_s": _mean_numeric(records, "llm_s"),
+            "mean_sim_s": _mean_numeric(records, "sim_s"),
+            "mean_total_s": _mean_numeric(records, "total_s"),
+            "avg_first_safe": _mean_trace_field(records, "first_safe_eval"),
+            "avg_safe_evals": _mean_trace_field(records, "n_safe_evals"),
+            "avg_eic_steps": _mean_trace_field(records, "n_eic_steps"),
+            "mean_p_safe": _mean_trace_field(records, "mean_p_safe"),
+            "mean_ls": _mean_trace_field(records, "mean_ls"),
+            "strategy_counts": dict(sorted(Counter(strategies_used).items())),
+        }
+    return summary
+
+
+def _fmt_value(value, spec):
+    return "n/a" if value is None else format(float(value), spec)
+
+
+def _print_fidelity_table(fidelity, mode, budget, rows, summary, arms=None):
+    selected_arms = _resolve_arms(arms)
+    print("")
+    print("=" * 142)
+    print(
+        "Stage 3 | OTTER | fidelity={} | mode={} | budget={} | cases={}".format(
+            fidelity, mode, budget, len(rows)))
+    print("=" * 142)
+    print(
+        "{:<15} {:>7} {:>8} {:>8} {:>7} {:>7} {:>10} {:>10} {:>8} "
+        "{:>8} {:>8} {:>8} {:>8} {:>8}".format(
+            "Arm", "Pass", "Rate", "Relax%", "Cap%", "Col0%", "SearchEv",
+            "Score", "CapT", "PairD", "Gap", "Coll", "LLM(s)", "Sim(s)"))
+    print("-" * 142)
+    for arm in selected_arms:
+        item = summary.get(arm) or {}
+        n = int(item.get("n_cases", 0) or 0)
+        passed = int(item.get("passed", 0) or 0)
+        rate = item.get("pass_rate_pct")
+        relaxed_rate = item.get("relaxed_pass_rate_pct")
+        capture_rate = item.get("capture_rate_pct")
+        zero_collision_rate = item.get("zero_collision_rate_pct")
+        print(
+            "{:<15} {:>7} {:>8} {:>8} {:>7} {:>7} {:>10} {:>10} {:>8} "
+            "{:>8} {:>8} {:>8} {:>8} {:>8}".format(
+                ARM_LABELS[arm],
+                "%d/%d" % (passed, n),
+                ("%.1f%%" % float(rate)) if rate is not None else "n/a",
+                ("%.1f%%" % float(relaxed_rate))
+                if relaxed_rate is not None else "n/a",
+                ("%.1f%%" % float(capture_rate))
+                if capture_rate is not None else "n/a",
+                ("%.1f%%" % float(zero_collision_rate))
+                if zero_collision_rate is not None else "n/a",
+                _fmt_value(item.get("mean_search_evals"), ".1f"),
+                _fmt_value(item.get("mean_best_score"), ".4f"),
+                _fmt_value(item.get("mean_capture_time"), ".2f"),
+                _fmt_value(item.get("mean_min_pair_dist"), ".2f"),
+                _fmt_value(item.get("mean_sector_gap"), ".1f"),
+                _fmt_value(item.get("mean_collision_steps"), ".2f"),
+                _fmt_value(item.get("mean_llm_s"), ".2f"),
+                _fmt_value(item.get("mean_sim_s"), ".2f"),
+            ))
+
+    print("")
+    print("BO Debug Diagnostics")
+    print("-" * 84)
+    print(
+        "{:<15} {:>12} {:>12} {:>12} {:>12} {:>12}".format(
+            "Arm", "AvgFirstSafe", "AvgSafeCnt", "AvgEICSteps",
+            "MeanPSafe", "MeanLS"))
+    print("-" * 84)
+    for arm in selected_arms:
+        item = summary.get(arm) or {}
+        print(
+            "{:<15} {:>12} {:>12} {:>12} {:>12} {:>12}".format(
+                ARM_LABELS[arm],
+                _fmt_value(item.get("avg_first_safe"), ".2f"),
+                _fmt_value(item.get("avg_safe_evals"), ".2f"),
+                _fmt_value(item.get("avg_eic_steps"), ".2f"),
+                _fmt_value(item.get("mean_p_safe"), ".4f"),
+                _fmt_value(item.get("mean_ls"), ".4f")))
+
+    print("")
+    print("Per-case verdicts")
+    print(
+        "{:<10} {:<14} {:<5} {:<14} {:>6} {:>10}".format(
+            "Case", "Arm", "Pass", "Strategy", "Evals", "Score"))
+    print("-" * 70)
+    for row in rows:
+        for arm in selected_arms:
+            record = (row.get("arms") or {}).get(arm) or {}
+            print(
+                "{:<10} {:<14} {:<5} {:<14} {:>6} {:>10}".format(
+                    str(row.get("id")),
+                    ARM_LABELS[arm],
+                    "PASS" if record.get("passed") else "FAIL",
+                    str(record.get("strategy") or "-")[:14],
+                    str(record.get("n_search_evals", 0)),
+                    _fmt_value(record.get("best_score"), ".4f"),
+                ))
+
+    errors = []
+    for row in rows:
+        for arm in selected_arms:
+            record = (row.get("arms") or {}).get(arm) or {}
+            if record.get("error"):
+                errors.append((row.get("id"), ARM_LABELS[arm],
+                               record.get("error")))
+    if errors:
+        print("")
+        print("Errors")
+        for case_id, arm_label, message in errors:
+            print("  {} / {}: {}".format(case_id, arm_label, message))
+
+
+_MULTI_SEED_STAT_KEYS = (
+    "pass_rate_pct",
+    "relaxed_pass_rate_pct",
+    "capture_rate_pct",
+    "zero_collision_rate_pct",
+    "mean_best_score",
+)
+
+
+def _mean_std(values):
+    """Mean and sample standard deviation of the finite values in ``values``."""
+    vals = []
+    for value in values:
+        if value is None:
+            continue
+        try:
+            value = float(value)
+        except (TypeError, ValueError):
+            continue
+        if math.isfinite(value):
+            vals.append(value)
+    if not vals:
+        return None, None
+    mean = sum(vals) / float(len(vals))
+    if len(vals) <= 1:
+        return round(mean, 6), 0.0
+    variance = sum((value - mean) ** 2 for value in vals) / float(
+        len(vals) - 1)
+    return round(mean, 6), round(math.sqrt(max(0.0, variance)), 6)
+
+
+def _summarize_across_seeds(seed_summaries, seeds, arms=None):
+    """Aggregate each arm's per-seed summary into mean/std across seeds."""
+    selected_arms = _resolve_arms(arms)
+    seed_list = [int(seed) for seed in seeds]
+    multi_summary = {}
+    for arm in selected_arms:
+        per_seed = []
+        for seed in seed_list:
+            summary = seed_summaries.get(seed)
+            if not isinstance(summary, dict):
+                continue
+            item = summary.get(arm)
+            if isinstance(item, dict):
+                per_seed.append(item)
+        entry = {}
+        for key in _MULTI_SEED_STAT_KEYS:
+            mean, std = _mean_std([item.get(key) for item in per_seed])
+            entry[key] = {"mean": mean, "std": std}
+        entry["n_seeds"] = len(per_seed)
+        entry["seeds"] = seed_list
+        multi_summary[arm] = entry
+    return multi_summary
+
+
+def _fmt_mean_std(entry, spec, suffix=""):
+    if not isinstance(entry, dict):
+        return "n/a"
+    mean = entry.get("mean")
+    if mean is None:
+        return "n/a"
+    try:
+        mean_text = format(float(mean), spec)
+    except (TypeError, ValueError):
+        return "n/a"
+    std = entry.get("std")
+    if std is None:
+        return mean_text + suffix
+    try:
+        std_text = format(float(std), spec)
+    except (TypeError, ValueError):
+        return mean_text + suffix
+    return "{} ± {}{}".format(mean_text, std_text, suffix)
+
+
+def _print_multi_seed_table(fidelity, mode, budget, seeds, n_cases,
+                            multi_summary, arms=None):
+    selected_arms = _resolve_arms(arms)
+    seed_text = ",".join(str(int(seed)) for seed in seeds)
+    print("")
+    print("=" * 118)
+    print(
+        "Stage 3 | OTTER | multi-seed | fidelity={} | mode={} | budget={} | "
+        "cases={} | seeds={}".format(
+            fidelity, mode, budget, n_cases, seed_text))
+    print("=" * 118)
+    print(
+        "{:<15} {:>18} {:>18} {:>18} {:>18} {:>24}".format(
+            "Arm", "Pass%", "Relax%", "Cap%", "Col0%", "Score"))
+    print("-" * 118)
+    for arm in selected_arms:
+        item = multi_summary.get(arm) or {}
+        print(
+            "{:<15} {:>18} {:>18} {:>18} {:>18} {:>24}".format(
+                ARM_LABELS[arm],
+                _fmt_mean_std(item.get("pass_rate_pct"), ".1f", "%"),
+                _fmt_mean_std(item.get("relaxed_pass_rate_pct"), ".1f", "%"),
+                _fmt_mean_std(item.get("capture_rate_pct"), ".1f", "%"),
+                _fmt_mean_std(item.get("zero_collision_rate_pct"), ".1f", "%"),
+                _fmt_mean_std(item.get("mean_best_score"), ".4f"),
+            ))
+    print("-" * 118)
+    print("mean ± std across {} search seeds".format(len(seeds)))
+
+
+def _save_json(path, payload):
+    out_path = os.path.abspath(path)
+    out_dir = os.path.dirname(out_path)
+    if out_dir:
+        os.makedirs(out_dir, exist_ok=True)
+    with open(out_path, "w", encoding="utf-8") as fh:
+        json.dump(payload, fh, ensure_ascii=False, indent=2, default=str)
+    return out_path
+
+
+# ----------------------------------------------------------------------
+# Main
+# ----------------------------------------------------------------------
+def main(argv=None):
+    parser = argparse.ArgumentParser(
+        description="Stage 3 OTTER eight-arm benchmark")
+    parser.add_argument(
+        "--mode", choices=("pilot", "full"), default="pilot",
+        help="pilot = 6 cases, full = 12 clear E4 cases (default: pilot)")
+    parser.add_argument(
+        "--budget", type=_non_negative_int, default=12,
+        help="search evaluations per case per arm (default: 12)")
+    parser.add_argument(
+        "--bo-mode", choices=("cbo", "bo"), default="cbo",
+        help="BO variant for every BO arm: cbo = constrained BO (default), "
+             "bo = plain GP-EI")
+    parser.add_argument(
+        "--fidelities", default="B2,B3",
+        help="comma-separated fidelities (default: B2,B3)")
+    parser.add_argument(
+        "--seeds", default="0",
+        help="comma-separated search seeds for T2 multi-seed statistics "
+             "(default: 0; e.g. 0,1)")
+    parser.add_argument(
+        "--arms", default=None,
+        help="optional comma-separated arm keys from ARM_ORDER "
+             "(default: all arms)")
+    parser.add_argument(
+        "--out-json", default="results/stage3_otter.json",
+        help="full JSON output path (default: results/stage3_otter.json)")
+    args = parser.parse_args(argv)
+
+    try:
+        fidelities = _fidelity_list(args.fidelities)
+    except ValueError as exc:
+        parser.error(str(exc))
+        return 2
+
+    try:
+        seeds = _seed_list(args.seeds)
+    except ValueError as exc:
+        parser.error(str(exc))
+        return 2
+
+    try:
+        selected_arms = _arm_list(args.arms)
+    except ValueError as exc:
+        parser.error(str(exc))
+        return 2
+
+    try:
+        cases = _select_cases(args.mode)
+    except ValueError as exc:
+        parser.error(str(exc))
+        return 2
+
+    budget = int(args.budget)
+    workload_started = time.perf_counter()
+    generated_at = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    client = LLMClient(temperature=0.0, use_cache=True)
+
+    output = {
+        "meta": {
+            "benchmark": "stage3_otter",
+            "generated_at": generated_at,
+            "mode": args.mode,
+            "budget": budget,
+            "bo_mode": str(args.bo_mode),
+            "fidelities": list(fidelities),
+            "executor": _EXECUTOR,
+            "search_seed": int(seeds[0]),
+            "eval_seeds": list(_EVAL_SEEDS),
+            "case_ids": [c["id"] for c in cases],
+            "n_cases": len(cases),
+            "strict_search_budget": True,
+        },
+        "fidelities": {},
+    }
+    if len(seeds) > 1:
+        output["meta"]["search_seeds"] = list(seeds)
+    if args.arms is not None:
+        output["meta"]["arms"] = list(selected_arms)
+
+    for fidelity in fidelities:
+        calib = grounding_gate.load_calib(fidelity, _EXECUTOR)
+
+        if len(seeds) == 1:
+            seed = int(seeds[0])
+            rows = []
+            for index, case in enumerate(cases, 1):
+                print(
+                    "[{}] case {}/{} {} ({}) ...".format(
+                        fidelity, index, len(cases), case["id"],
+                        case.get("scenario")),
+                    flush=True,
+                )
+                rows.append(_run_case(
+                    case, fidelity, calib, client, budget,
+                    bo_mode=str(args.bo_mode), arms=selected_arms,
+                    search_seed=seed))
+
+            summary = _summarize_rows(rows, budget, arms=selected_arms)
+            output["fidelities"][fidelity] = {
+                "summary": summary,
+                "cases": rows,
+            }
+            _print_fidelity_table(
+                fidelity, args.mode, budget, rows, summary,
+                arms=selected_arms)
+            continue
+
+        by_seed = {}
+        seed_summaries = {}
+        for seed in seeds:
+            seed = int(seed)
+            rows = []
+            for index, case in enumerate(cases, 1):
+                print(
+                    "[{}] seed {} case {}/{} {} ({}) ...".format(
+                        fidelity, seed, index, len(cases), case["id"],
+                        case.get("scenario")),
+                    flush=True,
+                )
+                rows.append(_run_case(
+                    case, fidelity, calib, client, budget,
+                    bo_mode=str(args.bo_mode), arms=selected_arms,
+                    search_seed=seed))
+
+            seed_summary = _summarize_rows(rows, budget, arms=selected_arms)
+            seed_summaries[seed] = seed_summary
+            by_seed[str(seed)] = {
+                "search_seed": seed,
+                "summary": seed_summary,
+                "cases": rows,
+            }
+
+        multi_summary = _summarize_across_seeds(
+            seed_summaries, seeds, arms=selected_arms)
+        output["fidelities"][fidelity] = {
+            "by_seed": by_seed,
+            "multi_seed_summary": multi_summary,
+        }
+        _print_multi_seed_table(
+            fidelity, args.mode, budget, seeds, len(cases), multi_summary,
+            arms=selected_arms)
+
+    output["meta"]["wall_s"] = round(
+        time.perf_counter() - workload_started, 3)
+    out_path = _save_json(args.out_json, output)
+
+    print("")
+    print("=" * 126)
+    print("Full JSON -> {}".format(out_path))
+    print("=" * 126)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

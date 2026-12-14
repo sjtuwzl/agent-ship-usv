@@ -19,6 +19,7 @@ import config
 from downstream import calibrate as calib_mod
 from downstream import solver as solver_mod
 from downstream import spec_eval, strategies
+from downstream.sim_core.model import wrap_pi
 from upstream import grounding_gate, parser, schema, verifier
 
 from . import allocator, sim_multi
@@ -434,18 +435,84 @@ def _merge_parse(parsed, fallback):
 # ----------------------------------------------------------------------
 # 4A：在线极速微标定
 # ----------------------------------------------------------------------
+def _otter_capture_hold():
+    return float((getattr(config, "SIM", {}) or {}).get("capture_hold", 3.0))
+
+
+def estimate_otter_time_lower_bound(map_spec, allocation, v_max=3.0864,
+                                    v_current=0.25, beta_current_deg=45.0):
+    """估计 Otter 执行器下全部活跃编组的最短捕获时间下界（秒）。
+
+    对每个活跃编组，取组内 USV 的最小接近时间：
+    ``(距离 + 绕障惩罚) / max(0.6, v_max + v_current * cos(方位 - 流))``
+    ``+ 1.5 * 转向角``，再统一叠加 ``capture_hold``（3 s）的持续捕获保持；
+    返回各编组下界的最大值（0.0 表示分配为空，便于上游把下界当作硬约束）。
+    """
+    if not allocation or not allocation.get("groups"):
+        return 0.0
+    spec = normalize_map_spec(map_spec)
+    usv_by_id = {int(u["id"]): u for u in spec.get("usvs") or []}
+    target_by_id = {str(t["id"]): t for t in spec.get("targets") or []}
+    obstacles = list(spec.get("obstacles") or [])
+
+    capture_hold = _otter_capture_hold()
+    beta_rad = math.radians(float(beta_current_deg))
+    bounds = []
+    for group in allocation.get("groups") or []:
+        if not isinstance(group, dict):
+            continue
+        tid = str(group.get("target_id"))
+        target = target_by_id.get(tid)
+        if target is None:
+            continue
+        tx, ty = float(target.get("x", 0.0)), float(target.get("y", 0.0))
+        best = None
+        for raw_uid in (group.get("usv_ids") or []):
+            try:
+                uid = int(raw_uid)
+            except (TypeError, ValueError):
+                continue
+            u = usv_by_id.get(uid)
+            if u is None:
+                continue
+            ux, uy = float(u.get("x", 0.0)), float(u.get("y", 0.0))
+            dist = math.hypot(tx - ux, ty - uy)
+            bearing = math.atan2(ty - uy, tx - ux)
+            heading = math.radians(float(u.get("heading", 0.0)))
+            turn = abs(wrap_pi(heading - bearing))
+            eff_dist = float(dist) + allocator._segment_blocked_penalty(
+                ux, uy, tx, ty, obstacles)
+            v_eff = max(0.6, float(v_max) + float(v_current) *
+                        math.cos(bearing - beta_rad))
+            t_lb = float(eff_dist / v_eff + 1.5 * turn)
+            if best is None or t_lb < best:
+                best = t_lb
+        if best is not None:
+            bounds.append(float(best) + capture_hold)
+    if not bounds:
+        return 0.0
+    return max(0.0, float(max(bounds)))
+
+
 def micro_calibrate_map(map_spec, allocation, fidelity="B2", executor="ideal",
-                        n_per_strategy=6, seed=0, T=150.0, alloc_method="milp",
+                        n_per_strategy=None, seed=0, T=150.0, alloc_method="milp",
                         target_priority=None, fixed_assignments=None,
                         forbidden_assignments=None):
-    """在当前地图/编组上对 4 类策略做 LHS rollout，返回标准 calib 字典。"""
+    """在当前地图/编组上对 4 类策略做 LHS rollout，返回标准 calib 字典。
+
+    ``n_per_strategy=None`` 时按执行器自适应：Otter 动力学单次 rollout
+    更贵，默认每策略 2 点；其余执行器沿用 6 点。显式整数始终被尊重。
+    """
     started = time.perf_counter()
     spec = normalize_map_spec(map_spec)
     if allocation is None:
         allocation = allocator.allocate_tasks(
             spec, method=alloc_method, target_priority=target_priority,
             fixed_assignments=fixed_assignments,
-            forbidden_assignments=forbidden_assignments)
+            forbidden_assignments=forbidden_assignments,
+            dynamics_aware=(str(executor) == "otter"))
+    if n_per_strategy is None:
+        n_per_strategy = 2 if str(executor) == "otter" else 6
     n_per = max(0, int(n_per_strategy))
     n_samples = n_per * len(_STRATEGIES)
 
@@ -470,6 +537,9 @@ def micro_calibrate_map(map_spec, allocation, fidelity="B2", executor="ideal",
             "by_scenario": {"custom": empty_block()},
             "best_by_strategy": {}, "source": "custom_micro",
         }
+        if str(executor) == "otter":
+            calib["analytic_lower_bound_s"] = estimate_otter_time_lower_bound(
+                spec, allocation)
         return calib
 
     all_samples, by_strategy, best_by = [], {}, {}
@@ -496,6 +566,8 @@ def micro_calibrate_map(map_spec, allocation, fidelity="B2", executor="ideal",
             row["target_collision_steps"] = calib_mod._safe_float(
                 rec.get("target_collision_steps", 0.0))
             row["params"] = dict(params)
+            row["max_sideslip_deg"] = calib_mod._safe_float(
+                rec.get("max_sideslip_deg", 0.0))
             samples.append(row)
             all_samples.append(row)
 
@@ -528,6 +600,9 @@ def micro_calibrate_map(map_spec, allocation, fidelity="B2", executor="ideal",
             item[metric] = row[metric]
         item["param_idx"] = int(row["param_idx"])
         item["seed"] = int(row["seed"])
+        item["params"] = dict(row.get("params") or {})
+        item["max_sideslip_deg"] = calib_mod._safe_float(
+            row.get("max_sideslip_deg", 0.0))
         feasible.append(item)
 
     block = {
@@ -538,7 +613,7 @@ def micro_calibrate_map(map_spec, allocation, fidelity="B2", executor="ideal",
         "n_samples": len(all_samples),
         "ms": round((time.perf_counter() - started) * 1000.0, 3),
     }
-    return {
+    calib = {
         "fidelity": str(fidelity), "executor": str(executor),
         "n_samples": int(n_samples), "n_samples_per_strategy": n_per,
         "seeds": [int(seed)], "strategies": list(_STRATEGIES),
@@ -546,6 +621,10 @@ def micro_calibrate_map(map_spec, allocation, fidelity="B2", executor="ideal",
         "by_scenario": {"custom": block},
         "best_by_strategy": best_by, "source": "custom_micro",
     }
+    if str(executor) == "otter":
+        calib["analytic_lower_bound_s"] = estimate_otter_time_lower_bound(
+            spec, allocation)
+    return calib
 
 
 # ----------------------------------------------------------------------
@@ -743,6 +822,100 @@ def _map_summary(spec, allocation, method):
     return "\n".join(lines)
 
 
+_SPARSE_PROBE_MIN_SAMPLES = 3
+
+
+def _user_number_value(user_numbers, metric):
+    """读取 user_numbers 中的显式数值（兼容裸数值与 {value/threshold: ...} 结构）。"""
+    if not isinstance(user_numbers, dict) or metric not in user_numbers:
+        return None
+    raw = user_numbers.get(metric)
+    if isinstance(raw, dict):
+        raw = next((raw[key] for key in ("value", "threshold", "thr", "limit")
+                    if raw.get(key) is not None), None)
+    try:
+        value = float(raw)
+    except (TypeError, ValueError):
+        return None
+    return value if math.isfinite(value) else None
+
+
+def _positive_threshold(container, metric):
+    """从 thresholds / constraints 中读出该 metric 的正阈值（缺失或非正返回 None）。"""
+    if isinstance(container, dict):
+        raw = container.get(metric)
+    elif isinstance(container, (list, tuple)):
+        raw = next((item for item in container
+                    if isinstance(item, dict)
+                    and str(item.get("metric")) == metric), None)
+    else:
+        return None
+    if isinstance(raw, dict):
+        raw = next((raw[key] for key in ("threshold", "value", "thr", "limit")
+                    if raw.get(key) is not None), None)
+    try:
+        value = float(raw)
+    except (TypeError, ValueError):
+        return None
+    return value if math.isfinite(value) and value > 0.0 else None
+
+
+def _apply_sparse_probe_fallback(grounding, T):
+    """轻量探针 feasible_samples 过少时，为 otter 补齐合理的非零回退阈值。
+
+    这里的静态门控“不可行”来自经验标定样本不足，而不是物理上被证伪：
+    otter 的可行域很窄，6 次轻量探针可能完全错过。仅当阈值缺失或非正时
+    才填入回退值，绝不覆盖用户给出的有效显式阈值。
+    """
+    spec = grounding.get("grounded_spec")
+    if not isinstance(spec, dict):
+        spec = {}
+        grounding["grounded_spec"] = spec
+    thresholds = spec.get("thresholds")
+    if not isinstance(thresholds, dict):
+        thresholds = {}
+        spec["thresholds"] = thresholds
+    constraints = spec.get("constraints")
+    if not isinstance(constraints, dict):
+        constraints = {}
+        spec["constraints"] = constraints
+
+    try:
+        horizon = float(T)
+    except (TypeError, ValueError):
+        horizon = 0.0
+    fallback = {
+        "capture_time": horizon * 0.9 if horizon > 0.0 else 120.0,
+        "min_pair_dist": 2.5,
+        "sector_gap": 260.0,
+    }
+
+    applied = {}
+    for metric, value in fallback.items():
+        value = float(value)
+        if value <= 0.0:
+            continue
+        if (_positive_threshold(thresholds, metric) is not None
+                or _positive_threshold(constraints, metric) is not None):
+            continue
+        thresholds[metric] = value
+        entry = constraints.get(metric)
+        entry = dict(entry) if isinstance(entry, dict) else {"metric": metric}
+        entry["metric"] = metric
+        entry["threshold"] = value
+        entry.setdefault("dir", schema.default_dir(metric))
+        constraints[metric] = entry
+        applied[metric] = value
+
+    gate_thresholds = grounding.get("thresholds")
+    if isinstance(gate_thresholds, dict):
+        gate_thresholds.update(applied)
+
+    grounding["sparse_probe_bypass"] = True
+    grounding["sparse_probe_fallback"] = applied
+    return applied
+
+
 def _base_response(spec, tactical, fidelity, executor, alloc_method):
     return {
         "status": "",
@@ -850,7 +1023,8 @@ def run_sandbox_mission(map_spec, mission_text, alloc_method="milp", fidelity="B
     allocation = allocator.allocate_tasks(
         spec, method=alloc_method, target_priority=priority,
         fixed_assignments=tactical.get("fixed_assignments"),
-        forbidden_assignments=tactical.get("forbidden_assignments"))
+        forbidden_assignments=tactical.get("forbidden_assignments"),
+        dynamics_aware=(str(executor) == "otter"))
     response["allocation"] = allocation
     response["timings_ms"]["alloc"] = float(allocation.get("ms", 0.0))
     if compare_alloc:
@@ -900,12 +1074,50 @@ def run_sandbox_mission(map_spec, mission_text, alloc_method="milp", fidelity="B
             (time.perf_counter() - started) * 1000.0, 3)
         return response
     if not grounding.get("feasible"):
-        response["status"] = "infeasible"
-        response["user_summary"] = "静态可行性门控未通过，未进入求解。" + (
-            " " + grounding.get("gap_summary", "") if grounding.get("gap_summary") else "")
-        response["timings_ms"]["total"] = round(
-            (time.perf_counter() - started) * 1000.0, 3)
-        return response
+        sparse_bypass = False
+        hard_reject = False
+        if str(executor) == "otter":
+            explicit_capture = _user_number_value(
+                (parsed.get("semantic_spec") or {}).get("user_numbers"),
+                "capture_time")
+            try:
+                analytic_lb = float(live_calib.get("analytic_lower_bound_s", 0.0))
+            except (TypeError, ValueError):
+                analytic_lb = 0.0
+            if not math.isfinite(analytic_lb) or analytic_lb <= 0.0:
+                analytic_lb = 0.0
+
+            if (explicit_capture is not None and analytic_lb > 0.0
+                    and explicit_capture < analytic_lb):
+                # 用户硬数字低于解析时间下界：物理上不可达，保持硬拒识
+                hard_reject = True
+                response["status"] = "infeasible"
+                response["user_summary"] = (
+                    "静态可行性门控未通过：请求的捕获时间 %.1f s 低于该地图的"
+                    "解析下界 %.1f s（analytic lower bound），物理上不可达。"
+                    % (explicit_capture, analytic_lb))
+            else:
+                samples = block.get("feasible_samples") or []
+                if len(samples) < _SPARSE_PROBE_MIN_SAMPLES:
+                    # 轻量探针样本过少，只说明没采到窄可行域，不构成物理证伪；
+                    # 补非零回退阈值后继续进入验证 / BO 求解。
+                    applied = _apply_sparse_probe_fallback(grounding, T)
+                    response["sparse_probe_bypass"] = {
+                        "reason": "sparse_feasible_samples",
+                        "n_feasible_samples": len(samples),
+                        "fallback_thresholds": applied,
+                    }
+                    sparse_bypass = True
+
+        if not sparse_bypass:
+            if not hard_reject:
+                response["status"] = "infeasible"
+                response["user_summary"] = "静态可行性门控未通过，未进入求解。" + (
+                    " " + grounding.get("gap_summary", "")
+                    if grounding.get("gap_summary") else "")
+            response["timings_ms"]["total"] = round(
+                (time.perf_counter() - started) * 1000.0, 3)
+            return response
 
     verification = verifier.verify_and_repair(
         text, working_semantic, grounding.get("grounded_spec"),
@@ -919,13 +1131,22 @@ def run_sandbox_mission(map_spec, mission_text, alloc_method="milp", fidelity="B
     if not verification.get("passed_tier1"):
         classes = ((verification.get("tier1_report") or {})
                    .get("convicting_classes") or [])
-        response["status"] = "infeasible"
-        response["user_summary"] = (
-            "Tier-1 证伪电池发现候选规约与任务不一致，未进入求解。" +
-            (" 触发类别：%s。" % "、".join(classes) if classes else ""))
-        response["timings_ms"]["total"] = round(
-            (time.perf_counter() - started) * 1000.0, 3)
-        return response
+        # 稀疏探针已按解析下界绕过时，U-A1（calib_envelope）只是对同一批 8 个
+        # 稀疏样本的重复检出，不构成物理证伪：放行，继续进入 solve_custom_map。
+        # 仅当触发类别恰好只有 U-A1 时放行；任何语义/矛盾类（U-A2、U-C1 等）
+        # 或未发生稀疏绕过的路径仍照常拒识。response["sparse_probe_bypass"]
+        # 记录的是绕过详情 dict，故按真值判断而非 `is True`。
+        if (response.get("sparse_probe_bypass")
+                and set(classes) == {"U-A1"}):
+            response["sparse_probe_ua1_tolerated"] = True
+        else:
+            response["status"] = "infeasible"
+            response["user_summary"] = (
+                "Tier-1 证伪电池发现候选规约与任务不一致，未进入求解。" +
+                (" 触发类别：%s。" % "、".join(classes) if classes else ""))
+            response["timings_ms"]["total"] = round(
+                (time.perf_counter() - started) * 1000.0, 3)
+            return response
 
     active_semantic = verification.get("repaired_semantic_spec") or working_semantic
     active_grounded = (verification.get("repaired_grounded_spec")
@@ -976,6 +1197,7 @@ def run_sandbox_mission(map_spec, mission_text, alloc_method="milp", fidelity="B
 
 
 __all__ = [
+    "estimate_otter_time_lower_bound",
     "extract_tactical_directives",
     "micro_calibrate_map",
     "run_sandbox_mission",

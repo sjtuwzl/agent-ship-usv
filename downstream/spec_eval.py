@@ -473,7 +473,18 @@ def compile_score(grounded_spec, ref_scales=None):
             if gap <= 0.0:
                 continue
             w = weights.get(metric, 0.5)
-            score += w * (gap / scale_for(metric))
+            if metric == "collision_steps":
+                # 安全关键约束：default_no_collision 会把 collision_steps <= 0
+                # 加进约束，但该指标未必出现在 priority 中（此时 w=0.5）。
+                # 而 collision_steps 的尺度约为 200，4.5 步碰撞按原公式只增加
+                # 约 0.011 分，BO 会因此优先选择“有碰撞但捕获更快”的点。
+                # 因此只要 gap > 0，就用不低于最高优先级的权重，并额外叠加
+                # 1.0 的绝对惩罚，保证任何碰撞都严格劣于零碰撞点。
+                safety_w = max(w, max_w)
+                score += safety_w * (
+                    1.0 + gap / max(scale_for(metric), 1.0))
+            else:
+                score += w * (gap / scale_for(metric))
 
         # ---- 未捕获的显式不可行惩罚（与 capture_time 计到 T_SIM 叠加） ----
         if not captured:
