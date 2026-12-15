@@ -4,6 +4,7 @@
 import unittest
 
 from benchmarks import e4_dataset, t6_public_corpus
+from upstream import parser
 
 
 class TestT6PublicCorpus(unittest.TestCase):
@@ -52,6 +53,16 @@ class TestT6PublicCorpus(unittest.TestCase):
         t6_texts = {case["text"] for case in t6_public_corpus.get_t6_cases()}
         e4_texts = {case["text"] for case in e4_dataset.get_e4_cases()}
         self.assertEqual(t6_texts & e4_texts, set())
+
+    def test_fuel_volume_cue_unmeasurable_vs_qualitative_fuel_clear(self):
+        surf_volume = parser.extract_surface_assertions(
+            "整个围捕过程三艇合计耗油量不得超过三升，同时要把目标船堵住。")
+        self.assertTrue(surf_volume.get("unmeasurable_cues"))
+        self.assertIn("耗油量", surf_volume.get("unmeasurable_cues"))
+
+        surf_qualitative = parser.extract_surface_assertions(
+            "目标匀速直行，尽量省点油完成围捕。")
+        self.assertEqual(surf_qualitative.get("unmeasurable_cues"), [])
 
 
 if __name__ == "__main__":

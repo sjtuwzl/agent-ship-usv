@@ -43,7 +43,11 @@ _DIST_POST = ("以上", "以内", "之外", "左右", "开外")
 _ANGLE_EXCLUDE = ("温度", "气温", "水温", "湿度", "静音", "噪声", "分贝",
                   "声压", "横倾", "翻船", "垂荡", "水深", "浅滩", "雷达",
                   "隐蔽")
-_CUE_WORDS = ("分贝", "噪声", "静音", "横倾", "翻船", "水深", "浅滩", "雷达", "隐蔽", "垂荡")
+_CUE_WORDS = ("分贝", "噪声", "静音", "横倾", "翻船", "水深", "浅滩", "雷达", "隐蔽", "垂荡",
+              "耗油量", "油耗", "公升", "加仑")
+_FUEL_VOLUME_RE = re.compile(
+    rf"(?:耗油|油耗|燃油|柴油)[^，。；;]{{0,12}}{_NUM_RE}\s*(?:升|L(?![A-Za-z])|毫升|mL)",
+    re.IGNORECASE)
 
 
 def _cn_int(text):
@@ -172,6 +176,8 @@ def _extract_cues(text):
     for _, word in hits:
         if word not in cues:
             cues.append(word)
+    if _FUEL_VOLUME_RE.search(text) and "耗油量" not in cues:
+        cues.append("耗油量")
     return cues
 
 
@@ -392,7 +398,7 @@ def parse_mission(text, client=None, scenario=None, default_scenario="straight")
 
     status = _norm_status(raw.get("status"), semantic_spec)
     if status == "clear" and semantic_spec.get("unmeasurable") \
-            and not semantic_spec.get("constraints"):
+            and (surface.get("unmeasurable_cues") or not semantic_spec.get("constraints")):
         status = "unmeasurable"
     if status == "unmeasurable" and not semantic_spec.get("unmeasurable"):
         _merge_unmeasurable(

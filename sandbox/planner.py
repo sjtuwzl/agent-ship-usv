@@ -332,6 +332,15 @@ def _rule_parse(text, tactical=None):
     for metric, pattern, level in _SOFT_CUES:
         if re.search(pattern, text):
             add(metric, level)
+    # 明确防撞语义：强制落地 collision_steps 约束（阈值 0、方向 <=），
+    # 与 surface 独立通道及 hard_no_collision 对齐，避免 Tier-1 误报 U-A3。
+    if any(word in text for word in
+           ("防撞", "别撞", "不撞", "禁止碰撞", "严禁碰撞", "零碰撞")):
+        add("collision_steps", "high", 0.0)
+        for item in constraints:
+            if item.get("metric") == "collision_steps":
+                item["threshold"] = 0.0
+                item["dir"] = "<="
     # 默认优化捕获时间（低档，仅作软引导；用户显式数值/等级会覆盖）
     add("capture_time", "low")
 
@@ -718,9 +727,10 @@ def solve_custom_map(map_spec, allocation, grounded_spec, live_calib,
     groups = list((allocation or {}).get("groups") or [])
     target_ids = [str(g["target_id"]) for g in groups]
     hints = tactical.get("strategy_hints") or {}
-    by = (((live_calib or {}).get("by_scenario") or {}).get("custom") or {}) \
-        .get("by_strategy") or {}
+    custom_block = ((live_calib or {}).get("by_scenario") or {}).get("custom") or {}
+    by = custom_block.get("by_strategy") or {}
     best_by = (live_calib or {}).get("best_by_strategy") or {}
+    feasible_samples = custom_block.get("feasible_samples") or []
     ranked = _rank_strategy_names(by)
     score_fn = spec_eval.compile_score(grounded_spec or {})
     priority = tactical.get("target_priority") or None
@@ -732,6 +742,29 @@ def solve_custom_map(map_spec, allocation, grounded_spec, live_calib,
         st = strategies.get_strategy(name)
         params = (best_by.get(name) or {}).get("params")
         return st.clip(params) if isinstance(params, dict) else st.default()
+
+    def warm_init_points(name):
+        limit = max(0, min(2, int(bo_budget)))
+        points = []
+        if limit <= 0:
+            return points
+        best_params = (best_by.get(name) or {}).get("params")
+        if isinstance(best_params, dict) and best_params:
+            points.append(dict(best_params))
+        if len(points) < limit:
+            for sample in feasible_samples:
+                if not isinstance(sample, dict):
+                    continue
+                if sample.get("strategy") != name:
+                    continue
+                params = sample.get("params")
+                if not isinstance(params, dict) or not params:
+                    continue
+                if params in points:
+                    continue
+                points.append(dict(params))
+                break
+        return points[:limit]
 
     def evaluate(cfg):
         rec = sim_multi.rollout_map(
@@ -761,9 +794,10 @@ def solve_custom_map(map_spec, allocation, grounded_spec, live_calib,
         for idx, name in enumerate(names):
             st = strategies.get_strategy(name)
             rounds = max(0, int(bo_budget))
+            warm_pts = warm_init_points(name)
             searcher = solver_mod.BOSearcher(
                 st, budget=rounds, seed=int(seed) + 37 * (idx + 1),
-                n_init=min(4, max(1, rounds)),
+                n_init=min(4, max(1, rounds)), init_points=warm_pts,
                 constrained=(str(executor) == "otter"))
             warm = warm_params(name)
             for it in range(rounds):
@@ -798,9 +832,10 @@ def solve_custom_map(map_spec, allocation, grounded_spec, live_calib,
             names = [per_hint[tid]] if per_hint.get(tid) else ranked[:2]
             for idx, name in enumerate(names):
                 st = strategies.get_strategy(name)
+                warm_pts = warm_init_points(name)
                 searcher = solver_mod.BOSearcher(
                     st, budget=rounds, seed=int(seed) + 97 * (idx + 1),
-                    n_init=min(3, max(1, rounds)),
+                    n_init=min(3, max(1, rounds)), init_points=warm_pts,
                     constrained=(str(executor) == "otter"))
                 current = base[tid]
                 warm = (current["params"] if current.get("strategy") == name
