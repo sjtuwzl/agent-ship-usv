@@ -95,6 +95,33 @@ def _record_replays(resp, fidelity, executor, eval_seeds):
     return replays
 
 
+def _log_bo_debug(tag, summary):
+    """在服务端日志打印一行紧凑的 BO 健康度摘要（不影响 UI JSON 契约）。"""
+    if not isinstance(summary, dict):
+        return
+
+    def _val(key):
+        val = summary.get(key)
+        return "-" if val is None else str(val)
+
+    def _num(key):
+        val = summary.get(key)
+        if val is None:
+            return "-"
+        try:
+            return format(float(val), ".3f")
+        except (TypeError, ValueError):
+            return str(val)
+
+    print(
+        f"[{tag}] BO Debug: searcher={_val('searcher')} "
+        f"first_safe_eval={_val('first_safe_eval')} "
+        f"n_safe={_val('n_safe')} n_evals={_val('n_evals')} "
+        f"n_eic_steps={_val('n_eic_steps')} "
+        f"mean_p_safe={_num('mean_p_safe')} mean_ls={_num('mean_ls')}"
+    )
+
+
 def run_with_replay(text, fidelity="B2", executor="ideal", scenario=None,
                     bo_budget=12, eval_seeds=(0, 1, 2), solve=True):
     """运行完整主干，并为胜出策略录制逐帧 2D 闭环围捕轨迹。"""
@@ -3414,6 +3441,10 @@ def _serve_interactive(port=8765, open_browser=True, initial_payload=None):
                         mission, fidelity=fidelity, executor=executor,
                         scenario=scn, bo_budget=budget, eval_seeds=(0, 1, 2), solve=True,
                     )
+                    _log_bo_debug(
+                        "VisualDemo",
+                        ((payload.get("response") or {}).get("downstream") or {}
+                         ).get("bo_debug_summary"))
                     state["last_payload"] = payload
                     state["last_mode"] = "standard"
                     data = json.dumps(payload, ensure_ascii=False, default=str).encode("utf-8")
@@ -3561,6 +3592,9 @@ def _serve_interactive(port=8765, open_browser=True, initial_payload=None):
                         micro_calib_per_strat=5 if executor == "ideal" else (2 if executor == "otter" else 3),
                         solve=True,
                     )
+                    _log_bo_debug(
+                        "VisualSandbox",
+                        (res.get("downstream") or {}).get("bo_debug_summary"))
                     state["last_sandbox_payload"] = {
                         "mode": "sandbox",
                         "sandbox_result": res,

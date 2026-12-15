@@ -913,6 +913,9 @@ def _run_calib_llambo_iter(case_text, semantic_spec, scenario, grounded_spec,
         history_rows = []
         warm_observations = []
         best_score = float("inf")
+        n_stage1_safe = 0
+        switched_strategy = False
+        original_strategy = str(strategy)
 
         # Stage 1: evaluate the LLM-chosen warm-start points on both seeds.
         stage1_points = _fill_random_points(
@@ -925,6 +928,8 @@ def _run_calib_llambo_iter(case_text, semantic_spec, scenario, grounded_spec,
                     scenario, params, strategy, fidelity, _EVAL_SEEDS,
                     grounded_spec, score_fn, best_score=best_score)
                 candidates.append(candidate)
+                if solver._metrics_safe(candidate.get("metrics") or {}):
+                    n_stage1_safe += 1
                 history_rows.append({
                     "params": dict(params),
                     "metrics": dict(candidate.get("metrics") or {}),
@@ -938,8 +943,59 @@ def _run_calib_llambo_iter(case_text, semantic_spec, scenario, grounded_spec,
                     best_score, float(candidate.get("score", 1e12)))
             sim_s += time.perf_counter() - sim_started
 
+        # Escape a stuck strategy: when Batch 1 found zero safe points,
+        # switch Batch 2 + Batch 3 to the calibration-priority runner-up.
+        if k1 > 0 and n_stage1_safe == 0:
+            try:
+                ordered = api._strategy_priority(
+                    static_rep or {}, list(strategies.STRATEGY_NAMES))
+            except Exception:
+                ordered = []
+            fallback_strategy = None
+            if len(ordered) >= 2 and str(ordered[1]) != str(strategy):
+                fallback_strategy = str(ordered[1])
+            if fallback_strategy:
+                try:
+                    st = strategies.get_strategy(fallback_strategy)
+                except Exception:
+                    st = None
+                if st is not None:
+                    strategy = fallback_strategy
+                    switched_strategy = True
+                    # Points/observations of the old strategy live in a
+                    # different parameter space and can no longer be reused.
+                    history_rows = []
+                    warm_observations = []
+                    best_score = float("inf")
+
         # Stage 2: diagnose the exact violations and refine the candidates.
         if k2 > 0:
+            anchor_points = []
+            if switched_strategy:
+                try:
+                    anchors = llambo_warmstart.retrieve_calib_anchors(
+                        calib,
+                        scenario,
+                        strategy,
+                        score_fn=score_fn,
+                        grounded_spec=grounded_spec,
+                        top_k=min(2, k2),
+                    )
+                except Exception:
+                    anchors = []
+                for anchor in anchors or []:
+                    if len(anchor_points) >= min(2, k2):
+                        break
+                    if not isinstance(anchor, dict):
+                        continue
+                    raw_params = anchor.get("params")
+                    if not isinstance(raw_params, dict) or not raw_params:
+                        continue
+                    try:
+                        anchor_points.append(st.clip(raw_params))
+                    except Exception:
+                        continue
+
             llm_started = time.perf_counter()
             try:
                 refined = llambo_warmstart.refine_from_feedback(
@@ -958,8 +1014,15 @@ def _run_calib_llambo_iter(case_text, semantic_spec, scenario, grounded_spec,
                 refined = {"init_points": []}
             llm_s += time.perf_counter() - llm_started
 
+            if switched_strategy:
+                raw_stage2_points = list(anchor_points)
+                refined_points = refined.get("init_points")
+                if isinstance(refined_points, (list, tuple)):
+                    raw_stage2_points.extend(refined_points)
+            else:
+                raw_stage2_points = refined.get("init_points")
             stage2_points = _fill_random_points(
-                strategy, refined.get("init_points"), k2,
+                strategy, raw_stage2_points, k2,
                 int(search_seed) + 1)
             if stage2_points:
                 sim_started = time.perf_counter()
@@ -1018,20 +1081,29 @@ def _run_calib_llambo_iter(case_text, semantic_spec, scenario, grounded_spec,
 
         if candidates:
             best = _best_candidate(candidates)
+            final_strategy = str(best.get("strategy") or strategy)
             final = _verify_candidate(
-                scenario, best.get("params") or {}, strategy, fidelity,
+                scenario, best.get("params") or {}, final_strategy, fidelity,
                 _EVAL_SEEDS, grounded_spec, score_fn)
         else:
+            final_strategy = strategy
             final = _verify_candidate(
                 scenario, st.default(), strategy, fidelity,
                 _EVAL_SEEDS, grounded_spec, score_fn)
 
         total_search_evals = int(k1 + k2 + k3)
         record = _arm_record(
-            final, strategy, total_search_evals, started,
+            final, final_strategy, total_search_evals, started,
             llm_s=llm_s, sim_s=sim_s)
         record["total_search_evals"] = total_search_evals
-        return _with_bo_trace(record, traces)
+        record = _with_bo_trace(record, traces)
+        record["switched_strategy"] = bool(switched_strategy)
+        if switched_strategy:
+            record["switched_from"] = original_strategy
+            record["switched_to"] = str(strategy)
+            if isinstance(record.get("bo_trace_summary"), dict):
+                record["bo_trace_summary"]["switched_strategy"] = True
+        return record
     except Exception as exc:
         return _error_record(
             "Calib-LLAMBO-Iter failed: %s" % exc,
@@ -1364,6 +1436,30 @@ def _mean_numeric(records, key):
     return round(sum(values) / float(len(values)), 4)
 
 
+def _median_numeric(records, key):
+    values = []
+    for record in records:
+        value = record.get(key)
+        if value is None:
+            continue
+        try:
+            value = float(value)
+        except (TypeError, ValueError):
+            continue
+        if math.isfinite(value):
+            values.append(value)
+    if not values:
+        return None
+    values.sort()
+    n = len(values)
+    mid = n // 2
+    if n % 2 == 1:
+        median = values[mid]
+    else:
+        median = (values[mid - 1] + values[mid]) / 2.0
+    return round(median, 4)
+
+
 def _mean_trace_field(records, field):
     """Mean of one numeric ``bo_trace_summary`` field across arm records."""
     values = []
@@ -1439,6 +1535,7 @@ def _summarize_rows(rows, budget, arms=None):
             "n_zero_collision": int(zero_collision),
             "n_errors": sum(1 for r in records if r.get("error")),
             "mean_best_score": _mean_numeric(records, "best_score"),
+            "median_score": _median_numeric(records, "best_score"),
             "mean_capture_time": _mean_numeric(records, "capture_time"),
             "mean_min_pair_dist": _mean_numeric(records, "min_pair_dist"),
             "mean_sector_gap": _mean_numeric(records, "sector_gap"),
@@ -1468,17 +1565,18 @@ def _fmt_value(value, spec):
 def _print_fidelity_table(fidelity, mode, budget, rows, summary, arms=None):
     selected_arms = _resolve_arms(arms)
     print("")
-    print("=" * 142)
+    print("=" * 154)
     print(
         "Stage 3 | OTTER | fidelity={} | mode={} | budget={} | cases={}".format(
             fidelity, mode, budget, len(rows)))
-    print("=" * 142)
+    print("=" * 154)
     print(
-        "{:<15} {:>7} {:>8} {:>8} {:>7} {:>7} {:>10} {:>10} {:>8} "
+        "{:<15} {:>7} {:>8} {:>8} {:>7} {:>7} {:>10} {:>10} {:>10} {:>8} "
         "{:>8} {:>8} {:>8} {:>8} {:>8}".format(
             "Arm", "Pass", "Rate", "Relax%", "Cap%", "Col0%", "SearchEv",
-            "Score", "CapT", "PairD", "Gap", "Coll", "LLM(s)", "Sim(s)"))
-    print("-" * 142)
+            "Score", "MedScore", "CapT", "PairD", "Gap", "Coll", "LLM(s)",
+            "Sim(s)"))
+    print("-" * 154)
     for arm in selected_arms:
         item = summary.get(arm) or {}
         n = int(item.get("n_cases", 0) or 0)
@@ -1488,7 +1586,7 @@ def _print_fidelity_table(fidelity, mode, budget, rows, summary, arms=None):
         capture_rate = item.get("capture_rate_pct")
         zero_collision_rate = item.get("zero_collision_rate_pct")
         print(
-            "{:<15} {:>7} {:>8} {:>8} {:>7} {:>7} {:>10} {:>10} {:>8} "
+            "{:<15} {:>7} {:>8} {:>8} {:>7} {:>7} {:>10} {:>10} {:>10} {:>8} "
             "{:>8} {:>8} {:>8} {:>8} {:>8}".format(
                 ARM_LABELS[arm],
                 "%d/%d" % (passed, n),
@@ -1501,6 +1599,7 @@ def _print_fidelity_table(fidelity, mode, budget, rows, summary, arms=None):
                 if zero_collision_rate is not None else "n/a",
                 _fmt_value(item.get("mean_search_evals"), ".1f"),
                 _fmt_value(item.get("mean_best_score"), ".4f"),
+                _fmt_value(item.get("median_score"), ".4f"),
                 _fmt_value(item.get("mean_capture_time"), ".2f"),
                 _fmt_value(item.get("mean_min_pair_dist"), ".2f"),
                 _fmt_value(item.get("mean_sector_gap"), ".1f"),
@@ -1567,6 +1666,7 @@ _MULTI_SEED_STAT_KEYS = (
     "capture_rate_pct",
     "zero_collision_rate_pct",
     "mean_best_score",
+    "median_score",
 )
 
 
@@ -1641,28 +1741,29 @@ def _print_multi_seed_table(fidelity, mode, budget, seeds, n_cases,
     selected_arms = _resolve_arms(arms)
     seed_text = ",".join(str(int(seed)) for seed in seeds)
     print("")
-    print("=" * 118)
+    print("=" * 142)
     print(
         "Stage 3 | OTTER | multi-seed | fidelity={} | mode={} | budget={} | "
         "cases={} | seeds={}".format(
             fidelity, mode, budget, n_cases, seed_text))
-    print("=" * 118)
+    print("=" * 142)
     print(
-        "{:<15} {:>18} {:>18} {:>18} {:>18} {:>24}".format(
-            "Arm", "Pass%", "Relax%", "Cap%", "Col0%", "Score"))
-    print("-" * 118)
+        "{:<15} {:>18} {:>18} {:>18} {:>18} {:>24} {:>24}".format(
+            "Arm", "Pass%", "Relax%", "Cap%", "Col0%", "Score", "MedScore"))
+    print("-" * 142)
     for arm in selected_arms:
         item = multi_summary.get(arm) or {}
         print(
-            "{:<15} {:>18} {:>18} {:>18} {:>18} {:>24}".format(
+            "{:<15} {:>18} {:>18} {:>18} {:>18} {:>24} {:>24}".format(
                 ARM_LABELS[arm],
                 _fmt_mean_std(item.get("pass_rate_pct"), ".1f", "%"),
                 _fmt_mean_std(item.get("relaxed_pass_rate_pct"), ".1f", "%"),
                 _fmt_mean_std(item.get("capture_rate_pct"), ".1f", "%"),
                 _fmt_mean_std(item.get("zero_collision_rate_pct"), ".1f", "%"),
                 _fmt_mean_std(item.get("mean_best_score"), ".4f"),
+                _fmt_mean_std(item.get("median_score"), ".4f"),
             ))
-    print("-" * 118)
+    print("-" * 142)
     print("mean ± std across {} search seeds".format(len(seeds)))
 
 

@@ -201,6 +201,55 @@ def _empty_result(grounded_spec, needs_user=True, attribution=None,
         "attribution": attribution,
         "relax_history": list(relax_history or []),
         "total_evals": int(total_evals),
+        "bo_debug_summary": None,
+    }
+
+
+def _summarize_bo_history(history, searcher_name):
+    """从 optimize_strategy 的 history 汇总紧凑 BO 健康度指标。"""
+    entries = [h for h in (history or []) if isinstance(h, dict)]
+    if not entries:
+        return None
+    n_safe = 0
+    first_safe_eval = None
+    n_eic_steps = 0
+    p_safe_vals = []
+    ls_vals = []
+    for idx, item in enumerate(entries):
+        metrics = item.get("metrics") if isinstance(item.get("metrics"), dict) else {}
+        is_safe = (bool(metrics.get("captured", False)) and
+                   _safe_float(metrics.get("collision_steps", 0.0)) <= 0.0)
+        if is_safe:
+            n_safe += 1
+            if first_safe_eval is None:
+                first_safe_eval = idx + 1
+        dbg = item.get("bo_debug") if isinstance(item.get("bo_debug"), dict) else {}
+        if str(dbg.get("phase", "")) == "gp_eic":
+            n_eic_steps += 1
+        if dbg.get("p_safe") is not None:
+            try:
+                ps = float(dbg.get("p_safe"))
+                if math.isfinite(ps):
+                    p_safe_vals.append(ps)
+            except (TypeError, ValueError):
+                pass
+        if dbg.get("ls_mean") is not None:
+            try:
+                lsv = float(dbg.get("ls_mean"))
+                if math.isfinite(lsv):
+                    ls_vals.append(lsv)
+            except (TypeError, ValueError):
+                pass
+    return {
+        "searcher": str(searcher_name),
+        "n_evals": int(len(entries)),
+        "n_safe": int(n_safe),
+        "first_safe_eval": first_safe_eval,
+        "n_eic_steps": int(n_eic_steps),
+        "mean_p_safe": (float(sum(p_safe_vals) / len(p_safe_vals))
+                        if p_safe_vals else None),
+        "mean_ls": (float(sum(ls_vals) / len(ls_vals))
+                    if ls_vals else None),
     }
 
 
@@ -211,7 +260,8 @@ def solve_and_verify(spec, scenario, calib, fidelity="B2", executor="ideal",
                      strategies_to_try=None, bo_budget=25, eval_seeds=(0, 1, 2),
                      search_seed=0, ctrl_params=None, auto_attribute=True,
                      max_relax_rounds=0, strict_safety=False,
-                     retry_on_search_failure=False, init_points_map=None):
+                     retry_on_search_failure=False, init_points_map=None,
+                     searcher=None):
     """端到端运行下游 A：规约落地 -> 静态门控 -> 策略枚举/BO 求解 -> 多种子验证 -> 归因（可选自动放松）。
 
     参数：
@@ -246,6 +296,10 @@ def solve_and_verify(spec, scenario, calib, fidelity="B2", executor="ideal",
     """
     if not isinstance(spec, dict):
         return _empty_result({}, needs_user=True)
+
+    raw_searcher = str(searcher).strip().lower() if searcher is not None else ""
+    active_searcher = raw_searcher or (
+        "cbo" if str(executor) == "otter" else "bo")
 
     chosen = list(strategies_to_try) if strategies_to_try \
         else list(strategies.list_strategies())
@@ -325,7 +379,8 @@ def solve_and_verify(spec, scenario, calib, fidelity="B2", executor="ideal",
             try:
                 res = solver.optimize_strategy(
                     name, scenario, sfn,
-                    fidelity=fidelity, executor=executor, searcher="bo",
+                    fidelity=fidelity, executor=executor,
+                    searcher=active_searcher,
                     budget=use_budget, search_seed=search_seed,
                     eval_seeds=(int(search_seed),),
                     ctrl_params=ctrl_params,
@@ -335,6 +390,8 @@ def solve_and_verify(spec, scenario, calib, fidelity="B2", executor="ideal",
                 continue
 
             total_evals += int(res.get("n_evals", 0) or 0)
+            bo_summary = _summarize_bo_history(
+                res.get("history"), active_searcher)
             params = res.get("best_params") or {}
             try:
                 metrics, rows = _aggregate(
@@ -359,6 +416,7 @@ def solve_and_verify(spec, scenario, calib, fidelity="B2", executor="ideal",
                 "passed": bool(ok),
                 "worst_ok": bool(worst_ok),
                 "score": float(score),
+                "bo_debug_summary": bo_summary,
             }
             if best_local is None or _rank(candidate) < _rank(best_local):
                 best_local = candidate
@@ -429,11 +487,14 @@ def solve_and_verify(spec, scenario, calib, fidelity="B2", executor="ideal",
             try:
                 res_b = solver.optimize_strategy(
                     hint_strat, scenario, sfn,
-                    fidelity=fidelity, executor=executor, searcher="bo",
+                    fidelity=fidelity, executor=executor,
+                    searcher=active_searcher,
                     budget=boost_budget, search_seed=int(search_seed) + 7,
                     eval_seeds=seeds, ctrl_params=ctrl_params,
                     racing=True)
                 total_evals += int(res_b.get("n_evals", 0) or 0)
+                bo_summary_b = _summarize_bo_history(
+                    res_b.get("history"), active_searcher)
                 params_b = res_b.get("best_params") or {}
                 metrics_b, rows_b = _aggregate(
                     scenario, seeds, params_b, hint_strat,
@@ -453,6 +514,7 @@ def solve_and_verify(spec, scenario, calib, fidelity="B2", executor="ideal",
                     "passed": bool(ok_b),
                     "worst_ok": bool(worst_ok_b),
                     "score": _safe_score(sfn, metrics_b),
+                    "bo_debug_summary": bo_summary_b,
                 }
                 if ok_b or current_best is None or _rank(cand_b) < _rank(current_best):
                     current_best = cand_b
@@ -473,11 +535,13 @@ def solve_and_verify(spec, scenario, calib, fidelity="B2", executor="ideal",
                         res_c = solver.optimize_strategy(
                             alt_strat, scenario, sfn,
                             fidelity=fidelity, executor=executor,
-                            searcher="bo", budget=alt_budget,
+                            searcher=active_searcher, budget=alt_budget,
                             search_seed=int(search_seed) + 13,
                             eval_seeds=seeds, ctrl_params=ctrl_params,
                             racing=True)
                         total_evals += int(res_c.get("n_evals", 0) or 0)
+                        bo_summary_c = _summarize_bo_history(
+                            res_c.get("history"), active_searcher)
                         params_c = res_c.get("best_params") or {}
                         metrics_c, rows_c = _aggregate(
                             scenario, seeds, params_c, alt_strat,
@@ -497,6 +561,7 @@ def solve_and_verify(spec, scenario, calib, fidelity="B2", executor="ideal",
                             "passed": bool(ok_c),
                             "worst_ok": bool(worst_ok_c),
                             "score": _safe_score(sfn, metrics_c),
+                            "bo_debug_summary": bo_summary_c,
                         }
                         if ok_c or current_best is None or \
                                 _rank(cand_c) < _rank(current_best):
@@ -581,4 +646,6 @@ def solve_and_verify(spec, scenario, calib, fidelity="B2", executor="ideal",
         "attribution": attribution,
         "relax_history": relax_history,
         "total_evals": int(total_evals),
+        "bo_debug_summary": (best.get("bo_debug_summary")
+                             if best is not None else None),
     }

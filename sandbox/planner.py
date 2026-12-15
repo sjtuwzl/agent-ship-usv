@@ -664,6 +664,51 @@ def _metrics_from_rollout(rec):
     return metrics
 
 
+def _summarize_bo_trace(trace, searcher_name):
+    """从沙盘 BO 轨迹汇总紧凑的 BO 健康度摘要。"""
+    entries = [t for t in (trace or []) if isinstance(t, dict)]
+    if not entries:
+        return None
+    n_safe = 0
+    first_safe_eval = None
+    n_eic_steps = 0
+    p_safe_vals = []
+    ls_vals = []
+    for idx, item in enumerate(entries):
+        if bool(item.get("is_safe")):
+            n_safe += 1
+            if first_safe_eval is None:
+                first_safe_eval = idx + 1
+        dbg = item.get("bo_debug") if isinstance(item.get("bo_debug"), dict) else {}
+        if str(dbg.get("phase", "")) == "gp_eic":
+            n_eic_steps += 1
+        if dbg.get("p_safe") is not None:
+            try:
+                ps = float(dbg.get("p_safe"))
+                if math.isfinite(ps):
+                    p_safe_vals.append(ps)
+            except (TypeError, ValueError):
+                pass
+        if dbg.get("ls_mean") is not None:
+            try:
+                lsv = float(dbg.get("ls_mean"))
+                if math.isfinite(lsv):
+                    ls_vals.append(lsv)
+            except (TypeError, ValueError):
+                pass
+    return {
+        "searcher": str(searcher_name),
+        "n_evals": int(len(entries)),
+        "n_safe": int(n_safe),
+        "first_safe_eval": first_safe_eval,
+        "n_eic_steps": int(n_eic_steps),
+        "mean_p_safe": (float(sum(p_safe_vals) / len(p_safe_vals))
+                        if p_safe_vals else None),
+        "mean_ls": (float(sum(ls_vals) / len(ls_vals))
+                    if ls_vals else None),
+    }
+
+
 def solve_custom_map(map_spec, allocation, grounded_spec, live_calib,
                      tactical=None, fidelity="B2", executor="ideal",
                      bo_budget=10, T=150.0, seed=0, alloc_method="milp"):
@@ -680,6 +725,8 @@ def solve_custom_map(map_spec, allocation, grounded_spec, live_calib,
     score_fn = spec_eval.compile_score(grounded_spec or {})
     priority = tactical.get("target_priority") or None
     state = {"evals": 0, "best": {"score": float("inf"), "metrics": {}, "cfg": None}}
+    bo_trace = []
+    searcher_name = "cbo" if str(executor) == "otter" else "bo"
 
     def warm_params(name):
         st = strategies.get_strategy(name)
@@ -695,10 +742,11 @@ def solve_custom_map(map_spec, allocation, grounded_spec, live_calib,
         return _safe_score(score_fn, metrics), metrics, rec
 
     def consider(cfg):
-        score, metrics, _rec = evaluate(cfg)
+        score, metrics, rec = evaluate(cfg)
         if score < state["best"]["score"]:
             state["best"] = {"score": float(score), "metrics": metrics,
                              "cfg": copy.deepcopy(cfg)}
+        state["last_rec"] = rec
         return score
 
     per_hint = {tid: hints[tid] for tid in target_ids if hints.get(tid)}
@@ -715,12 +763,24 @@ def solve_custom_map(map_spec, allocation, grounded_spec, live_calib,
             rounds = max(0, int(bo_budget))
             searcher = solver_mod.BOSearcher(
                 st, budget=rounds, seed=int(seed) + 37 * (idx + 1),
-                n_init=min(4, max(1, rounds)))
+                n_init=min(4, max(1, rounds)),
+                constrained=(str(executor) == "otter"))
             warm = warm_params(name)
             for it in range(rounds):
                 params = warm if it == 0 else st.clip(searcher.ask())
+                bo_debug = dict(getattr(searcher, "last_debug", {}) or {})
                 score = consider({"strategy": name, "params": params})
-                searcher.tell(params, score)
+                rec = state.get("last_rec") or {}
+                is_safe = (bool(rec.get("captured")) and
+                           float(rec.get("collision_steps", 0.0)) <= 0.0)
+                searcher.tell(params, score, is_safe=is_safe)
+                bo_trace.append({
+                    "strategy": str(name),
+                    "iteration": int(it),
+                    "score": float(score),
+                    "is_safe": bool(is_safe),
+                    "bo_debug": bo_debug,
+                })
 
     if shared:
         names = [global_hint] if global_hint else (
@@ -740,16 +800,29 @@ def solve_custom_map(map_spec, allocation, grounded_spec, live_calib,
                 st = strategies.get_strategy(name)
                 searcher = solver_mod.BOSearcher(
                     st, budget=rounds, seed=int(seed) + 97 * (idx + 1),
-                    n_init=min(3, max(1, rounds)))
+                    n_init=min(3, max(1, rounds)),
+                    constrained=(str(executor) == "otter"))
                 current = base[tid]
                 warm = (current["params"] if current.get("strategy") == name
                         else warm_params(name))
                 for it in range(rounds):
                     params = warm if it == 0 else st.clip(searcher.ask())
+                    bo_debug = dict(getattr(searcher, "last_debug", {}) or {})
                     cfg = copy.deepcopy(base)
                     cfg[tid] = {"strategy": name, "params": params}
                     score = consider(cfg)
-                    searcher.tell(params, score)
+                    rec = state.get("last_rec") or {}
+                    is_safe = (bool(rec.get("captured")) and
+                               float(rec.get("collision_steps", 0.0)) <= 0.0)
+                    searcher.tell(params, score, is_safe=is_safe)
+                    bo_trace.append({
+                        "target_id": str(tid),
+                        "strategy": str(name),
+                        "iteration": int(it),
+                        "score": float(score),
+                        "is_safe": bool(is_safe),
+                        "bo_debug": bo_debug,
+                    })
                 base = copy.deepcopy(state["best"]["cfg"] or base)
 
     final_cfg = state["best"]["cfg"] or {
@@ -797,6 +870,8 @@ def solve_custom_map(map_spec, allocation, grounded_spec, live_calib,
         "violations": violations,
         "total_evals": int(state["evals"]),
         "best_score": float(state["best"]["score"]),
+        "bo_debug_summary": _summarize_bo_trace(bo_trace, searcher_name),
+        "bo_trace": bo_trace,
         "replay": replay,
     }
 
@@ -1098,13 +1173,23 @@ def run_sandbox_mission(map_spec, mission_text, alloc_method="milp", fidelity="B
                     % (explicit_capture, analytic_lb))
             else:
                 samples = block.get("feasible_samples") or []
-                if len(samples) < _SPARSE_PROBE_MIN_SAMPLES:
-                    # 轻量探针样本过少，只说明没采到窄可行域，不构成物理证伪；
-                    # 补非零回退阈值后继续进入验证 / BO 求解。
+                static_report = grounding.get("static_report") or {}
+                n_samples = int(block.get("n_samples", 0) or 0)
+                joint_hits = int(static_report.get("joint_hits", 0) or 0)
+                low_sample_zero_hits = (n_samples <= 12 and joint_hits == 0)
+                if (len(samples) < _SPARSE_PROBE_MIN_SAMPLES or
+                        low_sample_zero_hits):
+                    # 轻量探针样本过少（或小样本探针 0 联合命中），只说明没采到
+                    # 窄可行域，不构成物理证伪；补非零回退阈值后继续进入验证 /
+                    # BO 求解。
                     applied = _apply_sparse_probe_fallback(grounding, T)
                     response["sparse_probe_bypass"] = {
-                        "reason": "sparse_feasible_samples",
+                        "reason": ("sparse_feasible_samples"
+                                   if len(samples) < _SPARSE_PROBE_MIN_SAMPLES
+                                   else "low_sample_zero_joint_hits"),
                         "n_feasible_samples": len(samples),
+                        "n_samples": n_samples,
+                        "joint_hits": joint_hits,
                         "fallback_thresholds": applied,
                     }
                     sparse_bypass = True

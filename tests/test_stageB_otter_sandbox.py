@@ -218,5 +218,93 @@ class TestStage3WarmBoArm(unittest.TestCase):
             getattr(run_stage3_otter, "_run_calib_warm_bo", None)))
 
 
+class TestStage3DebugSummaryAndMedian(unittest.TestCase):
+    def test_solve_and_verify_returns_bo_debug_summary_dict(self):
+        from unittest import mock
+
+        from downstream import api, spec_eval, strategies
+
+        grounded = spec_eval.make_grounded_spec({
+            "capture_time": 120.0,
+            "min_pair_dist": 2.0,
+        })
+        metrics = {
+            "captured": True,
+            "capture_time": 10.0,
+            "min_pair_dist": 5.0,
+            "sector_gap": 30.0,
+            "path_length": 40.0,
+            "collision_steps": 0.0,
+            "turn_time": 1.0,
+            "thrust_peak": 5.0,
+            "min_target_dist": 5.0,
+            "target_collision_steps": 0.0,
+            "sectors_max": 0.0,
+            "mean_dist_end": 0.0,
+            "decisions": 0.0,
+        }
+        fake_result = {
+            "strategy": "intercept",
+            "n_evals": 2,
+            "best_params": strategies.get_strategy("intercept").default(),
+            "best_metrics": dict(metrics),
+            "history": [{
+                "iteration": 0,
+                "score": 0.1,
+                "metrics": dict(metrics),
+                "bo_debug": {
+                    "phase": "lhs",
+                    "p_safe": 1.0,
+                    "ls_mean": 0.1,
+                },
+            }],
+        }
+        with mock.patch.object(
+                api.solver, "optimize_strategy", return_value=fake_result), \
+                mock.patch.object(
+                    api, "_aggregate",
+                    return_value=(dict(metrics), [dict(metrics)])):
+            out = api.solve_and_verify(
+                grounded, "straight", {},
+                fidelity="B2", executor="ideal",
+                strategies_to_try=["intercept"], bo_budget=4,
+                eval_seeds=(0,), auto_attribute=False)
+        self.assertTrue(out.get("passed"))
+        self.assertIn("bo_debug_summary", out)
+        self.assertIsInstance(out["bo_debug_summary"], dict)
+
+    def test_summarize_rows_computes_median_score(self):
+        from benchmarks import run_stage3_otter
+
+        rows = [
+            {"id": "c1", "arms": {"random_all": {
+                "passed": True, "captured": True,
+                "collision_steps": 0.0, "best_score": 1.0,
+                "n_search_evals": 4}}},
+            {"id": "c2", "arms": {"random_all": {
+                "passed": True, "captured": True,
+                "collision_steps": 0.0, "best_score": 1000.0,
+                "n_search_evals": 4}}},
+            {"id": "c3", "arms": {"random_all": {
+                "passed": True, "captured": True,
+                "collision_steps": 0.0, "best_score": 3.0,
+                "n_search_evals": 4}}},
+            {"id": "c4", "arms": {"random_all": {
+                "passed": False, "captured": False,
+                "collision_steps": 1.0, "best_score": None,
+                "n_search_evals": 4}}},
+        ]
+        summary = run_stage3_otter._summarize_rows(
+            rows, budget=4, arms=["random_all"])
+        item = summary["random_all"]
+        self.assertIn("median_score", item)
+        self.assertAlmostEqual(item["median_score"], 3.0, places=6)
+        multi = run_stage3_otter._summarize_across_seeds(
+            {0: summary}, [0], arms=["random_all"])
+        self.assertIn("median_score", multi["random_all"])
+        self.assertAlmostEqual(
+            multi["random_all"]["median_score"]["mean"], 3.0, places=6)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -965,8 +965,8 @@ def rollout_map(
     obstacle_margin = 1.2 if executor != "ideal" else 0.0
     if executor == "otter":
         # 6-DOF 侧滑会额外占用横向净空：放大安全裕度。
-        target_margin = 1.8
-        obstacle_margin = 1.6
+        target_margin = 2.0
+        obstacle_margin = 2.4
 
     def _lookup_angle(tid, uid, ids):
         d = slot_angles_by_target.get(tid) or {}
