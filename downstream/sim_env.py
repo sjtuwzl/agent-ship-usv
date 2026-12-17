@@ -241,6 +241,7 @@ def rollout(scenario, seed, params, strategy="sector_lock",
         "min_tg": 1.0e9,
         "collision_steps": 0,
         "target_collision_steps": 0,
+        "pair_hit_steps": 0,
         "pre": None,
     }
     if executor == "ideal":
@@ -252,12 +253,25 @@ def rollout(scenario, seed, params, strategy="sector_lock",
                 stats["minsep"] = dmin
             if dmin_tg < stats["min_tg"]:
                 stats["min_tg"] = dmin_tg
+            if pair_hit:
+                stats["pair_hit_steps"] += 1
             if tg_hit:
                 stats["target_collision_steps"] += 1
             if pair_hit or tg_hit:
                 stats["collision_steps"] += 1
             resolve_fn()
         env._resolve_overlaps = _resolve_with_stats
+
+    # ---- 轻量级轨迹诊断统计 ----
+    first_collision_t = -1.0
+    first_collision_speed = 0.0
+    first_collision_sideslip_deg = 0.0
+    saw_usv_usv_col = False
+    saw_usv_target_col = False
+    min_dist_t = 0.0
+    min_dist_speed = 0.0
+    min_dist_sideslip_deg = 0.0
+    last_slip_deg = {u.uid: 0.0 for u in env.usvs}
 
     path_length = 0.0
     minsep = 1.0e9
@@ -335,6 +349,7 @@ def rollout(scenario, seed, params, strategy="sector_lock",
 
             if executor == "otter":
                 x, y, hd, spd, _slip = ex.step(psi_ref, sr_ref, dt)
+                last_slip_deg[u.uid] = abs(float(_slip))
                 u.x = float(x)
                 u.y = float(y)
                 u.heading = controller.wrap_pi(float(hd))
@@ -420,6 +435,9 @@ def rollout(scenario, seed, params, strategy="sector_lock",
                         if tg_hit:
                             saved_cmds.append((u, orig_sr, orig_hd))
                             u.apply_command(sr_tg, hd_tg)
+                prev_col_steps = stats["collision_steps"]
+                prev_tcol_steps = stats["target_collision_steps"]
+                prev_pair_steps = stats["pair_hit_steps"]
                 env.step(None)
                 if saved_cmds:
                     for u, orig_sr, orig_hd in saved_cmds:
@@ -429,8 +447,28 @@ def rollout(scenario, seed, params, strategy="sector_lock",
                     [(u.x, u.y) for u in env.usvs]
                 if stats["minsep"] < minsep:
                     minsep = stats["minsep"]
+                    min_dist_t = float(env.t)
+                    min_dist_speed = float(
+                        sum(u.v for u in env.usvs) / max(1, len(env.usvs)))
+                    min_dist_sideslip_deg = float(
+                        max(last_slip_deg.values())) if last_slip_deg else 0.0
                 if stats["min_tg"] < min_tg_dist:
                     min_tg_dist = stats["min_tg"]
+                col_inc = stats["collision_steps"] - prev_col_steps
+                tcol_inc = (stats["target_collision_steps"]
+                            - prev_tcol_steps)
+                pair_inc = stats["pair_hit_steps"] - prev_pair_steps
+                if pair_inc > 0:
+                    saw_usv_usv_col = True
+                if tcol_inc > 0:
+                    saw_usv_target_col = True
+                if (col_inc > 0 or pair_inc > 0 or tcol_inc > 0) \
+                        and first_collision_t < 0.0:
+                    first_collision_t = float(env.t)
+                    first_collision_speed = float(
+                        sum(u.v for u in env.usvs) / max(1, len(env.usvs)))
+                    first_collision_sideslip_deg = float(
+                        max(last_slip_deg.values())) if last_slip_deg else 0.0
                 collision_steps = stats["collision_steps"]
                 target_collision_steps = stats["target_collision_steps"]
             else:
@@ -442,12 +480,27 @@ def rollout(scenario, seed, params, strategy="sector_lock",
                 dmin_tg, tg_hit = _target_stats(env.usvs, env.target)
                 if dmin < minsep:
                     minsep = dmin
+                    min_dist_t = float(env.t)
+                    min_dist_speed = float(
+                        sum(u.v for u in env.usvs) / max(1, len(env.usvs)))
+                    min_dist_sideslip_deg = float(
+                        max(last_slip_deg.values())) if last_slip_deg else 0.0
                 if dmin_tg < min_tg_dist:
                     min_tg_dist = dmin_tg
+                if pair_hit:
+                    saw_usv_usv_col = True
                 if tg_hit:
+                    saw_usv_target_col = True
                     target_collision_steps += 1
                 if pair_hit or tg_hit:
                     collision_steps += 1
+                    if first_collision_t < 0.0:
+                        first_collision_t = float(env.t)
+                        first_collision_speed = float(
+                            sum(u.v for u in env.usvs)
+                            / max(1, len(env.usvs)))
+                        first_collision_sideslip_deg = float(
+                            max(last_slip_deg.values())) if last_slip_deg else 0.0
                 resolve_fn()
                 if executor == "otter":
                     # 几何推开/边界回推后，保持 Otter 内部 NED 位置同步
@@ -519,6 +572,15 @@ def rollout(scenario, seed, params, strategy="sector_lock",
     capture_time = float(env.capture_time) if captured and env.capture_time is not None \
         else float(T)
 
+    if saw_usv_usv_col and saw_usv_target_col:
+        collision_type = "both"
+    elif saw_usv_usv_col:
+        collision_type = "usv_usv"
+    elif saw_usv_target_col:
+        collision_type = "usv_target"
+    else:
+        collision_type = "none"
+
     out = {
         "captured": captured,
         "capture_time": capture_time,
@@ -538,6 +600,13 @@ def rollout(scenario, seed, params, strategy="sector_lock",
         "fidelity": str(fidelity),
         "executor": str(executor),
         "strategy": str(strategy),
+        "first_collision_t": float(first_collision_t),
+        "collision_type": str(collision_type),
+        "first_collision_speed": float(first_collision_speed),
+        "first_collision_sideslip_deg": float(first_collision_sideslip_deg),
+        "min_dist_t": float(min_dist_t),
+        "min_dist_speed": float(min_dist_speed),
+        "min_dist_sideslip_deg": float(min_dist_sideslip_deg),
     }
     if record_frames:
         out["frames"] = frames

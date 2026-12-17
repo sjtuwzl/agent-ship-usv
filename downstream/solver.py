@@ -210,12 +210,39 @@ class BOSearcher(StrategySearcher):
         self.ls = np.full(max(1, self.dim), 0.3, dtype=float)
 
     # -- 公共接口 ------------------------------------------------------
-    def ask(self):
+    def _extra_unit_candidates(self, extra_candidates):
+        """Map optional LLM parameter dicts into finite unit vectors."""
+        empty = np.empty((0, max(1, self.dim)), dtype=float)
+        if extra_candidates is None:
+            return empty
+        try:
+            iterator = iter(extra_candidates)
+        except TypeError:
+            return empty
+        rows = []
+        for p in iterator:
+            if not isinstance(p, dict):
+                continue
+            try:
+                vec = np.asarray(self.to_unit(self.strategy.clip(p)),
+                                 dtype=float)
+            except Exception:
+                continue
+            if vec.shape != (self.dim,) or not np.all(np.isfinite(vec)):
+                continue
+            rows.append(vec)
+        if not rows:
+            return empty
+        return np.vstack(rows)
+
+    def ask(self, extra_candidates=None):
         if self.i < self.n_init:
             self.last_debug = {
                 "phase": "warm_init" if self.i < self._n_warm else "lhs_init",
                 "n_obs": len(self.X),
                 "n_safe": int(sum(self.safe_flags)),
+                "picked_source": "init",
+                "n_llm_cand": 0,
             }
             u = self.probe[self.i]
             self.i += 1
@@ -223,11 +250,27 @@ class BOSearcher(StrategySearcher):
 
         self.i += 1
         if not self.X:
-            self.last_debug = {"phase": "gp_ei", "n_obs": 0, "n_safe": 0}
+            self.last_debug = {
+                "phase": "gp_ei",
+                "n_obs": 0,
+                "n_safe": 0,
+                "n_llm_cand": 0,
+                "picked_source": "random",
+                "llm_best_acq": None,
+                "rand_best_acq": None,
+            }
             return self.from_unit(self.rng.random(self.dim))
 
         X = np.asarray(self.X, dtype=float)
         y = np.asarray(self.y, dtype=float)
+
+        llm_u = self._extra_unit_candidates(extra_candidates)
+        n_llm_cand = int(llm_u.shape[0])
+        rand_cand = self.rng.random((2000, max(1, self.dim)))
+        if n_llm_cand > 0:
+            cand = np.vstack([llm_u, rand_cand])
+        else:
+            cand = rand_cand
 
         if not self.constrained:
             # ---- 原始 GP-EI（无约束，保持行为逐字不变）----
@@ -236,7 +279,6 @@ class BOSearcher(StrategySearcher):
             yn = (y - mu) / sd
 
             self._fit(X, yn)
-            cand = self.rng.random((2000, max(1, self.dim)))
             m, s = self._predict(X, yn, cand)
 
             best = float(yn.min())
@@ -244,7 +286,8 @@ class BOSearcher(StrategySearcher):
             z = (best - m - xi) / (s + 1e-9)
             ei = (best - m - xi) * _norm_cdf(z) + s * _norm_pdf(z)
             ei = np.where(np.isfinite(ei), ei, -np.inf)
-            idx = int(np.argmax(ei))
+            acq = ei
+            idx = int(np.argmax(acq))
             u = cand[idx]
 
             self.last_debug = {
@@ -255,6 +298,16 @@ class BOSearcher(StrategySearcher):
                 "ls_mean": float(np.mean(self.ls)),
                 "n_obs": len(self.X),
                 "n_safe": int(sum(self.safe_flags)),
+                "n_llm_cand": int(n_llm_cand),
+                "picked_source": (
+                    "llm" if (n_llm_cand > 0 and idx < n_llm_cand)
+                    else "random"),
+                "llm_best_acq": (
+                    float(np.max(acq[:n_llm_cand]))
+                    if n_llm_cand > 0 else None),
+                "rand_best_acq": (
+                    float(np.max(acq[n_llm_cand:]))
+                    if cand.shape[0] > n_llm_cand else None),
             }
 
             # 避免 EI 选到已评估点（重复点会让 GP 方差塌缩，浪费预算）
@@ -265,7 +318,6 @@ class BOSearcher(StrategySearcher):
             return self.from_unit(u)
 
         # ---- cBO / EIC（Gelbart et al., UAI 2014）----
-        cand = self.rng.random((2000, max(1, self.dim)))
         z_safe = np.ones(X.shape[0], dtype=float)
         n_flag = min(len(self.safe_flags), X.shape[0])
         if n_flag:
@@ -301,7 +353,8 @@ class BOSearcher(StrategySearcher):
             ei = np.where(np.isfinite(ei), ei, -np.inf)
             eic = ei * p_safe
             eic = np.where(np.isfinite(eic), eic, -np.inf)
-            idx = int(np.argmax(eic))
+            acq = eic
+            idx = int(np.argmax(acq))
             u = cand[idx]
 
             self.last_debug = {
@@ -333,7 +386,8 @@ class BOSearcher(StrategySearcher):
             ei = np.where(np.isfinite(ei), ei, -np.inf)
             eic = ei * p_safe
             eic = np.where(np.isfinite(eic), eic, -np.inf)
-            idx = int(np.argmax(eic))
+            acq = eic
+            idx = int(np.argmax(acq))
             u = cand[idx]
 
             self.last_debug = {
@@ -351,7 +405,8 @@ class BOSearcher(StrategySearcher):
             # 4) 还没有任何安全点：纯可行性搜索（少量方差奖励鼓励安全探索）
             feas = p_safe + 0.1 * sc
             feas = np.where(np.isfinite(feas), feas, -np.inf)
-            idx = int(np.argmax(feas))
+            acq = feas
+            idx = int(np.argmax(acq))
             u = cand[idx]
 
             self.last_debug = {
@@ -365,6 +420,19 @@ class BOSearcher(StrategySearcher):
                 "n_obs": len(self.X),
                 "n_safe": 0,
             }
+
+        self.last_debug.update({
+            "n_llm_cand": int(n_llm_cand),
+            "picked_source": (
+                "llm" if (n_llm_cand > 0 and idx < n_llm_cand)
+                else "random"),
+            "llm_best_acq": (
+                float(np.max(acq[:n_llm_cand]))
+                if n_llm_cand > 0 else None),
+            "rand_best_acq": (
+                float(np.max(acq[n_llm_cand:]))
+                if cand.shape[0] > n_llm_cand else None),
+        })
 
         # 避免选到已评估点（重复点会让 GP 方差塌缩，浪费预算）
         if X.size:
@@ -496,6 +564,87 @@ def _aggregate_rollouts(rows):
     for key in ("strategy", "fidelity", "executor"):
         if key in rows[0]:
             agg[key] = rows[0][key]
+
+    # ---- 轨迹级物理失败诊断聚合（不改变已有字段） ----
+    def _diag_values(metric):
+        out = []
+        for r in rows:
+            try:
+                v = float(r.get(metric, 0.0))
+            except (TypeError, ValueError):
+                v = 0.0
+            if not math.isfinite(v):
+                v = 0.0
+            out.append(v)
+        return out
+
+    def _diag_mean(vals):
+        return float(sum(vals) / float(len(vals))) if vals else 0.0
+
+    slip_values = _diag_values("max_sideslip_deg")
+    agg["max_sideslip_deg"] = float(max(slip_values)) if slip_values else 0.0
+    for metric in ("min_dist_t", "min_dist_speed",
+                   "min_dist_sideslip_deg"):
+        agg[metric] = _diag_mean(_diag_values(metric))
+
+    collided_rows = []
+    for r in rows:
+        try:
+            coll = float(r.get("collision_steps", 0.0))
+        except (TypeError, ValueError):
+            coll = 0.0
+        try:
+            first_t = float(r.get("first_collision_t", -1.0))
+        except (TypeError, ValueError):
+            first_t = -1.0
+        ctype = str(r.get("collision_type", "none") or "none")
+        if coll > 0.0 or first_t >= 0.0 or ctype in (
+                "usv_usv", "usv_target", "both"):
+            collided_rows.append(r)
+
+    for metric in ("first_collision_speed",
+                   "first_collision_sideslip_deg"):
+        if collided_rows:
+            vals = []
+            for r in collided_rows:
+                try:
+                    v = float(r.get(metric, 0.0))
+                except (TypeError, ValueError):
+                    v = 0.0
+                if not math.isfinite(v):
+                    v = 0.0
+                vals.append(v)
+            agg[metric] = _diag_mean(vals)
+        else:
+            agg[metric] = 0.0
+
+    collision_times = []
+    for r in rows:
+        try:
+            first_t = float(r.get("first_collision_t", -1.0))
+        except (TypeError, ValueError):
+            first_t = -1.0
+        if math.isfinite(first_t) and first_t >= 0.0:
+            collision_times.append(first_t)
+    agg["first_collision_t"] = (
+        float(min(collision_times)) if collision_times else -1.0)
+
+    saw_usv_usv = False
+    saw_usv_target = False
+    for r in rows:
+        ctype = str(r.get("collision_type", "none") or "none")
+        if ctype in ("usv_usv", "both"):
+            saw_usv_usv = True
+        if ctype in ("usv_target", "both"):
+            saw_usv_target = True
+    if saw_usv_usv and saw_usv_target:
+        agg["collision_type"] = "both"
+    elif saw_usv_usv:
+        agg["collision_type"] = "usv_usv"
+    elif saw_usv_target:
+        agg["collision_type"] = "usv_target"
+    else:
+        agg["collision_type"] = "none"
     return agg
 
 
@@ -525,7 +674,8 @@ def optimize_strategy(strategy_name, scenario, score_fn, fidelity="B2",
                       executor="ideal", searcher="bo", budget=30,
                       search_seed=0, eval_seeds=(0,), ctrl_params=None,
                       early_stop_fn=None, racing=True, init_points=None,
-                      n_init=None, warm_observations=None):
+                      n_init=None, warm_observations=None,
+                      candidate_proposer=None):
     """在指定策略族上优化参数。
 
     racing=True 且 eval_seeds 多于 1 个时启用"首种子竞速早剪枝"：
@@ -539,6 +689,10 @@ def optimize_strategy(strategy_name, scenario, score_fn, fidelity="B2",
     作为已评估点注入 GP。若同时没有待评估的 init_points，则跳过 LHS 初始设计，
     第一次 ask() 即运行 GP-EI。三元组 (params, score, is_safe) 可显式给出 cBO
     安全标签，避免把碰撞点误判为安全点。
+
+    candidate_proposer 仅对 BO 生效：可选的 callable(history) -> 候选参数
+    dict 可迭代对象；在初始探测点耗尽后的 GP 阶段，每步把它提供的候选点
+    拼接到随机候选池前供 EI/EIC/feas 采集函数筛选。
 
     searcher="cbo"（或 "eic"）启用约束 BO：安全 GP 与只吃安全点的性能 GP 分离；
     每条 history 记录附带当步的 ``bo_debug``（phase / p_safe / ei / eic / ls_mean）。
@@ -588,7 +742,16 @@ def optimize_strategy(strategy_name, scenario, score_fn, fidelity="B2",
     n_evals = 0
 
     for it in range(budget):
-        params = st.clip(srch.ask())
+        if (callable(candidate_proposer)
+                and isinstance(srch, BOSearcher)
+                and srch.i >= len(srch.probe)):
+            try:
+                extra = candidate_proposer(history)
+            except Exception:
+                extra = None
+            params = st.clip(srch.ask(extra_candidates=extra))
+        else:
+            params = st.clip(srch.ask())
         # Snapshot the searcher diagnostics for the point *about to be* evaluated.
         bo_debug = dict(getattr(srch, "last_debug", {}) or {})
 
@@ -678,4 +841,413 @@ def optimize_strategy(strategy_name, scenario, score_fn, fidelity="B2",
         "best_metrics": dict(best_metrics),
         "n_evals": int(n_evals),
         "history": history,
+    }
+
+
+def _ucb_safe_reward(score, metrics):
+    """Map one evaluation into the bounded [0.0, 1.0] UCB reward."""
+    try:
+        value = float(score)
+    except (TypeError, ValueError):
+        value = 1e12
+    if not math.isfinite(value):
+        value = 1e12
+    denom = 1.0 + max(0.0, value)
+    if _metrics_safe(metrics):
+        return float(0.5 + 0.5 / denom)
+    return float(0.25 / denom)
+
+
+def optimize_ucb_strategies(strategy_names, scenario, score_fn, fidelity="B2",
+                            executor="ideal", searcher="cbo", budget=12,
+                            search_seed=0, eval_seeds=(0,), ctrl_params=None,
+                            early_stop_fn=None, racing=True,
+                            n_init_per_arm=3, c_ucb=0.35,
+                            candidate_proposer_factory=None,
+                            lazy_activate=True, n_init_primary=4,
+                            n_init_secondary=3, healthy_score_thresh=1.5):
+    """Symmetric Top-2 UCB multi-strategy allocator (Calib-UCB / Hybrid-UCB).
+
+    When ``lazy_activate=True`` and at least two candidate strategies exist,
+    the primary strategy (``clean[0]``) first runs its own LHS initial design
+    (``n_init_primary`` points).  If it already found >= 2 safe points with a
+    best safe score <= ``healthy_score_thresh``, the secondary strategies are
+    not pulled in and the entire remaining budget stays on the primary (a
+    ``lazy_skip_secondary`` event is recorded in ``ucb_trace``).  Otherwise the
+    secondary strategies are activated with their own LHS initial design
+    (``n_init_secondary`` points) and the remaining budget is dynamically
+    shared with a UCB score computed from bounded per-arm rewards.  With
+    ``lazy_activate=False`` the original round-robin initial exploration is
+    kept.  Every evaluation is charged against the single shared ``budget`` so
+    total evaluations never exceed it.
+    """
+    from . import sim_env
+    from . import strategies
+
+    names = []
+    seen = set()
+    for raw_name in list(strategy_names or []):
+        try:
+            name = str(raw_name)
+        except Exception:
+            continue
+        if name in seen:
+            continue
+        try:
+            strategies.get_strategy(name)
+        except Exception:
+            continue
+        seen.add(name)
+        names.append(name)
+    if not names:
+        raise ValueError(
+            "optimize_ucb_strategies requires at least one valid strategy")
+
+    budget = max(0, int(budget))
+
+    if len(names) == 1:
+        name = names[0]
+        proposer = None
+        if callable(candidate_proposer_factory):
+            try:
+                proposer = candidate_proposer_factory(name)
+            except Exception:
+                proposer = None
+        res = optimize_strategy(
+            name,
+            scenario,
+            score_fn,
+            fidelity=fidelity,
+            executor=executor,
+            searcher=searcher,
+            budget=budget,
+            search_seed=search_seed,
+            eval_seeds=eval_seeds,
+            ctrl_params=ctrl_params,
+            early_stop_fn=early_stop_fn,
+            racing=racing,
+            candidate_proposer=proposer,
+        )
+        res["ucb_alloc"] = {name: int(res.get("n_evals", 0) or 0)}
+        res["ucb_trace"] = []
+        return res
+
+    mode = str(searcher).lower()
+    constrained = mode in ("cbo", "eic")
+    seeds = tuple(int(s) for s in (eval_seeds or (search_seed,)))
+    if not seeds:
+        seeds = (int(search_seed),)
+
+    n_arms = len(names)
+    use_lazy = bool(lazy_activate) and n_arms >= 2
+    clean = list(names)
+    if use_lazy:
+        n_init = 0
+    else:
+        n_init = min(int(n_init_per_arm),
+                     max(1, budget // max(1, n_arms)))
+
+    arms = {}
+    for arm_idx, name in enumerate(names):
+        st = strategies.get_strategy(name)
+        if use_lazy and arm_idx > 0:
+            # 次优策略的 BOSearcher 延迟到健康检查判定需要激活时再创建，
+            # 以便按其激活时的剩余预算设置 n_init。
+            srch = None
+        elif use_lazy:
+            srch = BOSearcher(
+                st,
+                budget=budget,
+                seed=int(search_seed) + 101 * arm_idx,
+                constrained=constrained,
+                n_init=min(max(0, int(n_init_primary)), budget),
+            )
+        else:
+            srch = BOSearcher(
+                st,
+                budget=budget,
+                seed=int(search_seed) + 101 * arm_idx,
+                constrained=constrained,
+                n_init=n_init,
+            )
+        proposer = None
+        if callable(candidate_proposer_factory):
+            try:
+                proposer = candidate_proposer_factory(name)
+            except Exception:
+                proposer = None
+        arms[name] = {
+            "name": name,
+            "arm_idx": int(arm_idx),
+            "strategy": st,
+            "searcher": srch,
+            "proposer": proposer,
+            "history": [],
+            "rewards": [],
+            "best_score": float("inf"),
+            "best_params": st.default(),
+            "best_metrics": {},
+            "best_safe_score": float("inf"),
+            "best_safe_params": None,
+            "best_safe_metrics": {},
+            "n_evals": 0,
+        }
+
+    all_history = []
+    ucb_trace = []
+    total_evals = 0
+    global_best_score = float("inf")
+    global_best_metrics = {}
+    stop_early = False
+
+    def _update_arm(name, params, score, metrics):
+        nonlocal global_best_score, global_best_metrics
+        arm = arms[name]
+        if float(score) < float(arm["best_score"]):
+            arm["best_score"] = float(score)
+            arm["best_params"] = dict(params)
+            arm["best_metrics"] = dict(metrics)
+        if _metrics_safe(metrics) and float(score) < float(
+                arm["best_safe_score"]):
+            arm["best_safe_score"] = float(score)
+            arm["best_safe_params"] = dict(params)
+            arm["best_safe_metrics"] = dict(metrics)
+        if float(score) < float(global_best_score):
+            global_best_score = float(score)
+            global_best_metrics = dict(metrics)
+
+    def _evaluate_arm(name, iteration):
+        nonlocal total_evals, stop_early
+        arm = arms[name]
+        st = arm["strategy"]
+        srch = arm["searcher"]
+        proposer = arm["proposer"]
+        arm_history = arm["history"]
+
+        extra = None
+        if (callable(proposer)
+                and isinstance(srch, BOSearcher)
+                and srch.i >= len(srch.probe)):
+            try:
+                extra = proposer(arm_history)
+            except Exception:
+                extra = None
+        if extra is not None:
+            params = st.clip(srch.ask(extra_candidates=extra))
+        else:
+            params = st.clip(srch.ask())
+        bo_debug = dict(getattr(srch, "last_debug", {}) or {})
+
+        if float(arm["best_score"]) <= float(global_best_score):
+            ref_score = float(arm["best_score"])
+            ref_metrics = arm["best_metrics"]
+        else:
+            ref_score = float(global_best_score)
+            ref_metrics = global_best_metrics
+
+        rows = []
+        if bool(racing) and len(seeds) > 1 and math.isfinite(ref_score):
+            r0 = sim_env.rollout(
+                scenario, seeds[0], params, strategy=name,
+                fidelity=fidelity, executor=executor, ctrl_params=ctrl_params)
+            m0 = _aggregate_rollouts([r0])
+            try:
+                sc0 = float(score_fn(m0))
+            except Exception:
+                sc0 = 1e12
+            if not math.isfinite(sc0):
+                sc0 = 1e12
+            capture_regress = (
+                bool((ref_metrics or {}).get("captured", False))
+                and not bool(r0.get("captured", False)))
+            if sc0 > float(ref_score) * 1.45 + 2.0 or capture_regress:
+                sc_pen = max(float(sc0), float(ref_score) * 1.45 + 2.0)
+                _tell_searcher(srch, params, sc_pen, metrics=m0)
+                arm["rewards"].append(_ucb_safe_reward(sc_pen, m0))
+                total_evals += 1
+                arm["n_evals"] += 1
+                record = {
+                    "iteration": int(iteration),
+                    "strategy": name,
+                    "params": dict(params),
+                    "score": float(sc_pen),
+                    "metrics": m0,
+                    "seeds": list(seeds),
+                    "racing_pruned": True,
+                    "bo_debug": dict(bo_debug),
+                }
+                arm_history.append(record)
+                all_history.append(record)
+                return
+            rows = [r0]
+            for seed in seeds[1:]:
+                rows.append(sim_env.rollout(
+                    scenario, seed, params, strategy=name,
+                    fidelity=fidelity, executor=executor,
+                    ctrl_params=ctrl_params))
+        else:
+            for seed in seeds:
+                rows.append(sim_env.rollout(
+                    scenario, seed, params, strategy=name,
+                    fidelity=fidelity, executor=executor,
+                    ctrl_params=ctrl_params))
+
+        metrics = _aggregate_rollouts(rows)
+        try:
+            sc = float(score_fn(metrics))
+        except Exception:
+            sc = 1e12
+        if not math.isfinite(sc):
+            sc = 1e12
+
+        _tell_searcher(srch, params, sc, metrics=metrics)
+        arm["rewards"].append(_ucb_safe_reward(sc, metrics))
+        total_evals += 1
+        arm["n_evals"] += 1
+        record = {
+            "iteration": int(iteration),
+            "strategy": name,
+            "params": dict(params),
+            "score": float(sc),
+            "metrics": metrics,
+            "seeds": list(seeds),
+            "bo_debug": dict(bo_debug),
+        }
+        arm_history.append(record)
+        all_history.append(record)
+        _update_arm(name, params, sc, metrics)
+        if early_stop_fn is not None:
+            try:
+                if bool(early_stop_fn(metrics)):
+                    stop_early = True
+            except Exception:
+                stop_early = False
+
+    if use_lazy:
+        # ---- Stage 1a: primary-only LHS initial exploration ----
+        primary = clean[0]
+        n_init_p = min(max(0, int(n_init_primary)), budget)
+        for _ in range(n_init_p):
+            if stop_early or total_evals >= budget:
+                break
+            _evaluate_arm(primary, total_evals)
+
+        p_arm = arms[primary]
+        n_safe_primary = sum(
+            1 for rec in p_arm["history"]
+            if not rec.get("racing_pruned")
+            and _metrics_safe(rec.get("metrics")))
+        best_safe_primary = float(p_arm["best_safe_score"])
+        primary_healthy = (
+            n_safe_primary >= 2
+            and math.isfinite(best_safe_primary)
+            and best_safe_primary <= float(healthy_score_thresh))
+
+        if primary_healthy:
+            # 首选策略健康：不激活次优策略，剩余预算全部留在 primary 上。
+            ucb_trace.append({
+                "step": int(total_evals),
+                "event": "lazy_skip_secondary",
+                "primary": primary,
+                "n_safe": int(n_safe_primary),
+                "best_safe_score": round(best_safe_primary, 4),
+            })
+            while not stop_early and total_evals < budget:
+                _evaluate_arm(primary, total_evals)
+            active_names = [primary]
+        else:
+            # ---- Stage 1b: activate secondary strategies ----
+            active_names = [primary]
+            for name in clean[1:]:
+                if stop_early or total_evals >= budget:
+                    break
+                remaining = max(0, budget - total_evals)
+                if remaining <= 0:
+                    break
+                arm = arms[name]
+                arm["searcher"] = BOSearcher(
+                    arm["strategy"],
+                    budget=budget,
+                    seed=int(search_seed) + 101 * int(arm["arm_idx"]),
+                    constrained=constrained,
+                    n_init=min(int(n_init_secondary), max(1, remaining)),
+                )
+                active_names.append(name)
+                steps = max(0, min(int(n_init_secondary), remaining))
+                for _ in range(steps):
+                    if stop_early or total_evals >= budget:
+                        break
+                    _evaluate_arm(name, total_evals)
+    else:
+        # ---- Stage 1: fair round-robin LHS initial exploration ----
+        for _ in range(int(n_init)):
+            if stop_early or total_evals >= budget:
+                break
+            for name in names:
+                if stop_early or total_evals >= budget:
+                    break
+                _evaluate_arm(name, total_evals)
+        active_names = list(names)
+
+    # ---- Stage 2: UCB dynamic allocation over the remaining budget ----
+    while not stop_early and total_evals < budget:
+        ucb_scores = {}
+        chosen = None
+        chosen_val = None
+        for name in active_names:
+            rewards_k = arms[name]["rewards"]
+            mean_k = (sum(rewards_k) / float(len(rewards_k))
+                      if rewards_k else 0.0)
+            bonus_k = float(c_ucb) * math.sqrt(
+                math.log(max(2, total_evals))
+                / float(max(1, len(rewards_k))))
+            value = float(mean_k + bonus_k)
+            ucb_scores[name] = value
+            if chosen is None or value > chosen_val:
+                chosen = name
+                chosen_val = value
+        ucb_trace.append({
+            "step": int(total_evals),
+            "chosen": chosen,
+            "ucb_scores": {
+                name: round(float(ucb_scores[name]), 4)
+                for name in active_names
+            },
+        })
+        _evaluate_arm(chosen, total_evals)
+
+    # ---- Final winner selection ----
+    safe_arms = []
+    for name in names:
+        arm = arms[name]
+        if math.isfinite(float(arm["best_safe_score"])):
+            safe_arms.append((float(arm["best_safe_score"]), name))
+    if safe_arms:
+        best_val, winner_name = min(safe_arms, key=lambda item: item[0])
+        winner = arms[winner_name]
+        best_score = float(winner["best_safe_score"])
+        best_params = dict(winner["best_safe_params"] or winner["best_params"])
+        best_metrics = dict(winner["best_safe_metrics"])
+    else:
+        fallbacks = [
+            (float(arms[name]["best_score"]), name) for name in names
+        ]
+        best_val, winner_name = min(fallbacks, key=lambda item: item[0])
+        winner = arms[winner_name]
+        best_score = float(winner["best_score"])
+        best_params = dict(winner["best_params"])
+        best_metrics = dict(winner["best_metrics"])
+
+    return {
+        "strategy": str(winner_name),
+        "searcher": "ucb_%s" % mode,
+        "best_params": best_params,
+        "best_score": best_score,
+        "best_metrics": best_metrics,
+        "n_evals": int(total_evals),
+        "history": all_history,
+        "ucb_alloc": {
+            name: int(arms[name]["n_evals"]) for name in names
+        },
+        "ucb_trace": ucb_trace,
     }

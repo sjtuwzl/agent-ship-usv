@@ -583,6 +583,72 @@ def _clip_points(raw_points, strategy_name, k_init):
     return out
 
 
+def _point_unit_vector(st, point):
+    """Clip one parameter dict and map it into the strategy's unit cube."""
+    if not isinstance(point, dict):
+        return None
+    try:
+        clipped = st.clip(point)
+    except Exception:
+        return None
+    coords = []
+    for name in st.names:
+        try:
+            lo, hi = st.params[name]
+            lo = float(lo)
+            hi = float(hi)
+            span = hi - lo
+            value = float(clipped[name])
+        except (KeyError, TypeError, ValueError):
+            return None
+        if not math.isfinite(span) or abs(span) < 1e-12:
+            span = 1e-12 if span >= 0.0 else -1e-12
+        if not math.isfinite(value):
+            return None
+        unit = (value - lo) / span
+        if not math.isfinite(unit):
+            return None
+        coords.append(min(1.0, max(0.0, unit)))
+    if not coords:
+        return None
+    return np.asarray(coords, dtype=float)
+
+
+def compute_init_diversity(strategy_name, points):
+    """Return the minimum pairwise normalized [0,1]^d Euclidean distance.
+
+    Every valid parameter dict is clipped by ``strategy_name``'s
+    :class:`StrategySpec` and normalized with ``(val - lo) / (hi - lo)``.
+    Fewer than two valid points (or an unknown strategy) gives ``0.0``.
+    """
+    try:
+        st = strategies.get_strategy(strategy_name)
+    except Exception:
+        return 0.0
+    if points is None:
+        return 0.0
+    try:
+        point_list = list(points)
+    except Exception:
+        return 0.0
+    vectors = []
+    for point in point_list:
+        vector = _point_unit_vector(st, point)
+        if vector is not None:
+            vectors.append(vector)
+    if len(vectors) < 2:
+        return 0.0
+    min_dist = float("inf")
+    for i in range(len(vectors)):
+        for j in range(i + 1, len(vectors)):
+            dist = float(np.linalg.norm(vectors[i] - vectors[j]))
+            if dist < min_dist:
+                min_dist = dist
+    if not math.isfinite(min_dist):
+        return 0.0
+    return float(min_dist)
+
+
 def _json_compact(value, sort_keys=False):
     """Compact JSON rendering that never raises on exotic values."""
     try:
@@ -730,6 +796,281 @@ def refine_from_feedback(client, user_text, semantic_spec, scenario,
             "init_points": clipped,
             "rationale": rationale.strip(),
             "raw_valid": bool(isinstance(raw_points, (list, tuple))),
+        }
+    except Exception:
+        return empty
+
+
+def _history_score_range(history_rows):
+    """Return (y_min, y_max) preferring safe finite rows when at least two exist."""
+    finite = []
+    safe = []
+    rows = history_rows if isinstance(history_rows, (list, tuple)) else []
+    for row in rows:
+        if not isinstance(row, dict):
+            continue
+        score = _safe_float(row.get("score"))
+        if score is None:
+            continue
+        finite.append(score)
+        if solver._metrics_safe(row.get("metrics") or {}):
+            safe.append(score)
+    chosen = safe if len(safe) >= 2 else finite
+    if not chosen:
+        return 0.0, 0.0
+    return float(min(chosen)), float(max(chosen))
+
+
+def _format_traj_diag(metrics):
+    """Compress trajectory-level physical failure diagnostics into one line."""
+    metrics = metrics if isinstance(metrics, dict) else {}
+    parts = []
+
+    captured = bool(metrics.get("captured", False))
+    coll_steps = _safe_float(metrics.get("collision_steps"), 0.0)
+    if coll_steps is None:
+        coll_steps = 0.0
+    first_t = _safe_float(metrics.get("first_collision_t"), -1.0)
+    if first_t is None:
+        first_t = -1.0
+
+    if coll_steps > 0.0 or first_t >= 0.0:
+        ctype = str(metrics.get("collision_type", "none") or "none")
+        if first_t < 0.0:
+            phase = "unknown-time"
+        elif first_t < 25.0:
+            phase = "early-approach"
+        elif first_t <= 60.0:
+            phase = "mid-pursuit"
+        else:
+            phase = "late-tightening"
+        parts.append(
+            "collision_type={} first_collision_t={} ({}) "
+            "speed={} sideslip={}".format(
+                ctype, _fmt(first_t), phase,
+                _fmt(metrics.get("first_collision_speed")),
+                _fmt(metrics.get("first_collision_sideslip_deg"))))
+
+    if not captured:
+        sm_val = _safe_float(metrics.get("sectors_max"), 0.0)
+        if sm_val is None:
+            sm_val = 0.0
+        sm_text = "{:.0f}".format(sm_val) if abs(sm_val - round(sm_val)) < 1e-9 \
+            else _fmt(sm_val)
+        parts.append(
+            "end_mean_dist={} sectors_max={}/3 sideslip_max={}".format(
+                _fmt(metrics.get("mean_dist_end")), sm_text,
+                _fmt(metrics.get("max_sideslip_deg"))))
+
+    parts.append(
+        "min_dist_t={} min_dist_speed={} min_dist_sideslip={} "
+        "max_sideslip={}".format(
+            _fmt(metrics.get("min_dist_t")),
+            _fmt(metrics.get("min_dist_speed")),
+            _fmt(metrics.get("min_dist_sideslip_deg")),
+            _fmt(metrics.get("max_sideslip_deg"))))
+    return "; ".join(parts)
+
+
+def _contrastive_history_block(history_rows):
+    """Render history rows into SAFE / COLLIDED / UNCAPTURED buckets."""
+    buckets = {
+        "safe": [],
+        "collided": [],
+        "uncaptured": [],
+    }
+    rows = history_rows if isinstance(history_rows, (list, tuple)) else []
+    for row in rows:
+        if not isinstance(row, dict):
+            continue
+        metrics = row.get("metrics")
+        metrics = metrics if isinstance(metrics, dict) else {}
+        captured = bool(metrics.get("captured", False))
+        if not captured:
+            bucket = "uncaptured"
+        elif solver._metrics_safe(metrics):
+            bucket = "safe"
+        else:
+            bucket = "collided"
+        buckets[bucket].append(row)
+
+    lines = []
+    for key, header in (
+            ("safe", "[SAFE & CAPTURED]"),
+            ("collided", "[CAPTURED BUT COLLIDED]"),
+            ("uncaptured", "[UNCAPTURED]")):
+        lines.append(header)
+        if not buckets[key]:
+            lines.append("  (none)")
+            continue
+        for row in buckets[key]:
+            params = row.get("params")
+            params = params if isinstance(params, dict) else {}
+            metrics = row.get("metrics")
+            metrics = metrics if isinstance(metrics, dict) else {}
+            lines.append(
+                "  params={} | score={} capture_time={} min_pair_dist={} "
+                "sector_gap={} collision_steps={}".format(
+                    _json_compact(params, sort_keys=True),
+                    _fmt(row.get("score")),
+                    _fmt(metrics.get("capture_time")),
+                    _fmt(metrics.get("min_pair_dist")),
+                    _fmt(metrics.get("sector_gap")),
+                    _fmt(metrics.get("collision_steps"))))
+            lines.append("    diag={}".format(_format_traj_diag(metrics)))
+    return "\n".join(lines)
+
+
+def propose_llambo_candidates(client, user_text, semantic_spec, scenario,
+                              strategy_name, history_rows, n_candidates=12,
+                              alpha=0.1, calib=None):
+    """Ask the LLM for target-conditioned cBO candidate points.
+
+    The prompt separates evaluated points into ``[SAFE & CAPTURED]``,
+    ``[CAPTURED BUT COLLIDED]`` and ``[UNCAPTURED]`` buckets, computes a
+    target improvement ``y_target`` from the safe finite scores when available,
+    and asks for diverse in-bounds candidates that keep
+    ``collision_steps == 0`` and ``captured == True`` on unseen seeds.
+    Malformed LLM output or client failures return an empty candidate list
+    with ``raw_valid=False`` and never raise.
+    """
+    try:
+        limit = max(0, int(n_candidates))
+    except (TypeError, ValueError):
+        limit = 0
+    alpha_val = _safe_float(alpha, 0.1)
+    try:
+        y_min, y_max = _history_score_range(history_rows)
+        spread = max(
+            y_max - y_min,
+            0.1 * max(abs(y_min), 1.0),
+        )
+        y_target = max(0.0, y_min - float(alpha_val) * spread)
+    except Exception:
+        y_min = y_max = 0.0
+        y_target = 0.0
+
+    empty = {
+        "candidates": [],
+        "y_target": float(y_target),
+        "rationale": "",
+        "raw_valid": False,
+    }
+    if limit <= 0:
+        return empty
+
+    try:
+        st = strategies.get_strategy(strategy_name)
+        bounds_text = ", ".join(
+            "{} in [{}, {}]".format(
+                name, _fmt(st.params[name][0]), _fmt(st.params[name][1]))
+            for name in st.names)
+        mechanism = STRATEGY_DESCRIPTIONS.get(
+            str(strategy_name), getattr(st, "desc", ""))
+        sem = semantic_spec if isinstance(semantic_spec, dict) else {}
+        semantic_payload = {
+            "constraints": sem.get("constraints", []),
+            "objectives": sem.get("objectives", []),
+            "priority": sem.get("priority", []),
+        }
+        history_text = _contrastive_history_block(history_rows)
+
+        sys_msg = (
+            "You are an expert in multi-USV encirclement, OTTER underactuated "
+            "dynamics, and Bayesian optimization.  You are the LLAMBO "
+            "target-conditioned candidate sampler inside a constrained BO "
+            "(cBO/EIC) loop.  Propose up to {} diverse parameter dicts for "
+            "the chosen policy.  Return ONLY a JSON object with keys "
+            "candidates (a list of parameter objects) and rationale (a short "
+            "string).  Use only parameter names shown in the bounds; values "
+            "outside bounds will be clipped.  Every candidate must strictly "
+            "maintain collision_steps == 0 and captured == True across unseen "
+            "seeds, avoiding narrow high-speed/tiny-radius collision "
+            "traps.".format(limit)
+        )
+        pieces = [
+            "Mission: {}".format(
+                user_text if user_text is not None else ""),
+            "Scenario: {}".format(scenario),
+            "Chosen strategy: {}".format(strategy_name),
+            "Parameter bounds: {}".format(bounds_text),
+            "Physical mechanism: {}".format(mechanism),
+            "Semantic spec: {}".format(
+                _json_compact(semantic_payload, sort_keys=True)),
+        ]
+        if isinstance(calib, dict) and calib:
+            try:
+                pieces.append("Calibration evidence:\n{}".format(
+                    format_calib_summary(calib, scenario)))
+            except Exception:
+                pass
+        pieces.extend([
+            "Evaluated search history (contrastive buckets):",
+            history_text,
+            "Target improvement: y_min={} y_max={} -> y_target={} "
+            "(aim for score <= {}).".format(
+                _fmt(y_min), _fmt(y_max), _fmt(y_target), _fmt(y_target)),
+            "Candidate sampling instructions:",
+            "  1. Propose up to {} diverse parameter dicts inside the bounds."
+                .format(limit),
+            "  2. Target score <= {} while strictly maintaining "
+            "collision_steps == 0 and captured == True across unseen seeds."
+                .format(_fmt(y_target)),
+            "  3. Avoid narrow high-speed/tiny-radius collision traps: stay "
+            "clear of the [CAPTURED BUT COLLIDED] and [UNCAPTURED] regions.",
+            "  4. Physical causal tuning rules from trajectory diagnostics:",
+            "     - collided(usv_usv) in early-approach/mid-pursuit with high "
+            "speed or large sideslip -> reduce speed (speed_far / "
+            "speed_cruise), or increase damp_r / d_rep.",
+            "     - collided(usv_target) or late-tightening collision -> "
+            "increase encirclement radius (goal_r / r_tight / r_ring) or "
+            "reduce lead_s.",
+            "     - uncaptured with no collision and large end_mean_dist -> "
+            "moderately increase speed or lead_s; if end_mean_dist is small "
+            "but sectors_max < 3 -> increase angular spread "
+            "(mix / k_tan / r_wide / phase).",
+            "  5. Return the JSON object now with keys candidates and "
+            "rationale.",
+        ])
+        user_msg = "\n".join(pieces)
+
+        raw = client.ask_json(
+            sys_msg, user_msg, tag="llambo_cand_sample_diag")
+        if isinstance(raw, str):
+            try:
+                raw = json.loads(raw)
+            except (TypeError, ValueError):
+                raw = None
+        if not isinstance(raw, dict):
+            return empty
+        raw_candidates = raw.get("candidates")
+        raw_valid = isinstance(raw_candidates, (list, tuple))
+        rationale = raw.get("rationale", "")
+        if rationale is None:
+            rationale = ""
+        elif not isinstance(rationale, str):
+            rationale = str(rationale)
+        rationale = rationale.strip()
+
+        clipped = []
+        if raw_valid:
+            for point in raw_candidates:
+                if len(clipped) >= limit:
+                    break
+                if not isinstance(point, dict):
+                    continue
+                try:
+                    candidate = st.clip(point)
+                except Exception:
+                    continue
+                if any(_params_equal(candidate, kept) for kept in clipped):
+                    continue
+                clipped.append(candidate)
+        return {
+            "candidates": clipped,
+            "y_target": float(y_target),
+            "rationale": rationale,
+            "raw_valid": bool(raw_valid),
         }
     except Exception:
         return empty
@@ -909,4 +1250,209 @@ def select_and_warmstart(client, user_text, semantic_spec, scenario,
         "used_fallback": bool(not raw_valid),
         "raw_valid": bool(raw_valid),
         "n_anchors_used": int(n_anchors_used),
+    }
+
+
+def select_diverse_warmstart(client, user_text, semantic_spec, scenario,
+                             strategy_name, calib=None, k_init=4,
+                             min_norm_dist=0.25, search_seed=0):
+    """Controlled Stage-1 warmstart for one FIXED policy family.
+
+    Unlike :func:`select_and_warmstart`, this helper never injects specific
+    calibration anchor parameter vectors.  The LLM sees only the strategy's
+    physical mechanism, bounds, the mission context and (when supplied) the
+    aggregate p10/p50/p90 calibration summary, and is asked for globally spread
+    points covering conservative, nominal, fast-safe and wide/robust regimes.
+    Returned points are clipped, filtered in normalized ``[0,1]^d`` space by
+    ``min_norm_dist``, and any shortfall is filled by farthest-point selection
+    from a deterministic LHS pool.
+    """
+    empty = {
+        "strategy": str(strategy_name),
+        "init_points": [],
+        "init_diversity": 0.0,
+        "n_llm_kept": 0,
+        "n_lhs_backfill": 0,
+        "rationale": "",
+        "raw_valid": False,
+    }
+    try:
+        limit = max(0, int(k_init))
+    except (TypeError, ValueError):
+        limit = 0
+    if limit <= 0:
+        return empty
+
+    try:
+        st = strategies.get_strategy(strategy_name)
+    except Exception:
+        return empty
+
+    min_dist = _safe_float(min_norm_dist, 0.25)
+    if min_dist is None:
+        min_dist = 0.25
+    try:
+        seed_int = int(search_seed)
+    except (TypeError, ValueError):
+        seed_int = 0
+
+    bounds_text = ", ".join(
+        "{} in [{}, {}]".format(
+            name, _fmt(st.params[name][0]), _fmt(st.params[name][1]))
+        for name in st.names)
+    mechanism = STRATEGY_DESCRIPTIONS.get(
+        str(strategy_name), getattr(st, "desc", ""))
+    sem = semantic_spec if isinstance(semantic_spec, dict) else {}
+    semantic_payload = {
+        "constraints": sem.get("constraints", []),
+        "objectives": sem.get("objectives", []),
+        "priority": sem.get("priority", []),
+    }
+    sem_text = _json_compact(semantic_payload, sort_keys=True)
+
+    sys_msg = (
+        "You are an expert in multi-USV encirclement, OTTER underactuated "
+        "dynamics, and Bayesian optimization.  Propose globally spread, "
+        "physically plausible warm-start parameter points for the FIXED "
+        "strategy '{}'.  Cover four distinct operating regimes: "
+        "(1) conservative high-clearance (low speed, wide radius/damping), "
+        "(2) balanced nominal, (3) fast pursuit with safe margin, and "
+        "(4) wide-spread / anti-sideslip robust under OTTER current.  Use "
+        "only the listed parameter names.  Return ONLY a JSON object with "
+        "keys init_points (a list of exactly {} parameter objects) and "
+        "rationale (a short string).  Values outside the stated bounds will "
+        "be clipped.  Safety note: under OTTER underactuated dynamics "
+        "(current drift + sideslip), overly aggressive speed or a tiny ring "
+        "radius often causes collisions on unseen seeds, so candidates must "
+        "preserve safe clearance (collision_steps == 0).".format(
+            str(strategy_name), int(limit))
+    )
+
+    pieces = [
+        "Mission: {}".format(
+            user_text if user_text is not None else ""),
+        "Scenario: {}".format(scenario),
+        "Fixed strategy: {}".format(strategy_name),
+        "Parameter bounds: {}".format(bounds_text),
+        "Strategy physical mechanism: {}".format(mechanism),
+        "Semantic spec (constraints / objectives / priority): {}".format(
+            sem_text),
+    ]
+    if isinstance(calib, dict):
+        try:
+            calib_text = format_calib_summary(calib, scenario)
+        except Exception:
+            calib_text = (
+                "Calibration (scenario={}): aggregate summary unavailable."
+                .format(scenario))
+        pieces.append(
+            "Calibration aggregate p10/p50/p90 summary only (no specific "
+            "parameter points):\n{}".format(calib_text))
+    pieces.extend([
+        "Warm-start regimes to cover with distinct points:",
+        "  1. Conservative high-clearance: low speed, wide radius/damping.",
+        "  2. Balanced nominal: moderate speed and geometry.",
+        "  3. Fast pursuit with safe margin: higher speed while preserving "
+        "clearance.",
+        "  4. Wide-spread / anti-sideslip robust under OTTER current: wider "
+        "geometry with robust speed/damping.",
+        "Propose exactly {} distinct parameter dicts in init_points.  Return "
+        "the JSON object now.".format(int(limit)),
+    ])
+    user_msg = "\n".join(pieces)
+
+    raw = None
+    try:
+        raw = client.ask_json(sys_msg, user_msg, tag="llambo_divwarm")
+    except Exception:
+        raw = None
+    if isinstance(raw, str):
+        try:
+            raw = json.loads(raw)
+        except (TypeError, ValueError):
+            raw = None
+    if not isinstance(raw, dict):
+        raw = {}
+
+    raw_points = raw.get("init_points")
+    raw_valid = isinstance(raw_points, (list, tuple))
+    rationale = raw.get("rationale", "")
+    if rationale is None:
+        rationale = ""
+    elif not isinstance(rationale, str):
+        rationale = str(rationale)
+    rationale = rationale.strip()
+
+    accepted = []
+    accepted_units = []
+    n_llm_kept = 0
+    if raw_valid:
+        for point in raw_points:
+            if len(accepted) >= limit:
+                break
+            if not isinstance(point, dict):
+                continue
+            try:
+                candidate = st.clip(point)
+            except Exception:
+                continue
+            vector = _point_unit_vector(st, candidate)
+            if vector is None:
+                continue
+            if accepted_units:
+                min_seen = min(
+                    float(np.linalg.norm(vector - kept))
+                    for kept in accepted_units)
+                if min_seen < float(min_dist) - 1e-12:
+                    continue
+            accepted.append(candidate)
+            accepted_units.append(vector)
+            n_llm_kept += 1
+
+    if len(accepted) < limit:
+        rng = np.random.default_rng(0xD170 + seed_int)
+        pool_units = solver.lhs(32, st.dim, rng)
+        pool = []
+        for row in pool_units:
+            try:
+                params = st.clip({
+                    name: float(
+                        st.params[name][0] +
+                        float(row[i]) *
+                        (st.params[name][1] - st.params[name][0]))
+                    for i, name in enumerate(st.names)
+                })
+            except Exception:
+                continue
+            vector = _point_unit_vector(st, params)
+            if vector is not None:
+                pool.append((params, vector))
+
+        while len(accepted) < limit and pool:
+            if accepted_units:
+                best_idx = 0
+                best_dist = -1.0
+                for idx, (_, vector) in enumerate(pool):
+                    dist = min(
+                        float(np.linalg.norm(vector - kept))
+                        for kept in accepted_units)
+                    if dist > best_dist:
+                        best_dist = dist
+                        best_idx = idx
+            else:
+                best_idx = 0
+            params, vector = pool.pop(best_idx)
+            accepted.append(params)
+            accepted_units.append(vector)
+
+    n_lhs_backfill = len(accepted) - n_llm_kept
+    return {
+        "strategy": str(strategy_name),
+        "init_points": accepted,
+        "init_diversity": compute_init_diversity(
+            strategy_name, accepted),
+        "n_llm_kept": int(n_llm_kept),
+        "n_lhs_backfill": int(n_lhs_backfill),
+        "rationale": rationale,
+        "raw_valid": bool(raw_valid),
     }

@@ -71,28 +71,41 @@ RIGOR18_IDS = (
     "num_01", "num_02", "num_03", "num_04", "num_05", "num_07",
 )
 
-ARM_ORDER = ("random_all", "bo_all", "calib_bo", "calib_warm_bo", "llm_blind",
+# Fast six-case probe covering all scenarios and priority/numeric buckets.
+DEV6_IDS = ("std_01", "std_02", "std_03", "prio_01", "prio_02", "num_02")
+
+ARM_ORDER = ("random_all", "bo_all", "calib_bo", "calib_warm_bo",
+             "calib_llambo_divwarm", "llm_blind",
              "calib_llambo", "calib_llambo_iter", "calib_sh_cbo",
-             "apf_bo", "single_agent_e2e")
+             "apf_bo", "single_agent_e2e", "hybrid_llambo",
+             "calib_ucb_cbo", "hybrid_llambo_ucb")
 ARM_LABELS = {
     "random_all": "Random-All",
     "bo_all": "BO-All",
     "calib_bo": "Calib-BO",
     "calib_warm_bo": "Calib-WarmBO",
+    "calib_llambo_divwarm": "Calib-LLAMBO-DivWarm",
     "llm_blind": "LLM-Blind",
     "calib_llambo": "Calib-LLAMBO",
     "calib_llambo_iter": "Calib-LLAMBO-Iter",
     "calib_sh_cbo": "Calib-SH-CBO",
     "apf_bo": "APF-BO",
     "single_agent_e2e": "SingleAgent-E2E",
+    "hybrid_llambo": "Hybrid-LLAMBO",
+    "calib_ucb_cbo": "Calib-UCB-CBO",
+    "hybrid_llambo_ucb": "Hybrid-LLAMBO-UCB",
 }
 ARM_BUDGET_GROUP = {
     "random_all": "cold_start",
     "apf_bo": "cold_start",
     "bo_all": "cold_start",
     "calib_bo": "cold_start",
+    "calib_llambo_divwarm": "cold_start",
     "llm_blind": "cold_start",
     "single_agent_e2e": "cold_start",
+    "hybrid_llambo": "cold_start",
+    "calib_ucb_cbo": "cold_start",
+    "hybrid_llambo_ucb": "cold_start",
     "calib_warm_bo": "offline_calib_warmstart",
     "calib_sh_cbo": "offline_calib_warmstart",
     "calib_llambo": "offline_calib_warmstart",
@@ -104,6 +117,10 @@ _PAIRED_COMPARISONS = (
     ("calib_sh_cbo", "calib_bo"),
     ("calib_warm_bo", "apf_bo"),
     ("calib_llambo_iter", "single_agent_e2e"),
+    ("hybrid_llambo", "calib_bo"),
+    ("calib_llambo_divwarm", "calib_bo"),
+    ("hybrid_llambo_ucb", "calib_ucb_cbo"),
+    ("hybrid_llambo_ucb", "calib_bo"),
 )
 
 _EXECUTOR = "otter"
@@ -242,6 +259,8 @@ def _select_cases(mode):
         ids = RIGOR18_IDS
     elif mode == "full":
         ids = FULL_IDS
+    elif mode == "dev6":
+        ids = DEV6_IDS
     else:
         ids = PILOT_IDS
     missing = [cid for cid in ids if cid not in by_id]
@@ -611,12 +630,33 @@ def _bo_debug_trace(history):
     return trace
 
 
+def _trace_llm_pick_counts(trace):
+    """Count LLM picks over steps where ``n_llm_cand > 0`` in a bo_trace."""
+    n_llm_cand_steps = 0
+    n_llm_picks = 0
+    for item in trace or []:
+        if not isinstance(item, dict):
+            continue
+        debug = item.get("debug")
+        debug = debug if isinstance(debug, dict) else {}
+        try:
+            n_llm = int(debug.get("n_llm_cand", 0) or 0)
+        except (TypeError, ValueError):
+            n_llm = 0
+        if n_llm > 0:
+            n_llm_cand_steps += 1
+            if str(debug.get("picked_source")) == "llm":
+                n_llm_picks += 1
+    return int(n_llm_picks), int(n_llm_cand_steps)
+
+
 def _bo_trace_summary(trace):
     """Convergence / GP-health summary derived from one arm's ``bo_trace``."""
     items = [t for t in (trace or []) if isinstance(t, dict)]
     first_safe = None
     n_safe = 0
     n_eic = 0
+    n_gp_steps = 0
     p_vals = []
     ls_vals = []
     for index, item in enumerate(items, 1):
@@ -631,8 +671,11 @@ def _bo_trace_summary(trace):
             n_safe += 1
             if first_safe is None:
                 first_safe = index
-        if str(debug.get("phase")) == "gp_eic":
+        phase = str(debug.get("phase"))
+        if phase == "gp_eic":
             n_eic += 1
+        if phase in ("gp_eic", "gp_feas"):
+            n_gp_steps += 1
         try:
             p_safe = float(debug.get("p_safe"))
         except (TypeError, ValueError):
@@ -645,10 +688,14 @@ def _bo_trace_summary(trace):
             ls_mean = None
         if ls_mean is not None and math.isfinite(ls_mean):
             ls_vals.append(ls_mean)
+    n_llm_picks, n_llm_cand_steps = _trace_llm_pick_counts(trace)
     return {
         "first_safe_eval": first_safe,
         "n_safe_evals": int(n_safe),
         "n_eic_steps": int(n_eic),
+        "llm_pick_rate": (
+            round(float(n_llm_picks) / float(n_llm_cand_steps), 6)
+            if n_llm_cand_steps > 0 else None),
         "mean_p_safe": (
             round(sum(p_vals) / float(len(p_vals)), 6) if p_vals else None),
         "mean_ls": (
@@ -840,7 +887,8 @@ def _run_bo_strategy_with_switch(strategy, scenario, grounded_spec, score_fn,
                                  fidelity, budget, bo_mode, search_seed,
                                  search_env_seeds, holdout_seeds,
                                  static_report=None, runner_up_switch="off",
-                                 init_points=None, warm_observations=None):
+                                 init_points=None, warm_observations=None,
+                                 n_init=None):
     """Run one strategy's BO search, optionally switching after k1 evals."""
     budget = max(0, int(budget))
     search_seeds = _resolve_seed_tuple(
@@ -848,6 +896,7 @@ def _run_bo_strategy_with_switch(strategy, scenario, grounded_spec, score_fn,
     traces = []
     candidates = []
     n_search_evals = 0
+    first_history = None
     original_strategy = str(strategy)
     current_strategy = original_strategy
     switched = False
@@ -856,7 +905,10 @@ def _run_bo_strategy_with_switch(strategy, scenario, grounded_spec, score_fn,
 
     def _run_stage(strategy_name, stage_budget, stage_init=None,
                    stage_warm=None):
-        nonlocal n_search_evals
+        nonlocal n_search_evals, first_history
+        extra_kwargs = {}
+        if n_init is not None:
+            extra_kwargs["n_init"] = int(n_init)
         result = solver.optimize_strategy(
             strategy_name,
             scenario,
@@ -871,8 +923,11 @@ def _run_bo_strategy_with_switch(strategy, scenario, grounded_spec, score_fn,
             ctrl_params=None,
             init_points=stage_init,
             warm_observations=stage_warm,
+            **extra_kwargs
         )
         n_search_evals += int(result.get("n_evals", 0) or 0)
+        if first_history is None:
+            first_history = list(result.get("history") or [])
         traces.extend(_bo_debug_trace(result.get("history")))
         candidates.append(_candidate_from_optimize_result(
             result, strategy_name, grounded_spec, score_fn))
@@ -921,6 +976,7 @@ def _run_bo_strategy_with_switch(strategy, scenario, grounded_spec, score_fn,
         "best_candidate": best,
         "final_strategy": final_strategy,
         "traces": traces,
+        "first_history": list(first_history or []),
         "n_search_evals": int(n_search_evals),
         "switched_strategy": bool(switched),
         "switched_from": switched_from,
@@ -1000,11 +1056,13 @@ def _run_calib_bo(scenario, grounded_spec, score_fn, fidelity, calib, budget,
         top = ordered[0] if ordered else names[0]
         holdout = _resolve_seed_tuple(holdout_seeds, _DEFAULT_HOLDOUT_SEEDS)
 
+        n_init = 4
         staged = _run_bo_strategy_with_switch(
             top, scenario, grounded_spec, score_fn, fidelity, budget,
             bo_mode, search_seed, search_env_seeds, holdout,
             static_report=static_report,
-            runner_up_switch=runner_up_switch)
+            runner_up_switch=runner_up_switch,
+            n_init=n_init)
         best = staged["best_candidate"]
         final_strategy = staged["final_strategy"]
         final = _verify_candidate(
@@ -1015,11 +1073,107 @@ def _run_calib_bo(scenario, grounded_spec, score_fn, fidelity, calib, budget,
         record = _arm_record(
             final, final_strategy, staged["n_search_evals"], started)
         record = _with_bo_trace(record, staged["traces"])
+        init_params = []
+        for row in list(staged.get("first_history") or [])[:n_init]:
+            if isinstance(row, dict) and isinstance(
+                    row.get("params"), dict):
+                init_params.append(row["params"])
+        record["init_diversity"] = llambo_warmstart.compute_init_diversity(
+            top, init_params)
         return _apply_switch_debug(
             record, staged["switched_strategy"],
             staged["switched_from"], staged["switched_to"])
     except Exception as exc:
         return _error_record("Calib-BO failed: %s" % exc, started=started)
+
+
+def _run_calib_llambo_divwarm(case_text, semantic_spec, scenario,
+                              grounded_spec, score_fn, fidelity, calib,
+                              client, budget, bo_mode="cbo", search_seed=0,
+                              search_env_seeds=None, holdout_seeds=None,
+                              runner_up_switch="off"):
+    """Calib-LLAMBO-DivWarm: Top-1 fixed strategy + diverse LLM warm start.
+
+    The strategy is the exact calibration Top-1 used by Calib-BO.  A single
+    controlled LLM call proposes globally spread Stage-1 warm-start points for
+    that fixed strategy; points are diversity-filtered and LHS-backfilled, then
+    handed to plain constrained BO without any ``candidate_proposer``.
+    """
+    started = time.perf_counter()
+    llm_s = 0.0
+    llm_ended = started
+    try:
+        budget = max(0, int(budget))
+        search_seeds = _resolve_seed_tuple(
+            search_env_seeds, _DEFAULT_SEARCH_ENV_SEEDS)
+        holdout = _resolve_seed_tuple(
+            holdout_seeds, _DEFAULT_HOLDOUT_SEEDS)
+
+        names = list(strategies.STRATEGY_NAMES)
+        static_report = diagnose.check_static_feasibility(
+            grounded_spec, calib, scenario)
+        ordered = api._strategy_priority(static_report, names)
+        strategy_name = ordered[0] if ordered else names[0]
+        st = strategies.get_strategy(strategy_name)
+
+        k_init = min(4, max(2, budget // 3))
+        llm_started = time.perf_counter()
+        warm = llambo_warmstart.select_diverse_warmstart(
+            client,
+            case_text,
+            semantic_spec,
+            scenario,
+            strategy_name,
+            calib=calib,
+            k_init=k_init,
+            search_seed=search_seed,
+        )
+        llm_ended = time.perf_counter()
+        llm_s = max(0.0, llm_ended - llm_started)
+        if not isinstance(warm, dict):
+            warm = {}
+        init_points = list(warm.get("init_points") or [])
+        n_init = len(init_points)
+
+        result = solver.optimize_strategy(
+            strategy_name,
+            scenario,
+            score_fn,
+            fidelity=fidelity,
+            executor=_EXECUTOR,
+            searcher=bo_mode,
+            budget=budget,
+            search_seed=int(search_seed),
+            eval_seeds=search_seeds,
+            racing=True,
+            ctrl_params=None,
+            init_points=init_points,
+            n_init=n_init,
+        )
+        traces = _bo_debug_trace(result.get("history"))
+        n_search_evals = int(result.get("n_evals", 0) or 0)
+        best_params = result.get("best_params") or st.default()
+        final = _verify_candidate(
+            scenario, best_params, strategy_name, fidelity, holdout,
+            grounded_spec, score_fn)
+        record = _arm_record(
+            final, strategy_name, n_search_evals, started,
+            llm_s=llm_s, sim_started=llm_ended)
+        record = _with_bo_trace(record, traces)
+        init_diversity = warm.get("init_diversity")
+        if init_diversity is None:
+            init_diversity = llambo_warmstart.compute_init_diversity(
+                strategy_name, init_points)
+        record["init_diversity"] = init_diversity
+        record["n_llm_kept"] = int(warm.get("n_llm_kept", 0) or 0)
+        record["n_lhs_backfill"] = int(
+            warm.get("n_lhs_backfill", 0) or 0)
+        return record
+    except Exception as exc:
+        return _error_record(
+            "Calib-LLAMBO-DivWarm failed: %s" % exc,
+            started=started,
+            llm_s=llm_s)
 
 
 def _run_calib_warm_bo(scenario, grounded_spec, score_fn, fidelity, calib,
@@ -1673,6 +1827,230 @@ def _run_apf_bo(scenario, grounded_spec, score_fn, fidelity, budget,
         return _error_record("APF-BO failed: %s" % exc, started=started)
 
 
+def _run_hybrid_llambo(case_text, semantic_spec, scenario, grounded_spec,
+                       score_fn, fidelity, calib, client, budget,
+                       bo_mode="cbo", search_seed=0,
+                       search_env_seeds=None, holdout_seeds=None,
+                       runner_up_switch="off"):
+    """Hybrid-LLAMBO: Calib-BO cold start + LLAMBO candidates in cBO/EIC."""
+    started = time.perf_counter()
+    llm_s = 0.0
+    search_seeds = _resolve_seed_tuple(
+        search_env_seeds, _DEFAULT_SEARCH_ENV_SEEDS)
+    holdout = _resolve_seed_tuple(holdout_seeds, _DEFAULT_HOLDOUT_SEEDS)
+    strategy_name = "intercept"
+    try:
+        names = list(strategies.STRATEGY_NAMES)
+        static_report = diagnose.check_static_feasibility(
+            grounded_spec, calib, scenario)
+        ordered = api._strategy_priority(static_report, names)
+        strategy_name = ordered[0] if ordered else names[0]
+        st = strategies.get_strategy(strategy_name)
+
+        def _candidate_proposer(history):
+            nonlocal llm_s
+            llm_started = time.perf_counter()
+            try:
+                proposed = llambo_warmstart.propose_llambo_candidates(
+                    client,
+                    case_text,
+                    semantic_spec,
+                    scenario,
+                    strategy_name,
+                    history,
+                    n_candidates=12,
+                    alpha=0.1,
+                    calib=calib,
+                )
+                if isinstance(proposed, dict):
+                    return proposed.get("candidates") or []
+                return None
+            except Exception:
+                return None
+            finally:
+                llm_s += time.perf_counter() - llm_started
+
+        search_started = time.perf_counter()
+        result = solver.optimize_strategy(
+            strategy_name,
+            scenario,
+            score_fn,
+            fidelity=fidelity,
+            executor=_EXECUTOR,
+            searcher=bo_mode,
+            budget=budget,
+            search_seed=int(search_seed),
+            eval_seeds=search_seeds,
+            racing=True,
+            ctrl_params=None,
+            n_init=4,
+            candidate_proposer=_candidate_proposer,
+        )
+        search_elapsed = time.perf_counter() - search_started
+        sim_s = max(0.0, search_elapsed - llm_s)
+        n_search_evals = int(result.get("n_evals", 0) or 0)
+        traces = _bo_debug_trace(result.get("history"))
+        best_params = result.get("best_params") or st.default()
+        holdout_started = time.perf_counter()
+        final = _verify_candidate(
+            scenario, best_params, strategy_name, fidelity,
+            holdout, grounded_spec, score_fn)
+        sim_s += time.perf_counter() - holdout_started
+        record = _arm_record(
+            final, strategy_name, n_search_evals, started,
+            llm_s=llm_s, sim_s=sim_s)
+        return _with_bo_trace(record, traces)
+    except Exception as exc:
+        return _error_record(
+            "Hybrid-LLAMBO failed: %s" % exc,
+            strategy=strategy_name,
+            started=started,
+            llm_s=llm_s)
+
+
+def _run_calib_ucb_cbo(scenario, grounded_spec, score_fn, fidelity, calib,
+                       budget, bo_mode="cbo", search_seed=0,
+                       search_env_seeds=None, holdout_seeds=None):
+    """Calib-UCB-CBO: symmetric Top-2 UCB allocation over cBO/EIC arms."""
+    started = time.perf_counter()
+    search_seeds = _resolve_seed_tuple(
+        search_env_seeds, _DEFAULT_SEARCH_ENV_SEEDS)
+    holdout = _resolve_seed_tuple(holdout_seeds, _DEFAULT_HOLDOUT_SEEDS)
+    try:
+        names = list(strategies.STRATEGY_NAMES)
+        static_report = diagnose.check_static_feasibility(
+            grounded_spec, calib, scenario)
+        ordered = api._strategy_priority(static_report, names)
+        top2 = list(ordered[:2]) or names[:1]
+        budget = max(0, int(budget))
+
+        result = solver.optimize_ucb_strategies(
+            top2,
+            scenario,
+            score_fn,
+            fidelity=fidelity,
+            executor=_EXECUTOR,
+            searcher=bo_mode,
+            budget=budget,
+            search_seed=int(search_seed),
+            eval_seeds=search_seeds,
+            racing=True,
+            n_init_per_arm=3,
+            c_ucb=0.35,
+            candidate_proposer_factory=None,
+            lazy_activate=True,
+            n_init_primary=4,
+            n_init_secondary=3,
+        )
+        traces = _bo_debug_trace(result.get("history"))
+        n_search_evals = int(result.get("n_evals", 0) or 0)
+        winner = str(result.get("strategy") or top2[0])
+        best_params = result.get("best_params") or strategies.get_strategy(
+            winner).default()
+        final = _verify_candidate(
+            scenario, best_params, winner, fidelity, holdout,
+            grounded_spec, score_fn)
+        record = _arm_record(
+            final, winner, n_search_evals, started, llm_s=0.0)
+        record = _with_bo_trace(record, traces)
+        record["ucb_alloc"] = dict(result.get("ucb_alloc") or {})
+        record["ucb_trace"] = list(result.get("ucb_trace") or [])
+        return record
+    except Exception as exc:
+        return _error_record("Calib-UCB-CBO failed: %s" % exc, started=started)
+
+
+def _run_hybrid_llambo_ucb(case_text, semantic_spec, scenario, grounded_spec,
+                           score_fn, fidelity, calib, client, budget,
+                           bo_mode="cbo", search_seed=0,
+                           search_env_seeds=None, holdout_seeds=None,
+                           runner_up_switch="off"):
+    """Hybrid-LLAMBO-UCB: symmetric Top-2 UCB arms with LLAMBO proposers."""
+    started = time.perf_counter()
+    llm_s = 0.0
+    search_seeds = _resolve_seed_tuple(
+        search_env_seeds, _DEFAULT_SEARCH_ENV_SEEDS)
+    holdout = _resolve_seed_tuple(holdout_seeds, _DEFAULT_HOLDOUT_SEEDS)
+    strategy_name = None
+    try:
+        names = list(strategies.STRATEGY_NAMES)
+        static_report = diagnose.check_static_feasibility(
+            grounded_spec, calib, scenario)
+        ordered = api._strategy_priority(static_report, names)
+        top2 = list(ordered[:2]) or names[:1]
+        budget = max(0, int(budget))
+
+        def _proposer_factory(s_name):
+            def _candidate_proposer(arm_history):
+                nonlocal llm_s
+                llm_started = time.perf_counter()
+                try:
+                    proposed = llambo_warmstart.propose_llambo_candidates(
+                        client,
+                        case_text,
+                        semantic_spec,
+                        scenario,
+                        s_name,
+                        arm_history,
+                        n_candidates=12,
+                        alpha=0.1,
+                        calib=calib,
+                    )
+                    if isinstance(proposed, dict):
+                        return proposed.get("candidates") or []
+                    return None
+                except Exception:
+                    return None
+                finally:
+                    llm_s += time.perf_counter() - llm_started
+            return _candidate_proposer
+
+        search_started = time.perf_counter()
+        result = solver.optimize_ucb_strategies(
+            top2,
+            scenario,
+            score_fn,
+            fidelity=fidelity,
+            executor=_EXECUTOR,
+            searcher=bo_mode,
+            budget=budget,
+            search_seed=int(search_seed),
+            eval_seeds=search_seeds,
+            racing=True,
+            n_init_per_arm=3,
+            c_ucb=0.35,
+            candidate_proposer_factory=_proposer_factory,
+            lazy_activate=True,
+            n_init_primary=4,
+            n_init_secondary=3,
+        )
+        search_elapsed = time.perf_counter() - search_started
+        sim_s = max(0.0, search_elapsed - llm_s)
+        traces = _bo_debug_trace(result.get("history"))
+        n_search_evals = int(result.get("n_evals", 0) or 0)
+        strategy_name = str(result.get("strategy") or top2[0])
+        best_params = result.get("best_params") or strategies.get_strategy(
+            strategy_name).default()
+        holdout_started = time.perf_counter()
+        final = _verify_candidate(
+            scenario, best_params, strategy_name, fidelity, holdout,
+            grounded_spec, score_fn)
+        sim_s += time.perf_counter() - holdout_started
+        record = _arm_record(
+            final, strategy_name, n_search_evals, started,
+            llm_s=llm_s, sim_s=sim_s)
+        record = _with_bo_trace(record, traces)
+        record["ucb_alloc"] = dict(result.get("ucb_alloc") or {})
+        record["ucb_trace"] = list(result.get("ucb_trace") or [])
+        return record
+    except Exception as exc:
+        return _error_record(
+            "Hybrid-LLAMBO-UCB failed: %s" % exc,
+            strategy=strategy_name,
+            started=started,
+            llm_s=llm_s)
+
+
 def _run_single_agent_e2e(case_text, semantic_spec, scenario, grounded_spec,
                           score_fn, fidelity, calib, client, budget,
                           search_seed=0, search_env_seeds=None,
@@ -1757,6 +2135,12 @@ def _run_arm(arm, case_text, semantic_spec, scenario, grounded_spec,
             bo_mode=bo_mode, search_seed=search_seed,
             search_env_seeds=search_env_seeds, holdout_seeds=holdout_seeds,
             runner_up_switch=runner_up_switch)
+    if arm == "calib_llambo_divwarm":
+        return _run_calib_llambo_divwarm(
+            case_text, semantic_spec, scenario, grounded_spec, score_fn,
+            fidelity, calib, client, budget, bo_mode=bo_mode,
+            search_seed=search_seed, search_env_seeds=search_env_seeds,
+            holdout_seeds=holdout_seeds, runner_up_switch=runner_up_switch)
     if arm == "llm_blind":
         return _run_llm_blind(
             case_text, semantic_spec, scenario, grounded_spec, score_fn,
@@ -1789,6 +2173,23 @@ def _run_arm(arm, case_text, semantic_spec, scenario, grounded_spec,
             case_text, semantic_spec, scenario, grounded_spec, score_fn,
             fidelity, calib, client, budget, search_seed=search_seed,
             search_env_seeds=search_env_seeds, holdout_seeds=holdout_seeds)
+    if arm == "hybrid_llambo":
+        return _run_hybrid_llambo(
+            case_text, semantic_spec, scenario, grounded_spec, score_fn,
+            fidelity, calib, client, budget, bo_mode=bo_mode,
+            search_seed=search_seed, search_env_seeds=search_env_seeds,
+            holdout_seeds=holdout_seeds, runner_up_switch=runner_up_switch)
+    if arm == "calib_ucb_cbo":
+        return _run_calib_ucb_cbo(
+            scenario, grounded_spec, score_fn, fidelity, calib, budget,
+            bo_mode=bo_mode, search_seed=search_seed,
+            search_env_seeds=search_env_seeds, holdout_seeds=holdout_seeds)
+    if arm == "hybrid_llambo_ucb":
+        return _run_hybrid_llambo_ucb(
+            case_text, semantic_spec, scenario, grounded_spec, score_fn,
+            fidelity, calib, client, budget, bo_mode=bo_mode,
+            search_seed=search_seed, search_env_seeds=search_env_seeds,
+            holdout_seeds=holdout_seeds, runner_up_switch=runner_up_switch)
     raise ValueError("unknown arm: %r" % arm)
 
 
@@ -1969,6 +2370,28 @@ def _mean_trace_field(records, field):
     return round(sum(values) / float(len(values)), 4)
 
 
+def _record_llm_pick_rate(record):
+    """Per-record LLM pick fraction over steps with ``n_llm_cand > 0``."""
+    if not isinstance(record, dict):
+        return None
+    trace = record.get("bo_trace")
+    if isinstance(trace, list) and trace:
+        picks, total = _trace_llm_pick_counts(trace)
+        if total > 0:
+            return float(picks) / float(total)
+    summary = record.get("bo_trace_summary")
+    if isinstance(summary, dict):
+        value = summary.get("llm_pick_rate")
+        if value is not None:
+            try:
+                value = float(value)
+            except (TypeError, ValueError):
+                return None
+            if math.isfinite(value):
+                return value
+    return None
+
+
 def _record_holdout_col0(record):
     """True when every holdout rollout of this arm record is collision-free."""
     if not isinstance(record, dict):
@@ -1999,6 +2422,40 @@ def _record_holdout_col0(record):
     except (TypeError, ValueError):
         return False
     return bool(math.isfinite(value) and value <= 0.0)
+
+
+def _holdout_seed_rates(records):
+    """Per-seed holdout capture / zero-collision rates from ``holdout_per_seed``."""
+    n_rows = 0
+    n_cap = 0
+    n_col0 = 0
+    for record in records or []:
+        if not isinstance(record, dict):
+            continue
+        per_seed = record.get("holdout_per_seed")
+        if not isinstance(per_seed, list):
+            continue
+        for item in per_seed:
+            if not isinstance(item, dict):
+                continue
+            n_rows += 1
+            if bool(item.get("captured", False)):
+                n_cap += 1
+            coll = item.get("collision_steps")
+            if coll is None:
+                continue
+            try:
+                coll = float(coll)
+            except (TypeError, ValueError):
+                continue
+            if math.isfinite(coll) and coll <= 0.0:
+                n_col0 += 1
+    if n_rows <= 0:
+        return None, None
+    return (
+        round(100.0 * n_cap / float(n_rows), 1),
+        round(100.0 * n_col0 / float(n_rows), 1),
+    )
 
 
 def _summarize_rows(rows, budget, arms=None):
@@ -2032,6 +2489,16 @@ def _summarize_rows(rows, budget, arms=None):
             1 for record in records if _record_holdout_col0(record))
         holdout_pass_ci = wilson_ci(passed, n)
         holdout_col0_ci = wilson_ci(holdout_col0, n)
+        seed_cap_pct, seed_col0_pct = _holdout_seed_rates(records)
+        llm_pick_values = []
+        for record in records:
+            rate = _record_llm_pick_rate(record)
+            if rate is not None:
+                llm_pick_values.append(float(rate))
+        llm_pick_rate = (
+            round(sum(llm_pick_values) / float(len(llm_pick_values)), 4)
+            if llm_pick_values else None)
+        init_diversity = _mean_numeric(records, "init_diversity")
         strategies_used = [
             record.get("strategy")
             for record in records
@@ -2062,6 +2529,10 @@ def _summarize_rows(rows, budget, arms=None):
                 round(holdout_col0_ci[0], 4),
                 round(holdout_col0_ci[1], 4),
             ],
+            "seed_cap_pct": seed_cap_pct,
+            "seed_col0_pct": seed_col0_pct,
+            "mean_init_diversity": init_diversity,
+            "init_diversity": init_diversity,
             "relaxed_passed": int(relaxed),
             "relaxed_pass_rate_pct": (
                 round(100.0 * relaxed / float(n), 1) if n else 0.0),
@@ -2089,6 +2560,8 @@ def _summarize_rows(rows, budget, arms=None):
             "avg_first_safe": _mean_trace_field(records, "first_safe_eval"),
             "avg_safe_evals": _mean_trace_field(records, "n_safe_evals"),
             "avg_eic_steps": _mean_trace_field(records, "n_eic_steps"),
+            "llm_pick_rate": llm_pick_rate,
+            "mean_llm_pick_rate": llm_pick_rate,
             "mean_p_safe": _mean_trace_field(records, "mean_p_safe"),
             "mean_ls": _mean_trace_field(records, "mean_ls"),
             "strategy_counts": dict(sorted(Counter(strategies_used).items())),
@@ -2110,6 +2583,7 @@ def _pooled_holdout_summary(rows, arms=None):
         col0 = sum(1 for record in records if _record_holdout_col0(record))
         pass_ci = wilson_ci(passed, n)
         col0_ci = wilson_ci(col0, n)
+        seed_cap_pct, seed_col0_pct = _holdout_seed_rates(records)
         pooled[arm] = {
             "budget_group": ARM_BUDGET_GROUP.get(arm, "unknown"),
             "n_pairs": n,
@@ -2123,6 +2597,8 @@ def _pooled_holdout_summary(rows, arms=None):
                 round(100.0 * col0 / float(n), 1) if n else 0.0),
             "col0_wilson95": [
                 round(col0_ci[0], 4), round(col0_ci[1], 4)],
+            "seed_cap_pct": seed_cap_pct,
+            "seed_col0_pct": seed_col0_pct,
         }
     return pooled
 
@@ -2191,6 +2667,24 @@ def _fmt_value(value, spec):
     return "n/a" if value is None else format(float(value), spec)
 
 
+def _fmt_pct_value(value):
+    if value is None:
+        return "n/a"
+    try:
+        return "{:.1f}%".format(float(value))
+    except (TypeError, ValueError):
+        return "n/a"
+
+
+def _fmt_fraction_pct(value):
+    if value is None:
+        return "n/a"
+    try:
+        return "{:.1f}%".format(100.0 * float(value))
+    except (TypeError, ValueError):
+        return "n/a"
+
+
 def _fmt_wilson(pct, ci):
     try:
         pct_text = format(float(pct), ".1f") + "%"
@@ -2236,15 +2730,15 @@ def _print_holdout_primary_table(fidelity, mode, budget, pooled, arms=None,
             seed_text, fidelity, mode, budget, n_search_seeds))
     print("=" * 150)
     print(
-        "{:<15} {:<24} {:>27} {:>14} {:>27} {:>14}".format(
+        "{:<15} {:<24} {:>27} {:>14} {:>27} {:>14} {:>10} {:>10}".format(
             "Arm", "Group", "Holdout Pass% [Wilson 95% CI]",
             "Per-seed Mean", "Holdout Col0% [Wilson 95% CI]",
-            "Per-seed Mean"))
+            "Per-seed Mean", "SeedCap%", "SeedCol0%"))
     print("-" * 150)
     for arm in selected_arms:
         item = pooled.get(arm) or {}
         print(
-            "{:<15} {:<24} {:>27} {:>14} {:>27} {:>14}".format(
+            "{:<15} {:<24} {:>27} {:>14} {:>27} {:>14} {:>10} {:>10}".format(
                 ARM_LABELS[arm],
                 ARM_BUDGET_GROUP.get(arm, "unknown"),
                 _fmt_wilson(item.get("pass_pct"),
@@ -2257,10 +2751,14 @@ def _print_holdout_primary_table(fidelity, mode, budget, pooled, arms=None,
                 _seed_mean_text(
                     multi_summary, arm, "holdout_col0_pct",
                     item.get("col0_pct")),
+                _fmt_pct_value(item.get("seed_cap_pct")),
+                _fmt_pct_value(item.get("seed_col0_pct")),
             ))
     print("-" * 150)
     print("Pooled across all (case, search_seed) pairs; per-seed mean across "
           "search seeds.")
+    print("SeedCap%/SeedCol0% are single-seed holdout capture / zero-collision "
+          "rates computed from holdout_per_seed.")
 
 
 def _print_paired_tests(paired_tests):
@@ -2352,22 +2850,43 @@ def _print_fidelity_table(fidelity, mode, budget, rows, summary, arms=None,
 
     print("")
     print("BO Debug Diagnostics")
-    print("-" * 108)
+    print("-" * 126)
     print(
-        "{:<24} {:>16} {:>16} {:>16} {:>16} {:>16}".format(
+        "{:<24} {:>16} {:>16} {:>16} {:>16} {:>16} {:>16}".format(
             "Arm", "AvgFirstSafe", "AvgSafeCnt", "AvgEICSteps",
-            "MeanPSafe", "MeanLS"))
-    print("-" * 108)
+            "MeanPSafe", "MeanLS", "LLMPickRate"))
+    print("-" * 126)
     for arm in selected_arms:
         item = summary.get(arm) or {}
         print(
-            "{:<24} {:>16} {:>16} {:>16} {:>16} {:>16}".format(
+            "{:<24} {:>16} {:>16} {:>16} {:>16} {:>16} {:>16}".format(
                 ARM_LABELS[arm],
                 _fmt_value(item.get("avg_first_safe"), ".2f"),
                 _fmt_value(item.get("avg_safe_evals"), ".2f"),
                 _fmt_value(item.get("avg_eic_steps"), ".2f"),
                 _fmt_value(item.get("mean_p_safe"), ".4f"),
-                _fmt_value(item.get("mean_ls"), ".4f")))
+                _fmt_value(item.get("mean_ls"), ".4f"),
+                _fmt_value(item.get("llm_pick_rate"), ".4f")))
+
+    print("")
+    print("Stage-1 / Per-Seed Diagnostics")
+    print("-" * 88)
+    print(
+        "{:<24} {:>12} {:>12} {:>10} {:>10}".format(
+            "Arm", "PerSeedCap%", "PerSeedCol0%", "InitDiv", "LLMPick%"))
+    print("-" * 88)
+    for arm in selected_arms:
+        item = summary.get(arm) or {}
+        init_div = item.get("mean_init_diversity")
+        if init_div is None:
+            init_div = item.get("init_diversity")
+        print(
+            "{:<24} {:>12} {:>12} {:>10} {:>10}".format(
+                ARM_LABELS[arm],
+                _fmt_pct_value(item.get("seed_cap_pct")),
+                _fmt_pct_value(item.get("seed_col0_pct")),
+                _fmt_value(init_div, ".4f"),
+                _fmt_fraction_pct(item.get("llm_pick_rate"))))
 
     print("")
     print("Per-case verdicts")
@@ -2406,6 +2925,10 @@ _MULTI_SEED_STAT_KEYS = (
     "pass_rate_pct",
     "holdout_pass_pct",
     "holdout_col0_pct",
+    "seed_cap_pct",
+    "seed_col0_pct",
+    "mean_init_diversity",
+    "init_diversity",
     "relaxed_pass_rate_pct",
     "capture_rate_pct",
     "zero_collision_rate_pct",
@@ -2414,6 +2937,8 @@ _MULTI_SEED_STAT_KEYS = (
     "avg_first_safe",
     "avg_safe_evals",
     "avg_eic_steps",
+    "llm_pick_rate",
+    "mean_llm_pick_rate",
     "mean_p_safe",
     "mean_ls",
 )
@@ -2486,6 +3011,27 @@ def _fmt_mean_std(entry, spec, suffix=""):
     return "{} ± {}{}".format(mean_text, std_text, suffix)
 
 
+def _fmt_fraction_pct_mean_std(entry):
+    """Format a [0,1] fraction entry as mean ± std percentages."""
+    if not isinstance(entry, dict):
+        return "n/a"
+    mean = entry.get("mean")
+    if mean is None:
+        return "n/a"
+    try:
+        mean_text = "{:.1f}%".format(100.0 * float(mean))
+    except (TypeError, ValueError):
+        return "n/a"
+    std = entry.get("std")
+    if std is None:
+        return mean_text
+    try:
+        return "{} ± {:.1f}%".format(
+            mean_text, 100.0 * float(std))
+    except (TypeError, ValueError):
+        return mean_text
+
+
 def _print_multi_seed_table(fidelity, mode, budget, seeds, n_cases,
                             multi_summary, arms=None):
     selected_arms = _resolve_arms(arms)
@@ -2520,23 +3066,46 @@ def _print_multi_seed_table(fidelity, mode, budget, seeds, n_cases,
     print("mean ± std across {} search seeds".format(len(seeds)))
     print("")
     print("BO Debug Diagnostics")
-    print("-" * 108)
+    print("-" * 126)
     print(
-        "{:<24} {:>16} {:>16} {:>16} {:>16} {:>16}".format(
+        "{:<24} {:>16} {:>16} {:>16} {:>16} {:>16} {:>16}".format(
             "Arm", "AvgFirstSafe", "AvgSafeCnt", "AvgEICSteps",
-            "MeanPSafe", "MeanLS"))
-    print("-" * 108)
+            "MeanPSafe", "MeanLS", "LLMPickRate"))
+    print("-" * 126)
     for arm in selected_arms:
         item = multi_summary.get(arm) or {}
         print(
-            "{:<24} {:>16} {:>16} {:>16} {:>16} {:>16}".format(
+            "{:<24} {:>16} {:>16} {:>16} {:>16} {:>16} {:>16}".format(
                 ARM_LABELS[arm],
                 _fmt_mean_std(item.get("avg_first_safe"), ".2f"),
                 _fmt_mean_std(item.get("avg_safe_evals"), ".2f"),
                 _fmt_mean_std(item.get("avg_eic_steps"), ".2f"),
                 _fmt_mean_std(item.get("mean_p_safe"), ".4f"),
                 _fmt_mean_std(item.get("mean_ls"), ".4f"),
+                _fmt_mean_std(item.get("llm_pick_rate"), ".4f"),
             ))
+
+    print("")
+    print("Stage-1 / Per-Seed Diagnostics")
+    print("-" * 112)
+    print(
+        "{:<24} {:>20} {:>20} {:>20} {:>20}".format(
+            "Arm", "PerSeedCap%", "PerSeedCol0%", "InitDiv", "LLMPick%"))
+    print("-" * 112)
+    for arm in selected_arms:
+        item = multi_summary.get(arm) or {}
+        init_entry = item.get("mean_init_diversity")
+        if not isinstance(init_entry, dict) or (
+                init_entry.get("mean") is None):
+            init_entry = item.get("init_diversity")
+        print(
+            "{:<24} {:>20} {:>20} {:>20} {:>20}".format(
+                ARM_LABELS[arm],
+                _fmt_mean_std(item.get("seed_cap_pct"), ".1f", "%"),
+                _fmt_mean_std(item.get("seed_col0_pct"), ".1f", "%"),
+                _fmt_mean_std(init_entry, ".4f"),
+                _fmt_fraction_pct_mean_std(
+                    item.get("llm_pick_rate"))))
 
 
 def _save_json(path, payload):
@@ -2556,9 +3125,10 @@ def main(argv=None):
     parser = argparse.ArgumentParser(
         description="Stage 3 OTTER eight-arm benchmark")
     parser.add_argument(
-        "--mode", choices=("pilot", "full", "rigor18"), default="pilot",
-        help="pilot = 6 cases, full = 12 clear E4 cases, rigor18 = balanced "
-             "18 clear E4 cases (default: pilot)")
+        "--mode", choices=("pilot", "full", "rigor18", "dev6"),
+        default="pilot",
+        help="pilot = 6 cases, dev6 = fast 6-case probe, full = 12 clear E4 "
+             "cases, rigor18 = balanced 18 clear E4 cases (default: pilot)")
     parser.add_argument(
         "--budget", type=_non_negative_int, default=12,
         help="search evaluations per case per arm (default: 12)")
