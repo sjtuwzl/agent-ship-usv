@@ -1253,6 +1253,274 @@ def select_and_warmstart(client, user_text, semantic_spec, scenario,
     }
 
 
+_LGBO_BINS = ("low", "mid", "high", "neutral")
+
+
+def _lgbo_candidate_names(strategy_names):
+    """Resolve the candidate strategy list for the one-shot LGBO prior."""
+    if strategy_names is None:
+        raw_names = list(strategies.STRATEGY_NAMES)
+    else:
+        raw_names = strategy_names
+        if isinstance(raw_names, str):
+            raw_names = [raw_names]
+        try:
+            raw_names = list(raw_names)
+        except TypeError:
+            raw_names = []
+    names = []
+    seen = set()
+    for item in raw_names:
+        name = str(item).strip()
+        if name in _STRATEGY_ORDER and name not in seen:
+            seen.add(name)
+            names.append(name)
+    if not names:
+        names = list(strategies.STRATEGY_NAMES)
+    return names
+
+
+def _lgbo_normalize_order(raw_order, candidate_names):
+    """Filter illegal names, de-duplicate, and append missing candidates."""
+    ordered = []
+    seen = set()
+    if isinstance(raw_order, (list, tuple)):
+        for item in raw_order:
+            if not isinstance(item, str):
+                continue
+            name = item.strip()
+            if name in candidate_names and name not in seen:
+                seen.add(name)
+                ordered.append(name)
+    for name in candidate_names:
+        if name not in seen:
+            seen.add(name)
+            ordered.append(name)
+    return ordered
+
+
+def _lgbo_fallback_order(calib, scenario, candidate_names, static_report=None):
+    """Fallback pruning order when the single LLM decision is unusable."""
+    fallback = []
+    if isinstance(calib, dict) and calib:
+        try:
+            from . import prior_distiller
+            prior = prior_distiller.distill_scenario_prior(
+                calib, scenario, strategy_names=candidate_names)
+            if isinstance(prior, dict):
+                fallback = list(prior.get("recommended_order") or [])
+        except Exception:
+            fallback = []
+    if not fallback and isinstance(static_report, dict):
+        try:
+            from . import api
+            fallback = list(api._strategy_priority(
+                static_report, candidate_names) or [])
+        except Exception:
+            fallback = []
+    if not fallback:
+        fallback = list(candidate_names)
+    return _lgbo_normalize_order(fallback, candidate_names)
+
+
+def _lgbo_static_hits_text(static_report, candidate_names):
+    """Compact by_strategy joint-hit summary (no numeric parameter tables)."""
+    if not isinstance(static_report, dict):
+        return None
+    stats = static_report.get("by_strategy")
+    if not isinstance(stats, dict) or not stats:
+        return None
+    rows = []
+    for name in candidate_names:
+        item = stats.get(name)
+        if not isinstance(item, dict):
+            continue
+        try:
+            hits = int(item.get("joint_hits", 0) or 0)
+        except (TypeError, ValueError):
+            hits = 0
+        try:
+            n_samples = int(item.get("n_samples", 0) or 0)
+        except (TypeError, ValueError):
+            n_samples = 0
+        rate = (100.0 * hits / n_samples) if n_samples > 0 else 0.0
+        rows.append((-hits, name, hits, n_samples, rate))
+    if not rows:
+        return None
+    rows.sort()
+    lines = ["Static constraint feasibility hits (current mission):"]
+    for _, name, hits, n_samples, rate in rows:
+        lines.append(
+            "  %s: joint_hits=%d/%d (%.1f%%)" % (
+                name, hits, n_samples, rate))
+    return "\n".join(lines)
+
+
+def select_lgbo_prior(client, user_text, semantic_spec, scenario, calib=None,
+                      grounded_spec=None, static_report=None,
+                      strategy_names=None):
+    """One-shot upfront qualitative decision for Prior-LGBO (Day 3).
+
+    The LLM receives only distilled qualitative physical profile cards (no raw
+    per-sample numeric tables, no lengthy reflection) together with the
+    mission text, semantic constraints/objectives/priority and an optional
+    compact static-feasibility hit summary.  It returns a pruning order over
+    candidate strategies and qualitative region preferences (low/mid/high/
+    neutral + confidence) for the top-ranked strategy's parameters.  The
+    preferences are later injected as a decaying GP prior mean bias by
+    ``solver.BOSearcher`` without changing the covariance kernel.
+
+    Returns
+    -------
+    dict
+        ``{"strategy": str, "strategy_order": list[str],
+        "region_preferences": dict, "raw_valid": bool,
+        "used_fallback": bool}``.
+    """
+    names = _lgbo_candidate_names(strategy_names)
+
+    prior_distiller = None
+    try:
+        from . import prior_distiller
+    except Exception:
+        prior_distiller = None
+
+    cards_text = None
+    if calib is not None and prior_distiller is not None:
+        try:
+            cards_text = prior_distiller.format_profile_cards(
+                calib, scenario, strategy_names=names)
+        except Exception:
+            cards_text = None
+
+    catalog_lines = []
+    for name in names:
+        try:
+            st = strategies.get_strategy(name)
+            params_text = ", ".join(str(p) for p in st.names)
+        except Exception:
+            params_text = "(unknown)"
+        catalog_lines.append("- %s: parameters=[%s]" % (name, params_text))
+
+    sem = semantic_spec if isinstance(semantic_spec, dict) else {}
+    semantic_payload = {
+        "constraints": sem.get("constraints", []),
+        "objectives": sem.get("objectives", []),
+        "priority": sem.get("priority", []),
+    }
+    sem_text = _json_compact(semantic_payload, sort_keys=True)
+
+    sys_msg = (
+        "You are an expert in multi-USV encirclement, OTTER underactuated "
+        "dynamics, and Bayesian optimization.  Make EXACTLY ONE upfront "
+        "qualitative decision for a Prior-LGBO optimizer; do not write a "
+        "long reflection or rationale.  Rank the candidate policy families "
+        "and give qualitative parameter-region preferences for the top-ranked "
+        "policy only.\n"
+        "Return ONLY a JSON object with exactly these keys:\n"
+        "- strategy_order: list of candidate strategy names ranked from most "
+        "to least recommended (pruning order), using only: {}.\n"
+        "- region_preferences: object keyed by parameter names of "
+        "strategy_order[0]; each value must be "
+        "{{\"bin\": \"low\"|\"mid\"|\"high\"|\"neutral\", "
+        "\"confidence\": float in [0.0, 1.0]}}.\n"
+        "Only use parameter names listed for the chosen strategy.  Profile "
+        "cards mark unseparated parameters as 'unknown': for any parameter "
+        "whose card says recommended_safe_interval: unknown, use "
+        "\"neutral\" with confidence 0.0 unless the mission text states an "
+        "overwhelming physical requirement; NEVER fabricate a high-confidence "
+        "preference for unknown parameters.  Safety note: under OTTER "
+        "underactuated dynamics, overly aggressive speed or a tiny ring "
+        "radius often causes collisions on unseen seeds; preserve safe "
+        "clearance (collision_steps == 0).".format(", ".join(names))
+    )
+
+    pieces = [
+        "Mission: {}".format(user_text if user_text is not None else ""),
+        "Scenario: {}".format(scenario),
+        "Candidate strategies and parameter names:\n{}".format(
+            "\n".join(catalog_lines)),
+        "Semantic spec (constraints / objectives / priority): {}".format(
+            sem_text),
+    ]
+    if cards_text:
+        pieces.append(
+            "Physical prior cards (qualitative distilled priors only; no raw "
+            "sample rows):\n{}".format(cards_text))
+    static_text = _lgbo_static_hits_text(static_report, names)
+    if static_text:
+        pieces.append(static_text)
+    pieces.append(
+        "Make the single upfront decision now and return the JSON object "
+        "with strategy_order and region_preferences for strategy_order[0].")
+
+    user_msg = "\n".join(pieces)
+
+    raw = None
+    try:
+        raw = client.ask_json(sys_msg, user_msg, tag="lgbo_prior")
+    except Exception:
+        raw = None
+    if isinstance(raw, str):
+        try:
+            raw = json.loads(raw)
+        except (TypeError, ValueError):
+            raw = None
+    if not isinstance(raw, dict):
+        raw = {}
+
+    candidate_order = raw.get("strategy_order")
+    raw_valid = False
+    if isinstance(candidate_order, (list, tuple)):
+        for item in candidate_order:
+            if isinstance(item, str) and item.strip() in names:
+                raw_valid = True
+                break
+    if raw_valid:
+        ordered = _lgbo_normalize_order(candidate_order, names)
+    else:
+        ordered = _lgbo_fallback_order(
+            calib, scenario, names, static_report=static_report)
+    selected_strategy = ordered[0]
+
+    prefs = {}
+    try:
+        st = strategies.get_strategy(selected_strategy)
+        valid_params = set(st.names)
+    except Exception:
+        valid_params = set()
+    raw_prefs = raw.get("region_preferences")
+    if isinstance(raw_prefs, dict):
+        for key, item in raw_prefs.items():
+            pname = str(key).strip()
+            if pname not in valid_params:
+                continue
+            if not isinstance(item, dict):
+                continue
+            bin_raw = item.get("bin")
+            if not isinstance(bin_raw, str):
+                continue
+            bin_name = bin_raw.strip()
+            if bin_name not in _LGBO_BINS:
+                continue
+            try:
+                conf = float(item.get("confidence", 0.0))
+            except (TypeError, ValueError):
+                conf = 0.0
+            if not math.isfinite(conf):
+                conf = 0.0
+            conf = min(1.0, max(0.0, float(conf)))
+            prefs[pname] = {"bin": bin_name, "confidence": float(conf)}
+
+    return {
+        "strategy": str(selected_strategy),
+        "strategy_order": list(ordered),
+        "region_preferences": prefs,
+        "raw_valid": bool(raw_valid),
+        "used_fallback": bool(not raw_valid),
+    }
+
+
 def select_diverse_warmstart(client, user_text, semantic_spec, scenario,
                              strategy_name, calib=None, k_init=4,
                              min_norm_dist=0.25, search_seed=0):

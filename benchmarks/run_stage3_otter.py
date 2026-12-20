@@ -74,7 +74,9 @@ RIGOR18_IDS = (
 # Fast six-case probe covering all scenarios and priority/numeric buckets.
 DEV6_IDS = ("std_01", "std_02", "std_03", "prio_01", "prio_02", "num_02")
 
-ARM_ORDER = ("random_all", "bo_all", "calib_bo", "calib_warm_bo",
+ARM_ORDER = ("random_all", "bo_all", "prior_lgbo",
+             "mf_labo", "prior_mf_labo",
+             "calib_bo", "calib_warm_bo",
              "calib_llambo_divwarm", "llm_blind",
              "calib_llambo", "calib_llambo_iter", "calib_sh_cbo",
              "apf_bo", "single_agent_e2e", "hybrid_llambo",
@@ -82,6 +84,9 @@ ARM_ORDER = ("random_all", "bo_all", "calib_bo", "calib_warm_bo",
 ARM_LABELS = {
     "random_all": "Random-All",
     "bo_all": "BO-All",
+    "prior_lgbo": "Prior-LGBO",
+    "mf_labo": "MF-LABO",
+    "prior_mf_labo": "Prior-MF-LABO",
     "calib_bo": "Calib-BO",
     "calib_warm_bo": "Calib-WarmBO",
     "calib_llambo_divwarm": "Calib-LLAMBO-DivWarm",
@@ -99,6 +104,9 @@ ARM_BUDGET_GROUP = {
     "random_all": "cold_start",
     "apf_bo": "cold_start",
     "bo_all": "cold_start",
+    "prior_lgbo": "cold_start",
+    "mf_labo": "cold_start",
+    "prior_mf_labo": "cold_start",
     "calib_bo": "cold_start",
     "calib_llambo_divwarm": "cold_start",
     "llm_blind": "cold_start",
@@ -121,6 +129,11 @@ _PAIRED_COMPARISONS = (
     ("calib_llambo_divwarm", "calib_bo"),
     ("hybrid_llambo_ucb", "calib_ucb_cbo"),
     ("hybrid_llambo_ucb", "calib_bo"),
+    ("prior_lgbo", "calib_bo"),
+    ("prior_lgbo", "hybrid_llambo"),
+    ("mf_labo", "calib_bo"),
+    ("prior_mf_labo", "calib_bo"),
+    ("prior_mf_labo", "prior_lgbo"),
 )
 
 _EXECUTOR = "otter"
@@ -409,6 +422,7 @@ def _compact_per_seed(rows, seeds=None):
             seed = index
         compact.append({
             "seed": seed,
+            "passed": bool(row.get("passed", False)),
             "captured": bool(row.get("captured", False)),
             "capture_time": _maybe_round(row.get("capture_time")),
             "min_pair_dist": _maybe_round(row.get("min_pair_dist")),
@@ -436,6 +450,28 @@ def _split_budget(total, n):
     return [base + (1 if i < remainder else 0) for i in range(n)]
 
 
+def _evaluate_single_seed(metrics, grounded_spec):
+    """Evaluate one single-seed rollout against the grounded spec.
+
+    Uses ``spec_eval.evaluate_spec`` when available; otherwise falls back to
+    ``spec_eval.check_satisfied``, the exact predicate used by the aggregate
+    verdict, so per-seed pass matches the aggregate hard-constraint contract.
+    """
+    evaluator = getattr(spec_eval, "evaluate_spec", None)
+    if callable(evaluator):
+        try:
+            ev = evaluator(metrics, grounded_spec)
+            if isinstance(ev, dict):
+                return bool(ev.get("passed", False))
+        except Exception:
+            pass
+    try:
+        ok, _violations = spec_eval.check_satisfied(metrics, grounded_spec)
+    except Exception:
+        return False
+    return bool(ok)
+
+
 def _verify_candidate(scenario, params, strategy, fidelity, seeds,
                       grounded_spec, score_fn):
     """Aggregate rollouts and check all hard constraints."""
@@ -449,11 +485,18 @@ def _verify_candidate(scenario, params, strategy, fidelity, seeds,
         None,
     )
     passed, violations = spec_eval.check_satisfied(metrics, grounded_spec)
+    per_seed = []
+    for row in rows or []:
+        if not isinstance(row, dict):
+            continue
+        seed_row = dict(row)
+        seed_row["passed"] = _evaluate_single_seed(seed_row, grounded_spec)
+        per_seed.append(seed_row)
     return {
         "params": dict(params or {}),
         "strategy": str(strategy),
         "metrics": metrics,
-        "per_seed": rows,
+        "per_seed": per_seed,
         "seeds": [int(s) for s in (seeds or ())],
         "passed": bool(passed),
         "violations": violations,
@@ -1827,6 +1870,259 @@ def _run_apf_bo(scenario, grounded_spec, score_fn, fidelity, budget,
         return _error_record("APF-BO failed: %s" % exc, started=started)
 
 
+def _run_prior_lgbo(case_text, semantic_spec, scenario, grounded_spec,
+                    score_fn, fidelity, calib, client, budget,
+                    bo_mode="cbo", search_seed=0, search_env_seeds=None,
+                    holdout_seeds=None, runner_up_switch="off"):
+    """Prior-LGBO: one upfront qualitative decision + decaying GP prior mean."""
+    started = time.perf_counter()
+    llm_s = 0.0
+    strategy_name = "intercept"
+    region_preferences = {}
+    strategy_order = []
+    try:
+        budget = max(0, int(budget))
+        search_seeds = _resolve_seed_tuple(
+            search_env_seeds, _DEFAULT_SEARCH_ENV_SEEDS)
+        holdout = _resolve_seed_tuple(holdout_seeds, _DEFAULT_HOLDOUT_SEEDS)
+        try:
+            static_report = diagnose.check_static_feasibility(
+                grounded_spec, calib, scenario)
+        except Exception:
+            static_report = None
+
+        llm_started = time.perf_counter()
+        try:
+            selection = llambo_warmstart.select_lgbo_prior(
+                client,
+                case_text,
+                semantic_spec,
+                scenario,
+                calib=calib,
+                grounded_spec=grounded_spec,
+                static_report=static_report,
+                strategy_names=list(strategies.STRATEGY_NAMES),
+            )
+        except Exception:
+            selection = None
+        llm_ended = time.perf_counter()
+        llm_s += max(0.0, llm_ended - llm_started)
+
+        if not isinstance(selection, dict):
+            selection = {}
+        strategy_name = str(selection.get("strategy") or "intercept")
+        try:
+            st = strategies.get_strategy(strategy_name)
+        except Exception:
+            strategy_name = "intercept"
+            st = strategies.get_strategy(strategy_name)
+        raw_prefs = selection.get("region_preferences")
+        region_preferences = (
+            dict(raw_prefs) if isinstance(raw_prefs, dict) else {})
+        raw_order = selection.get("strategy_order")
+        strategy_order = (
+            list(raw_order) if isinstance(raw_order, (list, tuple)) else [])
+
+        result = solver.optimize_strategy(
+            strategy_name,
+            scenario,
+            score_fn,
+            fidelity=fidelity,
+            executor=_EXECUTOR,
+            searcher=bo_mode,
+            budget=budget,
+            search_seed=int(search_seed),
+            eval_seeds=search_seeds,
+            racing=True,
+            n_init=4,
+            prior_prefs=region_preferences,
+        )
+        traces = _bo_debug_trace(result.get("history"))
+        n_search_evals = int(result.get("n_evals", 0) or 0)
+        best_params = result.get("best_params") or st.default()
+        final = _verify_candidate(
+            scenario, best_params, strategy_name, fidelity, holdout,
+            grounded_spec, score_fn)
+        record = _arm_record(
+            final, strategy_name, n_search_evals, started,
+            llm_s=llm_s, sim_started=llm_ended)
+        record = _with_bo_trace(record, traces)
+        record["prior_prefs"] = dict(region_preferences)
+        record["prior_strategy_order"] = list(strategy_order)
+        return record
+    except Exception as exc:
+        return _error_record(
+            "Prior-LGBO failed: %s" % exc,
+            strategy=strategy_name,
+            started=started,
+            llm_s=llm_s)
+
+
+def _attach_mf_fields(record, result):
+    """Attach MF-LABO accounting fields while preserving the arm record."""
+    result = result if isinstance(result, dict) else {}
+    record["n_lf_evals"] = int(result.get("n_lf_evals", 0) or 0)
+    record["n_hf_evals"] = int(result.get("n_hf_evals", 0) or 0)
+    try:
+        lf_sim_s = float(result.get("lf_sim_s", 0.0) or 0.0)
+    except (TypeError, ValueError):
+        lf_sim_s = 0.0
+    try:
+        hf_sim_s = float(result.get("hf_sim_s", 0.0) or 0.0)
+    except (TypeError, ValueError):
+        hf_sim_s = 0.0
+    record["lf_sim_s"] = float(lf_sim_s)
+    record["hf_sim_s"] = float(hf_sim_s)
+    summary = result.get("mf_summary")
+    record["mf_summary"] = dict(summary) if isinstance(summary, dict) else {}
+    return record
+
+
+def _run_mf_labo(scenario, grounded_spec, score_fn, fidelity, calib, budget,
+                 search_seed=0, search_env_seeds=None, holdout_seeds=None):
+    """MF-LABO: calibration Top-1 strategy + KOH dual-fidelity GP."""
+    started = time.perf_counter()
+    strategy_name = "intercept"
+    try:
+        budget = max(0, int(budget))
+        search_seeds = _resolve_seed_tuple(
+            search_env_seeds, _DEFAULT_SEARCH_ENV_SEEDS)
+        holdout = _resolve_seed_tuple(holdout_seeds, _DEFAULT_HOLDOUT_SEEDS)
+        names = list(strategies.STRATEGY_NAMES)
+        static_report = diagnose.check_static_feasibility(
+            grounded_spec, calib, scenario)
+        ordered = api._strategy_priority(static_report, names)
+        strategy_name = ordered[0] if ordered else names[0]
+        st = strategies.get_strategy(strategy_name)
+        result = solver.optimize_mf_labo(
+            strategy_name,
+            scenario,
+            score_fn,
+            fidelity=fidelity,
+            high_executor=_EXECUTOR,
+            low_executor="pid_aw_lpf",
+            budget=budget,
+            lf_budget=24,
+            n_lf_init=16,
+            n_hf_init=4,
+            tau=0.5,
+            search_seed=int(search_seed),
+            eval_seeds=search_seeds,
+            ctrl_params=None,
+            racing=True,
+        )
+        traces = _bo_debug_trace(result.get("history"))
+        n_search_evals = int(result.get("n_evals", 0) or 0)
+        best_params = result.get("best_params") or st.default()
+        final = _verify_candidate(
+            scenario, best_params, strategy_name, fidelity, holdout,
+            grounded_spec, score_fn)
+        record = _arm_record(
+            final, strategy_name, n_search_evals, started, llm_s=0.0)
+        record = _with_bo_trace(record, traces)
+        return _attach_mf_fields(record, result)
+    except Exception as exc:
+        return _error_record(
+            "MF-LABO failed: %s" % exc,
+            strategy=strategy_name,
+            started=started)
+
+
+def _run_prior_mf_labo(case_text, semantic_spec, scenario, grounded_spec,
+                       score_fn, fidelity, calib, client, budget,
+                       search_seed=0, search_env_seeds=None,
+                       holdout_seeds=None):
+    """Prior-MF-LABO: one-shot Prior-LGBO decision + MF-LABO search."""
+    started = time.perf_counter()
+    llm_s = 0.0
+    strategy_name = "intercept"
+    region_preferences = {}
+    strategy_order = []
+    try:
+        budget = max(0, int(budget))
+        search_seeds = _resolve_seed_tuple(
+            search_env_seeds, _DEFAULT_SEARCH_ENV_SEEDS)
+        holdout = _resolve_seed_tuple(holdout_seeds, _DEFAULT_HOLDOUT_SEEDS)
+        try:
+            static_report = diagnose.check_static_feasibility(
+                grounded_spec, calib, scenario)
+        except Exception:
+            static_report = None
+
+        llm_started = time.perf_counter()
+        try:
+            selection = llambo_warmstart.select_lgbo_prior(
+                client,
+                case_text,
+                semantic_spec,
+                scenario,
+                calib=calib,
+                grounded_spec=grounded_spec,
+                static_report=static_report,
+                strategy_names=list(strategies.STRATEGY_NAMES),
+            )
+        except Exception:
+            selection = None
+        llm_ended = time.perf_counter()
+        llm_s += max(0.0, llm_ended - llm_started)
+
+        if not isinstance(selection, dict):
+            selection = {}
+        strategy_name = str(selection.get("strategy") or "intercept")
+        try:
+            st = strategies.get_strategy(strategy_name)
+        except Exception:
+            strategy_name = "intercept"
+            st = strategies.get_strategy(strategy_name)
+        raw_prefs = selection.get("region_preferences")
+        region_preferences = (
+            dict(raw_prefs) if isinstance(raw_prefs, dict) else {})
+        raw_order = selection.get("strategy_order")
+        strategy_order = (
+            list(raw_order) if isinstance(raw_order, (list, tuple)) else [])
+
+        result = solver.optimize_mf_labo(
+            strategy_name,
+            scenario,
+            score_fn,
+            fidelity=fidelity,
+            high_executor=_EXECUTOR,
+            low_executor="pid_aw_lpf",
+            budget=budget,
+            lf_budget=24,
+            n_lf_init=16,
+            n_hf_init=4,
+            tau=0.5,
+            search_seed=int(search_seed),
+            eval_seeds=search_seeds,
+            ctrl_params=None,
+            racing=True,
+            prior_prefs=region_preferences,
+            prior_weight=0.6,
+            prior_decay=0.25,
+        )
+        traces = _bo_debug_trace(result.get("history"))
+        n_search_evals = int(result.get("n_evals", 0) or 0)
+        best_params = result.get("best_params") or st.default()
+        final = _verify_candidate(
+            scenario, best_params, strategy_name, fidelity, holdout,
+            grounded_spec, score_fn)
+        record = _arm_record(
+            final, strategy_name, n_search_evals, started,
+            llm_s=llm_s, sim_started=llm_ended)
+        record = _with_bo_trace(record, traces)
+        record = _attach_mf_fields(record, result)
+        record["prior_prefs"] = dict(region_preferences)
+        record["prior_strategy_order"] = list(strategy_order)
+        return record
+    except Exception as exc:
+        return _error_record(
+            "Prior-MF-LABO failed: %s" % exc,
+            strategy=strategy_name,
+            started=started,
+            llm_s=llm_s)
+
+
 def _run_hybrid_llambo(case_text, semantic_spec, scenario, grounded_spec,
                        score_fn, fidelity, calib, client, budget,
                        bo_mode="cbo", search_seed=0,
@@ -2122,6 +2418,22 @@ def _run_arm(arm, case_text, semantic_spec, scenario, grounded_spec,
         return _run_split_arm(
             scenario, grounded_spec, score_fn, fidelity, budget,
             bo_mode, "BO-All", search_seed=search_seed,
+            search_env_seeds=search_env_seeds, holdout_seeds=holdout_seeds)
+    if arm == "prior_lgbo":
+        return _run_prior_lgbo(
+            case_text, semantic_spec, scenario, grounded_spec, score_fn,
+            fidelity, calib, client, budget, bo_mode=bo_mode,
+            search_seed=search_seed, search_env_seeds=search_env_seeds,
+            holdout_seeds=holdout_seeds, runner_up_switch=runner_up_switch)
+    if arm == "mf_labo":
+        return _run_mf_labo(
+            scenario, grounded_spec, score_fn, fidelity, calib, budget,
+            search_seed=search_seed, search_env_seeds=search_env_seeds,
+            holdout_seeds=holdout_seeds)
+    if arm == "prior_mf_labo":
+        return _run_prior_mf_labo(
+            case_text, semantic_spec, scenario, grounded_spec, score_fn,
+            fidelity, calib, client, budget, search_seed=search_seed,
             search_env_seeds=search_env_seeds, holdout_seeds=holdout_seeds)
     if arm == "calib_bo":
         return _run_calib_bo(
@@ -2425,8 +2737,9 @@ def _record_holdout_col0(record):
 
 
 def _holdout_seed_rates(records):
-    """Per-seed holdout capture / zero-collision rates from ``holdout_per_seed``."""
+    """Per-seed holdout pass / capture / zero-collision rates from ``holdout_per_seed``."""
     n_rows = 0
+    n_pass = 0
     n_cap = 0
     n_col0 = 0
     for record in records or []:
@@ -2439,6 +2752,8 @@ def _holdout_seed_rates(records):
             if not isinstance(item, dict):
                 continue
             n_rows += 1
+            if bool(item.get("passed", False)):
+                n_pass += 1
             if bool(item.get("captured", False)):
                 n_cap += 1
             coll = item.get("collision_steps")
@@ -2451,10 +2766,11 @@ def _holdout_seed_rates(records):
             if math.isfinite(coll) and coll <= 0.0:
                 n_col0 += 1
     if n_rows <= 0:
-        return None, None
+        return None, None, None
     return (
         round(100.0 * n_cap / float(n_rows), 1),
         round(100.0 * n_col0 / float(n_rows), 1),
+        round(float(n_pass) / float(n_rows), 6),
     )
 
 
@@ -2489,7 +2805,8 @@ def _summarize_rows(rows, budget, arms=None):
             1 for record in records if _record_holdout_col0(record))
         holdout_pass_ci = wilson_ci(passed, n)
         holdout_col0_ci = wilson_ci(holdout_col0, n)
-        seed_cap_pct, seed_col0_pct = _holdout_seed_rates(records)
+        seed_cap_pct, seed_col0_pct, per_seed_pass_rate = _holdout_seed_rates(
+            records)
         llm_pick_values = []
         for record in records:
             rate = _record_llm_pick_rate(record)
@@ -2529,6 +2846,7 @@ def _summarize_rows(rows, budget, arms=None):
                 round(holdout_col0_ci[0], 4),
                 round(holdout_col0_ci[1], 4),
             ],
+            "per_seed_pass_rate": per_seed_pass_rate,
             "seed_cap_pct": seed_cap_pct,
             "seed_col0_pct": seed_col0_pct,
             "mean_init_diversity": init_diversity,
@@ -2583,7 +2901,8 @@ def _pooled_holdout_summary(rows, arms=None):
         col0 = sum(1 for record in records if _record_holdout_col0(record))
         pass_ci = wilson_ci(passed, n)
         col0_ci = wilson_ci(col0, n)
-        seed_cap_pct, seed_col0_pct = _holdout_seed_rates(records)
+        seed_cap_pct, seed_col0_pct, per_seed_pass_rate = _holdout_seed_rates(
+            records)
         pooled[arm] = {
             "budget_group": ARM_BUDGET_GROUP.get(arm, "unknown"),
             "n_pairs": n,
@@ -2597,6 +2916,7 @@ def _pooled_holdout_summary(rows, arms=None):
                 round(100.0 * col0 / float(n), 1) if n else 0.0),
             "col0_wilson95": [
                 round(col0_ci[0], 4), round(col0_ci[1], 4)],
+            "per_seed_pass_rate": per_seed_pass_rate,
             "seed_cap_pct": seed_cap_pct,
             "seed_col0_pct": seed_col0_pct,
         }
@@ -2730,15 +3050,15 @@ def _print_holdout_primary_table(fidelity, mode, budget, pooled, arms=None,
             seed_text, fidelity, mode, budget, n_search_seeds))
     print("=" * 150)
     print(
-        "{:<15} {:<24} {:>27} {:>14} {:>27} {:>14} {:>10} {:>10}".format(
+        "{:<15} {:<24} {:>27} {:>14} {:>27} {:>14} {:>10} {:>10} {:>10}".format(
             "Arm", "Group", "Holdout Pass% [Wilson 95% CI]",
             "Per-seed Mean", "Holdout Col0% [Wilson 95% CI]",
-            "Per-seed Mean", "SeedCap%", "SeedCol0%"))
-    print("-" * 150)
+            "Per-seed Mean", "SeedPass%", "SeedCap%", "SeedCol0%"))
+    print("-" * 162)
     for arm in selected_arms:
         item = pooled.get(arm) or {}
         print(
-            "{:<15} {:<24} {:>27} {:>14} {:>27} {:>14} {:>10} {:>10}".format(
+            "{:<15} {:<24} {:>27} {:>14} {:>27} {:>14} {:>10} {:>10} {:>10}".format(
                 ARM_LABELS[arm],
                 ARM_BUDGET_GROUP.get(arm, "unknown"),
                 _fmt_wilson(item.get("pass_pct"),
@@ -2751,14 +3071,15 @@ def _print_holdout_primary_table(fidelity, mode, budget, pooled, arms=None,
                 _seed_mean_text(
                     multi_summary, arm, "holdout_col0_pct",
                     item.get("col0_pct")),
+                _fmt_fraction_pct(item.get("per_seed_pass_rate")),
                 _fmt_pct_value(item.get("seed_cap_pct")),
                 _fmt_pct_value(item.get("seed_col0_pct")),
             ))
-    print("-" * 150)
+    print("-" * 162)
     print("Pooled across all (case, search_seed) pairs; per-seed mean across "
           "search seeds.")
-    print("SeedCap%/SeedCol0% are single-seed holdout capture / zero-collision "
-          "rates computed from holdout_per_seed.")
+    print("SeedPass%/SeedCap%/SeedCol0% are single-seed holdout pass / capture "
+          "/ zero-collision rates computed from holdout_per_seed.")
 
 
 def _print_paired_tests(paired_tests):
@@ -2870,19 +3191,21 @@ def _print_fidelity_table(fidelity, mode, budget, rows, summary, arms=None,
 
     print("")
     print("Stage-1 / Per-Seed Diagnostics")
-    print("-" * 88)
+    print("-" * 100)
     print(
-        "{:<24} {:>12} {:>12} {:>10} {:>10}".format(
-            "Arm", "PerSeedCap%", "PerSeedCol0%", "InitDiv", "LLMPick%"))
-    print("-" * 88)
+        "{:<24} {:>12} {:>12} {:>12} {:>10} {:>10}".format(
+            "Arm", "PerSeedPass%", "PerSeedCap%", "PerSeedCol0%",
+            "InitDiv", "LLMPick%"))
+    print("-" * 100)
     for arm in selected_arms:
         item = summary.get(arm) or {}
         init_div = item.get("mean_init_diversity")
         if init_div is None:
             init_div = item.get("init_diversity")
         print(
-            "{:<24} {:>12} {:>12} {:>10} {:>10}".format(
+            "{:<24} {:>12} {:>12} {:>12} {:>10} {:>10}".format(
                 ARM_LABELS[arm],
+                _fmt_fraction_pct(item.get("per_seed_pass_rate")),
                 _fmt_pct_value(item.get("seed_cap_pct")),
                 _fmt_pct_value(item.get("seed_col0_pct")),
                 _fmt_value(init_div, ".4f"),
@@ -2925,6 +3248,7 @@ _MULTI_SEED_STAT_KEYS = (
     "pass_rate_pct",
     "holdout_pass_pct",
     "holdout_col0_pct",
+    "per_seed_pass_rate",
     "seed_cap_pct",
     "seed_col0_pct",
     "mean_init_diversity",
@@ -3087,11 +3411,12 @@ def _print_multi_seed_table(fidelity, mode, budget, seeds, n_cases,
 
     print("")
     print("Stage-1 / Per-Seed Diagnostics")
-    print("-" * 112)
+    print("-" * 132)
     print(
-        "{:<24} {:>20} {:>20} {:>20} {:>20}".format(
-            "Arm", "PerSeedCap%", "PerSeedCol0%", "InitDiv", "LLMPick%"))
-    print("-" * 112)
+        "{:<24} {:>20} {:>20} {:>20} {:>20} {:>20}".format(
+            "Arm", "PerSeedPass%", "PerSeedCap%", "PerSeedCol0%",
+            "InitDiv", "LLMPick%"))
+    print("-" * 132)
     for arm in selected_arms:
         item = multi_summary.get(arm) or {}
         init_entry = item.get("mean_init_diversity")
@@ -3099,8 +3424,9 @@ def _print_multi_seed_table(fidelity, mode, budget, seeds, n_cases,
                 init_entry.get("mean") is None):
             init_entry = item.get("init_diversity")
         print(
-            "{:<24} {:>20} {:>20} {:>20} {:>20}".format(
+            "{:<24} {:>20} {:>20} {:>20} {:>20} {:>20}".format(
                 ARM_LABELS[arm],
+                _fmt_fraction_pct_mean_std(item.get("per_seed_pass_rate")),
                 _fmt_mean_std(item.get("seed_cap_pct"), ".1f", "%"),
                 _fmt_mean_std(item.get("seed_col0_pct"), ".1f", "%"),
                 _fmt_mean_std(init_entry, ".4f"),
