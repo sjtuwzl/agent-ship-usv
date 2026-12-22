@@ -18,6 +18,48 @@ def _unit_point(strategy, overrides=None):
     return unit
 
 
+def _calib_with_safe_rate(strategy_name, safe_count, total_count):
+    """Build a minimal calibration archive with a known safe rate."""
+    params = strategies.get_strategy(strategy_name).default()
+    rows = []
+    for idx in range(int(total_count)):
+        rows.append({
+            "strategy": strategy_name,
+            "param_idx": int(idx),
+            "seed": 0,
+            "capture_time": 80.0 + float(idx),
+            "min_pair_dist": 3.0,
+            "sector_gap": 180.0,
+            "collision_steps": 0.0 if idx < int(safe_count) else 4.0,
+            "path_length": 100.0,
+            "thrust_peak": 10.0,
+            "turn_time": 2.0,
+            "params": dict(params),
+        })
+    return {
+        "fidelity": "B2",
+        "executor": "otter",
+        "n_samples_per_strategy": int(total_count),
+        "seeds": [0],
+        "strategies": [strategy_name],
+        "scenarios": ["straight"],
+        "by_scenario": {
+            "straight": {
+                "capture_rate": 1.0,
+                "quantiles": {},
+                "by_strategy": {
+                    strategy_name: {
+                        "capture_rate": 1.0,
+                        "quantiles": {},
+                    },
+                },
+                "feasible_samples": rows,
+                "n_samples": len(rows),
+            },
+        },
+    }
+
+
 class TestPriorMeanBias(unittest.TestCase):
     def test_prior_mean_shifts_mean_preserves_covariance(self):
         strategy = strategies.get_strategy("sector_lock")
@@ -97,6 +139,39 @@ class TestPriorMeanBias(unittest.TestCase):
         self.assertLess(prior_only, 0.0)
         self.assertGreater(float(m_high[0]), prior_only)
         self.assertGreater(float(m_high[0]), float(m_low[0]) + 1.0)
+
+
+class TestAdaptivePriorWeight(unittest.TestCase):
+    def test_adaptive_prior_weight_scales_with_b3_and_safe_rate(self):
+        from downstream import prior_distiller
+
+        healthy = _calib_with_safe_rate("sector_lock", 8, 10)
+        profile = prior_distiller.distill_strategy_profile(
+            healthy, "straight", "sector_lock")
+        self.assertGreaterEqual(float(profile["safe_rate"]), 0.35)
+
+        healthy_b2 = solver.compute_adaptive_prior_weight(
+            healthy, "straight", "sector_lock",
+            fidelity="B2", base_weight=0.6)
+        self.assertAlmostEqual(healthy_b2, 0.6, places=12)
+
+        healthy_b3 = solver.compute_adaptive_prior_weight(
+            healthy, "straight", "sector_lock",
+            fidelity="B3", base_weight=0.6)
+        self.assertLessEqual(healthy_b3, 0.18)
+        self.assertGreater(healthy_b3, 0.0)
+
+        low = _calib_with_safe_rate("sector_lock", 1, 10)
+        low_b2 = solver.compute_adaptive_prior_weight(
+            low, "straight", "sector_lock",
+            fidelity="B2", base_weight=0.6)
+        self.assertLessEqual(low_b2, 0.18)
+        self.assertGreater(low_b2, 0.0)
+
+        default_b2 = solver.compute_adaptive_prior_weight(
+            None, "straight", "sector_lock",
+            fidelity="B2", base_weight=0.6)
+        self.assertAlmostEqual(default_b2, 0.6, places=12)
 
 
 class TestSelectLgboPrior(unittest.TestCase):

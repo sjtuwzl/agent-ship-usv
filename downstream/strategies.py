@@ -316,6 +316,150 @@ def _wide_spread_act(view, p, state=None):
 
 
 # ----------------------------------------------------------------------
+# 5) 实验性 Fossen LOS 围捕双胞胎（Item #2B 参数语义控制变量实验）
+# ----------------------------------------------------------------------
+def _los_encircle_core(view, encircle_radius_m, lookahead_dist_m,
+                       cruise_speed_mps, safe_clearance_m, repulsion_gain,
+                       state=None):
+    """共享物理核：稳定扇区轮盘 + Fossen LOS 切向平滑引导 + 艇间斥力。
+
+    ``los_encircle``（标准 SI 物理参数名）与 ``los_encircle_opaque``（黑盒
+    参数名 p1..p5）逐维同构，都只通过本函数执行完全相同的一组浮点运算，
+    因此同一组物理参数下两者的动作、目标点与仿真轨迹逐位一致。
+    """
+    tg = view["target"]
+    tx, ty = float(tg["x"]), float(tg["y"])
+    t = float(tg.get("t", 0.0))
+    usvs = _sorted_usvs(view)
+    n = len(usvs)
+    if n == 0:
+        return {}, {}
+
+    # ---- 目标速度估计：参考 _intercept_act 的限幅指数平滑差分 ----
+    st = _safe_state(state)
+    vx = float(st.get("vx", 0.0))
+    vy = float(st.get("vy", 0.0))
+    last_tx = st.get("_last_tx", None)
+    last_ty = st.get("_last_ty", None)
+    last_t = st.get("_last_t", None)
+    if last_tx is not None and last_ty is not None and last_t is not None:
+        dt = t - float(last_t)
+        if 1e-6 < dt < 10.0:
+            raw_vx = (tx - float(last_tx)) / dt
+            raw_vy = (ty - float(last_ty)) / dt
+            # 限幅滤波：感知噪声下位置差分可能爆炸
+            raw_vx = _clamp(raw_vx, -6.0, 6.0)
+            raw_vy = _clamp(raw_vy, -6.0, 6.0)
+            vx = 0.55 * vx + 0.45 * raw_vx
+            vy = 0.55 * vy + 0.45 * raw_vy
+            sp = math.hypot(vx, vy)
+            if sp > 4.0:
+                vx *= 4.0 / sp
+                vy *= 4.0 / sp
+    st["vx"], st["vy"] = float(vx), float(vy)
+    st["_last_tx"], st["_last_ty"], st["_last_t"] = tx, ty, t
+
+    b0 = _base_angle(view, st, usvs, tx, ty)
+    radius = float(encircle_radius_m)
+    lookahead = float(lookahead_dist_m)
+    cruise = float(cruise_speed_mps)
+    safe_clear = float(safe_clearance_m)
+    k_rep = float(repulsion_gain)
+
+    # ---- 2.5 s 目标速度前馈拦截中心 ----
+    px = tx + 2.5 * vx
+    py = ty + 2.5 * vy
+
+    acts, goals = {}, {}
+    for i, u in enumerate(usvs):
+        uid = int(u["id"])
+        ux, uy = float(u["x"]), float(u["y"])
+        slot = b0 + 2.0 * math.pi * i / n
+        gx = px + radius * math.cos(slot)
+        gy = py + radius * math.sin(slot)
+        goals[uid] = (float(gx), float(gy))
+
+        # ---- 指向槽位的向量与距离 ----
+        dx_g = gx - ux
+        dy_g = gy - uy
+        d_slot = math.hypot(dx_g, dy_g)
+
+        # ---- Fossen LOS 平滑引导：靠近目标且存在明显角差时叠加切向绕行 ----
+        bx, by = ux - px, uy - py
+        rx, ry, d_tg = _unit(bx, by)
+        if d_tg < _EPS:
+            rx, ry = 1.0, 0.0
+        ang = math.atan2(by, bx)
+        ang_err = (slot - ang + math.pi) % (2.0 * math.pi) - math.pi
+
+        hx, hy, _ = _unit(dx_g, dy_g)
+        if d_tg < radius * 1.4 and abs(ang_err) > 0.35:
+            tang_w = (min(1.0, abs(ang_err))
+                      * (lookahead / (lookahead + d_slot)))
+            tang_sign = 1.0 if ang_err >= 0.0 else -1.0
+            # 以预测拦截中心 (px, py) 为中心的逆时针切向为 (-ry, rx)
+            hx += tang_w * tang_sign * (-ry)
+            hy += tang_w * tang_sign * rx
+
+        # ---- 艇间安全避碰斥力（安全净距内二次衰减推开） ----
+        for v in usvs:
+            if int(v.get("id", 0)) == uid:
+                continue
+            ovx, ovy = float(v["x"]), float(v["y"])
+            d_uv = math.hypot(ux - ovx, uy - ovy)
+            if d_uv <= _EPS or d_uv >= safe_clear:
+                continue
+            w = k_rep * ((1.0 - d_uv / safe_clear) ** 2)
+            hx += w * (ux - ovx) / d_uv
+            hy += w * (uy - ovy) / d_uv
+
+        hd = _heading_deg(hx, hy)
+
+        # ---- 速度曲线：对齐 Otter 最大航速 3.0864 m/s，近槽位平滑减速 ----
+        # 移动目标跟踪下限：保证不低于目标速度，但不超过 cruise_speed_mps 上限
+        v_base = _clamp01(cruise / 3.0864)
+        ramp = min(1.0, max(0.30, d_slot / max(lookahead, 1.0)))
+        v_track = min(v_base, (math.hypot(vx, vy) + 0.4) / 3.0864)
+        sr = _clamp01(max(v_base * ramp, v_track))
+        acts[uid] = (float(sr), float(hd))
+    return acts, goals
+
+
+def _los_encircle_default():
+    return {"encircle_radius_m": 8.0, "lookahead_dist_m": 10.0,
+            "cruise_speed_mps": 2.4, "safe_clearance_m": 7.5,
+            "repulsion_gain": 1.4}
+
+
+def _los_encircle_act(view, p, state=None):
+    return _los_encircle_core(
+        view,
+        p["encircle_radius_m"],
+        p["lookahead_dist_m"],
+        p["cruise_speed_mps"],
+        p["safe_clearance_m"],
+        p["repulsion_gain"],
+        state=state,
+    )
+
+
+def _los_encircle_opaque_default():
+    return {"p1": 8.0, "p2": 10.0, "p3": 2.4, "p4": 7.5, "p5": 1.4}
+
+
+def _los_encircle_opaque_act(view, p, state=None):
+    return _los_encircle_core(
+        view,
+        p["p1"],
+        p["p2"],
+        p["p3"],
+        p["p4"],
+        p["p5"],
+        state=state,
+    )
+
+
+# ----------------------------------------------------------------------
 # 注册表
 # ----------------------------------------------------------------------
 class StrategySpec(object):
@@ -383,10 +527,38 @@ STRATEGIES = {
 }
 
 
+# Item #2B 控制变量实验专用：物理完全同构的标准 SI 参数 / 私有黑盒参数双胞胎。
+# 独立于 STRATEGIES 注册，STRATEGY_NAMES / list_strategies() 保持原始四策略不变。
+EXPERIMENTAL_STRATEGIES = {
+    "los_encircle": StrategySpec(
+        "los_encircle",
+        {"encircle_radius_m": (4.0, 14.0),
+         "lookahead_dist_m": (4.0, 20.0),
+         "cruise_speed_mps": (1.2, 3.0),
+         "safe_clearance_m": (3.5, 14.0),
+         "repulsion_gain": (0.3, 3.0)},
+        _los_encircle_default, _los_encircle_act,
+        desc="Fossen LOS 平滑引导围捕：稳定扇区 + 切向绕行 + 艇间斥力"),
+    "los_encircle_opaque": StrategySpec(
+        "los_encircle_opaque",
+        {"p1": (4.0, 14.0),
+         "p2": (4.0, 20.0),
+         "p3": (1.2, 3.0),
+         "p4": (3.5, 14.0),
+         "p5": (0.3, 3.0)},
+        _los_encircle_opaque_default, _los_encircle_opaque_act,
+        desc="与 los_encircle 物理同构的私有黑盒参数名对照策略"),
+}
+
+
 def get_strategy(name):
-    """按名称获取策略族对象。"""
+    """按名称获取策略族对象（正式四策略优先，未命中时回退实验策略）。"""
     try:
         return STRATEGIES[name]
+    except KeyError:
+        pass
+    try:
+        return EXPERIMENTAL_STRATEGIES[name]
     except KeyError:
         raise KeyError("unknown strategy: %r (可选: %s)"
                        % (name, ", ".join(STRATEGY_NAMES)))

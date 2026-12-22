@@ -1923,6 +1923,9 @@ def _run_prior_lgbo(case_text, semantic_spec, scenario, grounded_spec,
         strategy_order = (
             list(raw_order) if isinstance(raw_order, (list, tuple)) else [])
 
+        w0 = solver.compute_adaptive_prior_weight(
+            calib, scenario, strategy_name,
+            fidelity=fidelity, base_weight=0.6)
         result = solver.optimize_strategy(
             strategy_name,
             scenario,
@@ -1936,6 +1939,7 @@ def _run_prior_lgbo(case_text, semantic_spec, scenario, grounded_spec,
             racing=True,
             n_init=4,
             prior_prefs=region_preferences,
+            prior_weight=w0,
         )
         traces = _bo_debug_trace(result.get("history"))
         n_search_evals = int(result.get("n_evals", 0) or 0)
@@ -1949,6 +1953,7 @@ def _run_prior_lgbo(case_text, semantic_spec, scenario, grounded_spec,
         record = _with_bo_trace(record, traces)
         record["prior_prefs"] = dict(region_preferences)
         record["prior_strategy_order"] = list(strategy_order)
+        record["adaptive_prior_weight"] = float(w0)
         return record
     except Exception as exc:
         return _error_record(
@@ -2000,12 +2005,13 @@ def _run_mf_labo(scenario, grounded_spec, score_fn, fidelity, calib, budget,
             score_fn,
             fidelity=fidelity,
             high_executor=_EXECUTOR,
-            low_executor="pid_aw_lpf",
+            low_executor="pid_current",
             budget=budget,
             lf_budget=24,
             n_lf_init=16,
             n_hf_init=4,
             tau=0.5,
+            rho_gate=0.35,
             search_seed=int(search_seed),
             eval_seeds=search_seeds,
             ctrl_params=None,
@@ -2081,24 +2087,28 @@ def _run_prior_mf_labo(case_text, semantic_spec, scenario, grounded_spec,
         strategy_order = (
             list(raw_order) if isinstance(raw_order, (list, tuple)) else [])
 
+        w0 = solver.compute_adaptive_prior_weight(
+            calib, scenario, strategy_name,
+            fidelity=fidelity, base_weight=0.6)
         result = solver.optimize_mf_labo(
             strategy_name,
             scenario,
             score_fn,
             fidelity=fidelity,
             high_executor=_EXECUTOR,
-            low_executor="pid_aw_lpf",
+            low_executor="pid_current",
             budget=budget,
             lf_budget=24,
             n_lf_init=16,
             n_hf_init=4,
             tau=0.5,
+            rho_gate=0.35,
             search_seed=int(search_seed),
             eval_seeds=search_seeds,
             ctrl_params=None,
             racing=True,
             prior_prefs=region_preferences,
-            prior_weight=0.6,
+            prior_weight=w0,
             prior_decay=0.25,
         )
         traces = _bo_debug_trace(result.get("history"))
@@ -2114,6 +2124,7 @@ def _run_prior_mf_labo(case_text, semantic_spec, scenario, grounded_spec,
         record = _attach_mf_fields(record, result)
         record["prior_prefs"] = dict(region_preferences)
         record["prior_strategy_order"] = list(strategy_order)
+        record["adaptive_prior_weight"] = float(w0)
         return record
     except Exception as exc:
         return _error_record(

@@ -2,7 +2,7 @@
 
 > **作者**：[@sjtuwzl](https://github.com/sjtuwzl)  
 > **课题方向**：基于大语言模型与零假阳性行为证伪的水面无人艇（USV）集群协同围捕决策方法研究  
-> **工程特性**：100% 自包含、零外部路径依赖，内置纯 Python 2D 物理内核与 **Fossen Otter 6-DOF 欠驱动无人艇仿真**、离线标定档案、上游语义验证防线、端到端命令行、2D 深海雷达 Web 可视化演示台与自定义多目标障碍物战术沙盘；当前已通过 **118/118 项离线自动化单元测试**。
+> **工程特性**：100% 自包含、零外部路径依赖，内置纯 Python 2D 物理内核与 **Fossen Otter 6-DOF 欠驱动无人艇仿真**、离线标定档案、上游语义验证防线、端到端命令行、2D 深海雷达 Web 可视化演示台与自定义多目标障碍物战术沙盘；当前已通过 **125/125 项离线自动化单元测试**。
 
 ---
 
@@ -101,11 +101,12 @@ ship_code/
 │   ├── run_e4_eval.py        # 4 臂消融 + Tier-1 压测 + 12 例闭环一键批测脚本
 │   ├── run_p1_experiments.py # OOD 盲测 + 自修复恢复率 + B2/B3 × ideal/pid_aw_lpf 矩阵脚本
 │   └── run_sandbox_eval.py   # 沙盘 S-1 分配消融 / S-2 微标定闭环 / S-3 安全防线批量评测
-└── tests/                    # 118 项离线自动化单元测试（核心 69 项 + Otter 6-DOF / 公开语料溯源 / 人工双盲 / LGBO & MF-LABO 扩展 49 项）
+└── tests/                    # 125 项离线自动化单元测试（核心 69 项 + Otter 6-DOF / 公开语料溯源 / 人工双盲 / LGBO & MF-LABO / 参数语义对照扩展 56 项）
     ├── test_sandbox.py       # 自定义地图、分配器、在线微标定与多目标避障回归测试
     ├── test_t6_public_corpus.py  # ARL-SCOUT / CLARA / SafeAgentBench 逐条溯源迁移测试
     ├── test_t7_human_blind.py    # 外部人工双盲评测集与标注一致性测试
-    └── test_prior_lgbo.py / test_mf_labo.py / test_prior_distiller.py  # 统计蒸馏与多保真 BO 测试
+    ├── test_item2b_los_encircle.py # Fossen LOS 教科书 SI 参数 vs 黑盒参数逐位同构单测
+    └── test_prior_lgbo.py / test_mf_labo.py / test_prior_distiller.py  # 统计蒸馏、自适应权重与多保真 BO 测试
 ```
 
 ---
@@ -114,9 +115,9 @@ ship_code/
 
 ### 3.1 单元测试
 
-- **118/118 全部通过**（已由核心 **69 项** 持续扩展至 **118 项** 离线自动化测试，覆盖 16 个测试模块，全程离线、无需 API Key）：
+- **125/125 全部通过**（已由核心 **69 项** 持续扩展至 **125 项** 离线自动化测试，覆盖 17 个测试模块，全程离线、无需 API Key）：
   - **核心 69 项**：架构零外部依赖隔离、上游语义防线与 Tier-1 证伪电池、下游物理闭环与三段式归因、多轮增量精炼与回退、自定义地图多目标避障沙盘，以及 Otter 6-DOF 欠驱动建模与防泄露严格性校验；
-  - **公开基准与算法扩展 49 项**：权威公开语料逐条溯源迁移校验（**ARL-SCOUT / CLARA-Dataset / SafeAgentBench**，`test_t6_public_corpus.py`）、外部人工双盲评测一致性校验（`test_t7_human_blind.py`）、离线标定统计蒸馏与显著性门控（`test_prior_distiller.py`）、跨保真度相关性测算（`test_fidelity_corr.py`），以及 `Prior-LGBO` / `MF-LABO` 求解器单测（`test_prior_lgbo.py`、`test_mf_labo.py`）。
+  - **公开基准与算法扩展 56 项**：权威公开语料逐条溯源迁移校验（**ARL-SCOUT / CLARA-Dataset / SafeAgentBench**，`test_t6_public_corpus.py`）、外部人工双盲评测一致性校验（`test_t7_human_blind.py`）、离线标定统计蒸馏与显著性门控（`test_prior_distiller.py`）、跨保真度相关性测算（`test_fidelity_corr.py`）、`Prior-LGBO` 自适应权重与 `pid_current` / Pearson 门控 `MF-LABO` 单测（`test_prior_lgbo.py`、`test_mf_labo.py`），以及教科书 SI 物理参数与黑盒参数同构对照单测（`test_item2b_los_encircle.py`）。
 
 ### 3.2 E4 基准（[REPORT_E4_EVAL.md](./REPORT_E4_EVAL.md)）
 
@@ -163,7 +164,7 @@ ship_code/
   - **T7 外部人工盲测集**（32 条由外部人员独立撰写并经双人盲评互检，`Cohen's κ = 1.0000`）：零调优盲测 B2/B3 均 **93.75%（30/32）**。
 - **下游 Otter 6-DOF 欠驱动高保真仿真与防泄露协议**：
   - 接入 Fossen 6-DOF 欠驱动无人艇水动力仿真（含海流漂移与 ILOS 侧滑角补偿），并严格隔离离线标定种子 `(0, 1)`、在线寻优种子 `(2, 3)` 与留出盲测种子 `(100..104)`；
-  - 升级安全约束贝叶斯优化（`cBO / EIC`）、离线标定统计蒸馏先验（`Prior-LGBO`）与双保真协同优化（`MF-LABO`）评测管线。
+  - 升级安全约束贝叶斯优化（`cBO / EIC`）、离线标定统计蒸馏与自适应先验（`Prior-LGBO`）、物理对齐低保真 `pid_current`（67 ms，B2 `safe_acc 0.801`、共捕获 `capture_time` ρ `0.485`）与 Pearson 相关性门控多保真优化（`MF-LABO`），以及 Fossen LOS 教科书 SI 参数 vs 黑盒参数控制变量基准（`benchmarks/run_item2b_param_semantics.py`）。
 
 ---
 
@@ -183,7 +184,7 @@ cp .env.example .env
 ```
 也可直接通过系统环境变量 `DEEPSEEK_API_KEY` 注入。
 
-### 3. 运行离线单元测试（118/118，无需 API Key）
+### 3. 运行离线单元测试（125/125，无需 API Key）
 ```bash
 python -m unittest discover -s tests -p "test_*.py" -v
 ```

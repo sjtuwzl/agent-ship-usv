@@ -1,0 +1,3195 @@
+{
+  "fidelity": "B2",
+  "executor": "otter",
+  "n_samples": 300,
+  "n_samples_per_strategy": 50,
+  "seeds": [
+    0,
+    1
+  ],
+  "strategies": [
+    "los_encircle"
+  ],
+  "scenarios": [
+    "straight",
+    "greedy",
+    "cross"
+  ],
+  "predicates": [
+    "capture_time",
+    "min_pair_dist",
+    "sector_gap",
+    "path_length",
+    "collision_steps",
+    "thrust_peak",
+    "turn_time"
+  ],
+  "by_scenario": {
+    "straight": {
+      "capture_rate": 0.59,
+      "quantiles": {
+        "capture_time": {
+          "p10": 39.66999999999988,
+          "p25": 44.374999999999616,
+          "p50": 100.59999999999643,
+          "p75": 102.27499999999634,
+          "p90": 105.56999999999614,
+          "min": 35.75000000000011,
+          "max": 111.04999999999583
+        },
+        "min_pair_dist": {
+          "p10": 1.910940386352222,
+          "p25": 1.952913625652067,
+          "p50": 5.166781902776921,
+          "p75": 6.085193339026132,
+          "p90": 7.452036622698301,
+          "min": 1.847886681034134,
+          "max": 7.957790448431125
+        },
+        "sector_gap": {
+          "p10": 208.91488882073045,
+          "p25": 242.66344920543673,
+          "p50": 250.0468391049645,
+          "p75": 264.03389773966563,
+          "p90": 271.38815450968343,
+          "min": 179.08180973688266,
+          "max": 314.23709927017256
+        },
+        "path_length": {
+          "p10": 244.93466932615405,
+          "p25": 255.16705360353723,
+          "p50": 423.487517543954,
+          "p75": 530.5333941260542,
+          "p90": 623.3575483980231,
+          "min": 224.5600737968499,
+          "max": 664.4937573058323
+        },
+        "collision_steps": {
+          "p10": 0.0,
+          "p25": 4.75,
+          "p50": 23.5,
+          "p75": 48.25,
+          "p90": 78.90000000000008,
+          "min": 0.0,
+          "max": 137.0
+        },
+        "thrust_peak": {
+          "p10": 29.27159347053797,
+          "p25": 29.7987816904403,
+          "p50": 30.0,
+          "p75": 30.0,
+          "p90": 30.0,
+          "min": 28.164641759045526,
+          "max": 30.0
+        },
+        "turn_time": {
+          "p10": 3.0224999999999094,
+          "p25": 3.762395833333134,
+          "p50": 4.540659340659095,
+          "p75": 5.10113636363611,
+          "p90": 5.734999999999691,
+          "min": 1.5268292682925964,
+          "max": 7.723333333332905
+        }
+      },
+      "by_strategy": {
+        "los_encircle": {
+          "capture_rate": 0.59,
+          "quantiles": {
+            "capture_time": {
+              "p10": 39.66999999999988,
+              "p25": 44.374999999999616,
+              "p50": 100.59999999999643,
+              "p75": 102.27499999999634,
+              "p90": 105.56999999999614,
+              "min": 35.75000000000011,
+              "max": 111.04999999999583
+            },
+            "min_pair_dist": {
+              "p10": 1.910940386352222,
+              "p25": 1.952913625652067,
+              "p50": 5.166781902776921,
+              "p75": 6.085193339026132,
+              "p90": 7.452036622698301,
+              "min": 1.847886681034134,
+              "max": 7.957790448431125
+            },
+            "sector_gap": {
+              "p10": 208.91488882073045,
+              "p25": 242.66344920543673,
+              "p50": 250.0468391049645,
+              "p75": 264.03389773966563,
+              "p90": 271.38815450968343,
+              "min": 179.08180973688266,
+              "max": 314.23709927017256
+            },
+            "path_length": {
+              "p10": 244.93466932615405,
+              "p25": 255.16705360353723,
+              "p50": 423.487517543954,
+              "p75": 530.5333941260542,
+              "p90": 623.3575483980231,
+              "min": 224.5600737968499,
+              "max": 664.4937573058323
+            },
+            "collision_steps": {
+              "p10": 0.0,
+              "p25": 4.75,
+              "p50": 23.5,
+              "p75": 48.25,
+              "p90": 78.90000000000008,
+              "min": 0.0,
+              "max": 137.0
+            },
+            "thrust_peak": {
+              "p10": 29.27159347053797,
+              "p25": 29.7987816904403,
+              "p50": 30.0,
+              "p75": 30.0,
+              "p90": 30.0,
+              "min": 28.164641759045526,
+              "max": 30.0
+            },
+            "turn_time": {
+              "p10": 3.0224999999999094,
+              "p25": 3.762395833333134,
+              "p50": 4.540659340659095,
+              "p75": 5.10113636363611,
+              "p90": 5.734999999999691,
+              "min": 1.5268292682925964,
+              "max": 7.723333333332905
+            }
+          },
+          "n_samples": 100
+        }
+      },
+      "feasible_samples": [
+        {
+          "strategy": "los_encircle",
+          "capture_time": 44.79999999999959,
+          "min_pair_dist": 5.259928869600234,
+          "sector_gap": 270.50287801758793,
+          "path_length": 224.5600737968499,
+          "collision_steps": 8.0,
+          "thrust_peak": 29.197994131662384,
+          "turn_time": 3.7999999999998586,
+          "param_idx": 0,
+          "seed": 0,
+          "params": {
+            "encircle_radius_m": 6.774175671623487,
+            "lookahead_dist_m": 17.122292130823883,
+            "cruise_speed_mps": 1.7882377805310115,
+            "safe_clearance_m": 9.17039251772396,
+            "repulsion_gain": 1.440939515312896
+          },
+          "max_sideslip_deg": 17.636539990847623
+        },
+        {
+          "strategy": "los_encircle",
+          "capture_time": 83.94999999999737,
+          "min_pair_dist": 1.9366617733381655,
+          "sector_gap": 227.0436339499293,
+          "path_length": 423.0971139694804,
+          "collision_steps": 43.0,
+          "thrust_peak": 30.0,
+          "turn_time": 3.3349999999998103,
+          "param_idx": 0,
+          "seed": 1,
+          "params": {
+            "encircle_radius_m": 6.774175671623487,
+            "lookahead_dist_m": 17.122292130823883,
+            "cruise_speed_mps": 1.7882377805310115,
+            "safe_clearance_m": 9.17039251772396,
+            "repulsion_gain": 1.440939515312896
+          },
+          "max_sideslip_deg": 17.9889335223793
+        },
+        {
+          "strategy": "los_encircle",
+          "capture_time": 102.7499999999963,
+          "min_pair_dist": 1.9141567463661087,
+          "sector_gap": 285.32070191058057,
+          "path_length": 595.2889029208498,
+          "collision_steps": 137.0,
+          "thrust_peak": 30.0,
+          "turn_time": 3.7433333333331236,
+          "param_idx": 2,
+          "seed": 0,
+          "params": {
+            "encircle_radius_m": 4.389843475559759,
+            "lookahead_dist_m": 10.257755065973436,
+            "cruise_speed_mps": 2.458874867192254,
+            "safe_clearance_m": 5.756334720650241,
+            "repulsion_gain": 2.085285771805067
+          },
+          "max_sideslip_deg": 18.75306211716725
+        },
+        {
+          "strategy": "los_encircle",
+          "capture_time": 102.14999999999634,
+          "min_pair_dist": 5.5027223651983626,
+          "sector_gap": 215.81941885362048,
+          "path_length": 466.27339388914396,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.127135991151054,
+          "turn_time": 3.7849999999998003,
+          "param_idx": 3,
+          "seed": 1,
+          "params": {
+            "encircle_radius_m": 8.825683834283035,
+            "lookahead_dist_m": 16.648725005392397,
+            "cruise_speed_mps": 1.5634010472095135,
+            "safe_clearance_m": 9.66153140313685,
+            "repulsion_gain": 0.42312261040679383
+          },
+          "max_sideslip_deg": 18.12881764696531
+        },
+        {
+          "strategy": "los_encircle",
+          "capture_time": 101.49999999999638,
+          "min_pair_dist": 3.5295892165519502,
+          "sector_gap": 247.6801259309684,
+          "path_length": 596.4556877275461,
+          "collision_steps": 0.0,
+          "thrust_peak": 30.0,
+          "turn_time": 4.9071428571425955,
+          "param_idx": 4,
+          "seed": 0,
+          "params": {
+            "encircle_radius_m": 6.322336153931348,
+            "lookahead_dist_m": 6.39403492366802,
+            "cruise_speed_mps": 2.5383740140708255,
+            "safe_clearance_m": 10.38927913664715,
+            "repulsion_gain": 2.3077129655621205
+          },
+          "max_sideslip_deg": 17.365644149485366
+        },
+        {
+          "strategy": "los_encircle",
+          "capture_time": 106.3499999999961,
+          "min_pair_dist": 2.7798917353227885,
+          "sector_gap": 243.65916567857232,
+          "path_length": 424.5468052788337,
+          "collision_steps": 48.0,
+          "thrust_peak": 30.0,
+          "turn_time": 4.514999999999759,
+          "param_idx": 5,
+          "seed": 0,
+          "params": {
+            "encircle_radius_m": 13.67229048841196,
+            "lookahead_dist_m": 15.521327603854024,
+            "cruise_speed_mps": 1.3658573136292371,
+            "safe_clearance_m": 7.275377434969201,
+            "repulsion_gain": 1.498471836494962
+          },
+          "max_sideslip_deg": 20.14155448282624
+        },
+        {
+          "strategy": "los_encircle",
+          "capture_time": 106.2499999999961,
+          "min_pair_dist": 5.691439592705278,
+          "sector_gap": 250.8080259814418,
+          "path_length": 423.487517543954,
+          "collision_steps": 105.0,
+          "thrust_peak": 30.0,
+          "turn_time": 4.587499999999778,
+          "param_idx": 5,
+          "seed": 1,
+          "params": {
+            "encircle_radius_m": 13.67229048841196,
+            "lookahead_dist_m": 15.521327603854024,
+            "cruise_speed_mps": 1.3658573136292371,
+            "safe_clearance_m": 7.275377434969201,
+            "repulsion_gain": 1.498471836494962
+          },
+          "max_sideslip_deg": 20.363084730286108
+        },
+        {
+          "strategy": "los_encircle",
+          "capture_time": 43.79999999999965,
+          "min_pair_dist": 5.773474270456075,
+          "sector_gap": 225.3765137960999,
+          "path_length": 236.94120550567004,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.2451135905195,
+          "turn_time": 3.4499999999998785,
+          "param_idx": 6,
+          "seed": 0,
+          "params": {
+            "encircle_radius_m": 10.348794110206128,
+            "lookahead_dist_m": 17.7447779224648,
+            "cruise_speed_mps": 1.9383268134928882,
+            "safe_clearance_m": 11.573402680560411,
+            "repulsion_gain": 1.019749381760836
+          },
+          "max_sideslip_deg": 16.691935489887463
+        },
+        {
+          "strategy": "los_encircle",
+          "capture_time": 110.39999999999587,
+          "min_pair_dist": 5.278567346381015,
+          "sector_gap": 235.49099221995414,
+          "path_length": 664.4937573058323,
+          "collision_steps": 20.0,
+          "thrust_peak": 30.0,
+          "turn_time": 5.749999999999687,
+          "param_idx": 7,
+          "seed": 0,
+          "params": {
+            "encircle_radius_m": 11.790354776630107,
+            "lookahead_dist_m": 6.160496187688256,
+            "cruise_speed_mps": 2.669117414859233,
+            "safe_clearance_m": 10.196268134182969,
+            "repulsion_gain": 0.789434349992794
+          },
+          "max_sideslip_deg": 15.558912150301921
+        },
+        {
+          "strategy": "los_encircle",
+          "capture_time": 102.19999999999634,
+          "min_pair_dist": 5.291881943053874,
+          "sector_gap": 247.46289106972884,
+          "path_length": 505.9784124720486,
+          "collision_steps": 43.0,
+          "thrust_peak": 30.0,
+          "turn_time": 3.1409090909089197,
+          "param_idx": 8,
+          "seed": 0,
+          "params": {
+            "encircle_radius_m": 5.901718765668096,
+            "lookahead_dist_m": 5.314003406397488,
+            "cruise_speed_mps": 1.748869325507747,
+            "safe_clearance_m": 5.9443667266202915,
+            "repulsion_gain": 0.516960211737844
+          },
+          "max_sideslip_deg": 16.854879310184106
+        },
+        {
+          "strategy": "los_encircle",
+          "capture_time": 101.44999999999638,
+          "min_pair_dist": 1.926185494700728,
+          "sector_gap": 254.37590381898423,
+          "path_length": 496.9772646550458,
+          "collision_steps": 124.0,
+          "thrust_peak": 30.0,
+          "turn_time": 2.5524999999998554,
+          "param_idx": 8,
+          "seed": 1,
+          "params": {
+            "encircle_radius_m": 5.901718765668096,
+            "lookahead_dist_m": 5.314003406397488,
+            "cruise_speed_mps": 1.748869325507747,
+            "safe_clearance_m": 5.9443667266202915,
+            "repulsion_gain": 0.516960211737844
+          },
+          "max_sideslip_deg": 18.274888667962017
+        },
+        {
+          "strategy": "los_encircle",
+          "capture_time": 56.14999999999895,
+          "min_pair_dist": 5.963536531017241,
+          "sector_gap": 193.72588955224944,
+          "path_length": 315.471574662396,
+          "collision_steps": 0.0,
+          "thrust_peak": 28.164641759045526,
+          "turn_time": 4.791666666666475,
+          "param_idx": 10,
+          "seed": 0,
+          "params": {
+            "encircle_radius_m": 11.928423205350212,
+            "lookahead_dist_m": 15.948776813020409,
+            "cruise_speed_mps": 2.056882783045361,
+            "safe_clearance_m": 8.388687088759115,
+            "repulsion_gain": 2.4299106691793058
+          },
+          "max_sideslip_deg": 16.26027867341618
+        },
+        {
+          "strategy": "los_encircle",
+          "capture_time": 58.19999999999883,
+          "min_pair_dist": 7.285694624503275,
+          "sector_gap": 195.11918157930742,
+          "path_length": 329.5458806105372,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.82455588784094,
+          "turn_time": 4.739999999999763,
+          "param_idx": 10,
+          "seed": 1,
+          "params": {
+            "encircle_radius_m": 11.928423205350212,
+            "lookahead_dist_m": 15.948776813020409,
+            "cruise_speed_mps": 2.056882783045361,
+            "safe_clearance_m": 8.388687088759115,
+            "repulsion_gain": 2.4299106691793058
+          },
+          "max_sideslip_deg": 15.945685615625498
+        },
+        {
+          "strategy": "los_encircle",
+          "capture_time": 39.69999999999988,
+          "min_pair_dist": 6.121362550059501,
+          "sector_gap": 255.86994965251472,
+          "path_length": 242.39513287726516,
+          "collision_steps": 1.0,
+          "thrust_peak": 30.0,
+          "turn_time": 3.249999999999895,
+          "param_idx": 11,
+          "seed": 0,
+          "params": {
+            "encircle_radius_m": 9.761640809321378,
+            "lookahead_dist_m": 18.70487875851387,
+            "cruise_speed_mps": 2.243309353501915,
+            "safe_clearance_m": 3.962472654544485,
+            "repulsion_gain": 2.9340227882660566
+          },
+          "max_sideslip_deg": 15.676875835774968
+        },
+        {
+          "strategy": "los_encircle",
+          "capture_time": 41.049999999999805,
+          "min_pair_dist": 7.44344778603819,
+          "sector_gap": 250.0468391049645,
+          "path_length": 249.5570209447047,
+          "collision_steps": 27.0,
+          "thrust_peak": 30.0,
+          "turn_time": 3.249999999999894,
+          "param_idx": 11,
+          "seed": 1,
+          "params": {
+            "encircle_radius_m": 9.761640809321378,
+            "lookahead_dist_m": 18.70487875851387,
+            "cruise_speed_mps": 2.243309353501915,
+            "safe_clearance_m": 3.962472654544485,
+            "repulsion_gain": 2.9340227882660566
+          },
+          "max_sideslip_deg": 16.673234341543708
+        },
+        {
+          "strategy": "los_encircle",
+          "capture_time": 100.89999999999641,
+          "min_pair_dist": 1.9110279242974455,
+          "sector_gap": 245.82950760415582,
+          "path_length": 619.2503441017286,
+          "collision_steps": 18.0,
+          "thrust_peak": 30.0,
+          "turn_time": 4.037499999999794,
+          "param_idx": 13,
+          "seed": 0,
+          "params": {
+            "encircle_radius_m": 9.516580881659713,
+            "lookahead_dist_m": 14.813277005872806,
+            "cruise_speed_mps": 2.6292284132902157,
+            "safe_clearance_m": 4.49216115483794,
+            "repulsion_gain": 1.6286349605290855
+          },
+          "max_sideslip_deg": 17.616778215917172
+        },
+        {
+          "strategy": "los_encircle",
+          "capture_time": 101.54999999999637,
+          "min_pair_dist": 1.9009764990318034,
+          "sector_gap": 246.62108445717695,
+          "path_length": 628.9645596140186,
+          "collision_steps": 58.0,
+          "thrust_peak": 30.0,
+          "turn_time": 4.533333333333107,
+          "param_idx": 13,
+          "seed": 1,
+          "params": {
+            "encircle_radius_m": 9.516580881659713,
+            "lookahead_dist_m": 14.813277005872806,
+            "cruise_speed_mps": 2.6292284132902157,
+            "safe_clearance_m": 4.49216115483794,
+            "repulsion_gain": 1.6286349605290855
+          },
+          "max_sideslip_deg": 17.836036342899952
+        },
+        {
+          "strategy": "los_encircle",
+          "capture_time": 35.75000000000011,
+          "min_pair_dist": 7.957790448431125,
+          "sector_gap": 268.2929895920033,
+          "path_length": 257.886914926013,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.301498897623905,
+          "turn_time": 1.8333333333332986,
+          "param_idx": 14,
+          "seed": 0,
+          "params": {
+            "encircle_radius_m": 9.317320748244189,
+            "lookahead_dist_m": 18.306818392653724,
+            "cruise_speed_mps": 2.7752426224934705,
+            "safe_clearance_m": 5.095809926808406,
+            "repulsion_gain": 1.1921419025542015
+          },
+          "max_sideslip_deg": 16.391725263487256
+        },
+        {
+          "strategy": "los_encircle",
+          "capture_time": 100.84999999999641,
+          "min_pair_dist": 1.901589086828874,
+          "sector_gap": 254.5977846327067,
+          "path_length": 633.3580091622448,
+          "collision_steps": 59.0,
+          "thrust_peak": 30.0,
+          "turn_time": 3.8444444444442474,
+          "param_idx": 14,
+          "seed": 1,
+          "params": {
+            "encircle_radius_m": 9.317320748244189,
+            "lookahead_dist_m": 18.306818392653724,
+            "cruise_speed_mps": 2.7752426224934705,
+            "safe_clearance_m": 5.095809926808406,
+            "repulsion_gain": 1.1921419025542015
+          },
+          "max_sideslip_deg": 18.44964988985306
+        },
+        {
+          "strategy": "los_encircle",
+          "capture_time": 111.04999999999583,
+          "min_pair_dist": 1.8938583159328257,
+          "sector_gap": 243.08609331189692,
+          "path_length": 468.02864081899844,
+          "collision_steps": 44.0,
+          "thrust_peak": 29.735911214791933,
+          "turn_time": 5.67999999999971,
+          "param_idx": 15,
+          "seed": 0,
+          "params": {
+            "encircle_radius_m": 7.600707788565529,
+            "lookahead_dist_m": 11.862188984105508,
+            "cruise_speed_mps": 1.4377546440212206,
+            "safe_clearance_m": 13.16462228439563,
+            "repulsion_gain": 0.9094230478690704
+          },
+          "max_sideslip_deg": 20.0473230639656
+        },
+        {
+          "strategy": "los_encircle",
+          "capture_time": 53.14999999999912,
+          "min_pair_dist": 2.104358293330948,
+          "sector_gap": 246.95046935317234,
+          "path_length": 226.6197205514711,
+          "collision_steps": 32.0,
+          "thrust_peak": 30.0,
+          "turn_time": 4.533333333333125,
+          "param_idx": 15,
+          "seed": 1,
+          "params": {
+            "encircle_radius_m": 7.600707788565529,
+            "lookahead_dist_m": 11.862188984105508,
+            "cruise_speed_mps": 1.4377546440212206,
+            "safe_clearance_m": 13.16462228439563,
+            "repulsion_gain": 0.9094230478690704
+          },
+          "max_sideslip_deg": 18.66118129790118
+        },
+        {
+          "strategy": "los_encircle",
+          "capture_time": 103.04999999999629,
+          "min_pair_dist": 3.470529089031827,
+          "sector_gap": 273.2535444401245,
+          "path_length": 595.666972583372,
+          "collision_steps": 29.0,
+          "thrust_peak": 30.0,
+          "turn_time": 4.517857142856894,
+          "param_idx": 16,
+          "seed": 1,
+          "params": {
+            "encircle_radius_m": 4.017539996423495,
+            "lookahead_dist_m": 4.231273332109838,
+            "cruise_speed_mps": 2.489281107906272,
+            "safe_clearance_m": 10.481931738641752,
+            "repulsion_gain": 0.3604075169248124
+          },
+          "max_sideslip_deg": 16.445286870739196
+        },
+        {
+          "strategy": "los_encircle",
+          "capture_time": 101.34999999999638,
+          "min_pair_dist": 4.405250233116056,
+          "sector_gap": 209.61501794693825,
+          "path_length": 462.59391828258015,
+          "collision_steps": 13.0,
+          "thrust_peak": 29.346793691948168,
+          "turn_time": 6.5071428571424885,
+          "param_idx": 19,
+          "seed": 1,
+          "params": {
+            "encircle_radius_m": 6.903488220560321,
+            "lookahead_dist_m": 11.516097197287838,
+            "cruise_speed_mps": 1.5493074385188284,
+            "safe_clearance_m": 6.090771921510426,
+            "repulsion_gain": 1.7380712733669532
+          },
+          "max_sideslip_deg": 17.984788841357055
+        },
+        {
+          "strategy": "los_encircle",
+          "capture_time": 102.34999999999633,
+          "min_pair_dist": 4.064659197589099,
+          "sector_gap": 271.3517995005465,
+          "path_length": 554.3774127094289,
+          "collision_steps": 38.0,
+          "thrust_peak": 30.0,
+          "turn_time": 4.03999999999977,
+          "param_idx": 22,
+          "seed": 0,
+          "params": {
+            "encircle_radius_m": 4.824364059005145,
+            "lookahead_dist_m": 6.967958485383448,
+            "cruise_speed_mps": 2.139767858651203,
+            "safe_clearance_m": 10.883485498611162,
+            "repulsion_gain": 2.6599974079856206
+          },
+          "max_sideslip_deg": 16.003638423192776
+        },
+        {
+          "strategy": "los_encircle",
+          "capture_time": 100.14999999999645,
+          "min_pair_dist": 2.366161003767275,
+          "sector_gap": 271.5335745462312,
+          "path_length": 548.3396628906079,
+          "collision_steps": 53.0,
+          "thrust_peak": 30.0,
+          "turn_time": 4.294117647058579,
+          "param_idx": 22,
+          "seed": 1,
+          "params": {
+            "encircle_radius_m": 4.824364059005145,
+            "lookahead_dist_m": 6.967958485383448,
+            "cruise_speed_mps": 2.139767858651203,
+            "safe_clearance_m": 10.883485498611162,
+            "repulsion_gain": 2.6599974079856206
+          },
+          "max_sideslip_deg": 17.100010313377222
+        },
+        {
+          "strategy": "los_encircle",
+          "capture_time": 100.9999999999964,
+          "min_pair_dist": 1.9279668819521352,
+          "sector_gap": 245.54152540458605,
+          "path_length": 515.3997647620666,
+          "collision_steps": 104.0,
+          "thrust_peak": 30.0,
+          "turn_time": 2.7249999999998455,
+          "param_idx": 23,
+          "seed": 1,
+          "params": {
+            "encircle_radius_m": 5.66915185823437,
+            "lookahead_dist_m": 18.81502695821341,
+            "cruise_speed_mps": 1.8836106756984519,
+            "safe_clearance_m": 4.250532500420629,
+            "repulsion_gain": 2.7452689648329214
+          },
+          "max_sideslip_deg": 16.19701277101117
+        },
+        {
+          "strategy": "los_encircle",
+          "capture_time": 103.04999999999629,
+          "min_pair_dist": 5.3665069708193425,
+          "sector_gap": 244.70455849347056,
+          "path_length": 441.0665023833427,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.480218757684025,
+          "turn_time": 3.5454545454543576,
+          "param_idx": 24,
+          "seed": 1,
+          "params": {
+            "encircle_radius_m": 10.555506191536242,
+            "lookahead_dist_m": 12.030609015160275,
+            "cruise_speed_mps": 1.462194561781055,
+            "safe_clearance_m": 6.664436116534063,
+            "repulsion_gain": 1.125417480865986
+          },
+          "max_sideslip_deg": 18.873038754234187
+        },
+        {
+          "strategy": "los_encircle",
+          "capture_time": 38.54999999999995,
+          "min_pair_dist": 6.360589454611535,
+          "sector_gap": 261.00385050524324,
+          "path_length": 249.0980632543695,
+          "collision_steps": 5.0,
+          "thrust_peak": 30.0,
+          "turn_time": 3.174999999999902,
+          "param_idx": 25,
+          "seed": 0,
+          "params": {
+            "encircle_radius_m": 10.630160577046823,
+            "lookahead_dist_m": 10.63032950771591,
+            "cruise_speed_mps": 2.3503950811933647,
+            "safe_clearance_m": 7.813052147170331,
+            "repulsion_gain": 1.6927223743636057
+          },
+          "max_sideslip_deg": 15.618709347606027
+        },
+        {
+          "strategy": "los_encircle",
+          "capture_time": 39.89999999999987,
+          "min_pair_dist": 7.560793379286631,
+          "sector_gap": 257.859548938112,
+          "path_length": 255.0644370311277,
+          "collision_steps": 32.0,
+          "thrust_peak": 30.0,
+          "turn_time": 2.9999999999999094,
+          "param_idx": 25,
+          "seed": 1,
+          "params": {
+            "encircle_radius_m": 10.630160577046823,
+            "lookahead_dist_m": 10.63032950771591,
+            "cruise_speed_mps": 2.3503950811933647,
+            "safe_clearance_m": 7.813052147170331,
+            "repulsion_gain": 1.6927223743636057
+          },
+          "max_sideslip_deg": 18.789974542776452
+        },
+        {
+          "strategy": "los_encircle",
+          "capture_time": 57.14999999999889,
+          "min_pair_dist": 6.2874498949617665,
+          "sector_gap": 206.1143723158993,
+          "path_length": 341.258319740838,
+          "collision_steps": 36.0,
+          "thrust_peak": 29.239738984363807,
+          "turn_time": 4.858333333333085,
+          "param_idx": 26,
+          "seed": 0,
+          "params": {
+            "encircle_radius_m": 11.124104328962606,
+            "lookahead_dist_m": 19.69492054342784,
+            "cruise_speed_mps": 2.281146644800212,
+            "safe_clearance_m": 3.6180497923573727,
+            "repulsion_gain": 1.8792229909504046
+          },
+          "max_sideslip_deg": 16.40162266226923
+        },
+        {
+          "strategy": "los_encircle",
+          "capture_time": 41.0999999999998,
+          "min_pair_dist": 7.486391969338741,
+          "sector_gap": 245.28709387415606,
+          "path_length": 252.45610174876,
+          "collision_steps": 27.0,
+          "thrust_peak": 30.0,
+          "turn_time": 3.1249999999999036,
+          "param_idx": 26,
+          "seed": 1,
+          "params": {
+            "encircle_radius_m": 11.124104328962606,
+            "lookahead_dist_m": 19.69492054342784,
+            "cruise_speed_mps": 2.281146644800212,
+            "safe_clearance_m": 3.6180497923573727,
+            "repulsion_gain": 1.8792229909504046
+          },
+          "max_sideslip_deg": 16.67083546497922
+        },
+        {
+          "strategy": "los_encircle",
+          "capture_time": 100.94999999999641,
+          "min_pair_dist": 1.847886681034134,
+          "sector_gap": 242.14100074212698,
+          "path_length": 526.0466422950883,
+          "collision_steps": 46.0,
+          "thrust_peak": 30.0,
+          "turn_time": 3.816666666666466,
+          "param_idx": 27,
+          "seed": 0,
+          "params": {
+            "encircle_radius_m": 6.19150960877295,
+            "lookahead_dist_m": 7.962006371122182,
+            "cruise_speed_mps": 1.9020704450425432,
+            "safe_clearance_m": 12.066067983149292,
+            "repulsion_gain": 0.4810530065141909
+          },
+          "max_sideslip_deg": 16.9343049088063
+        },
+        {
+          "strategy": "los_encircle",
+          "capture_time": 100.59999999999643,
+          "min_pair_dist": 1.9444120088672685,
+          "sector_gap": 242.24080509897655,
+          "path_length": 521.0060752426372,
+          "collision_steps": 78.0,
+          "thrust_peak": 30.0,
+          "turn_time": 2.7717391304346255,
+          "param_idx": 27,
+          "seed": 1,
+          "params": {
+            "encircle_radius_m": 6.19150960877295,
+            "lookahead_dist_m": 7.962006371122182,
+            "cruise_speed_mps": 1.9020704450425432,
+            "safe_clearance_m": 12.066067983149292,
+            "repulsion_gain": 0.4810530065141909
+          },
+          "max_sideslip_deg": 16.52459687183944
+        },
+        {
+          "strategy": "los_encircle",
+          "capture_time": 38.19999999999997,
+          "min_pair_dist": 6.461957233084237,
+          "sector_gap": 265.54521626757236,
+          "path_length": 250.7198115156696,
+          "collision_steps": 9.0,
+          "thrust_peak": 30.0,
+          "turn_time": 3.0249999999999093,
+          "param_idx": 29,
+          "seed": 0,
+          "params": {
+            "encircle_radius_m": 10.014653839266082,
+            "lookahead_dist_m": 8.84403690794002,
+            "cruise_speed_mps": 2.397342080329876,
+            "safe_clearance_m": 6.388644703415368,
+            "repulsion_gain": 2.0159552682726107
+          },
+          "max_sideslip_deg": 16.75882707978058
+        },
+        {
+          "strategy": "los_encircle",
+          "capture_time": 39.54999999999989,
+          "min_pair_dist": 7.71925370956533,
+          "sector_gap": 264.995206581286,
+          "path_length": 257.53095647172523,
+          "collision_steps": 35.0,
+          "thrust_peak": 30.0,
+          "turn_time": 2.849999999999918,
+          "param_idx": 29,
+          "seed": 1,
+          "params": {
+            "encircle_radius_m": 10.014653839266082,
+            "lookahead_dist_m": 8.84403690794002,
+            "cruise_speed_mps": 2.397342080329876,
+            "safe_clearance_m": 6.388644703415368,
+            "repulsion_gain": 2.0159552682726107
+          },
+          "max_sideslip_deg": 21.80549823481048
+        },
+        {
+          "strategy": "los_encircle",
+          "capture_time": 103.49999999999626,
+          "min_pair_dist": 1.8750037870335834,
+          "sector_gap": 248.29988753675892,
+          "path_length": 392.9550458359623,
+          "collision_steps": 94.0,
+          "thrust_peak": 30.0,
+          "turn_time": 3.7687499999998044,
+          "param_idx": 30,
+          "seed": 1,
+          "params": {
+            "encircle_radius_m": 7.406094687702966,
+            "lookahead_dist_m": 8.743876722874344,
+            "cruise_speed_mps": 1.2352135853355586,
+            "safe_clearance_m": 9.049847207091462,
+            "repulsion_gain": 0.7264063934290521
+          },
+          "max_sideslip_deg": 19.987043543712065
+        },
+        {
+          "strategy": "los_encircle",
+          "capture_time": 102.39999999999633,
+          "min_pair_dist": 2.325650403563667,
+          "sector_gap": 258.8520361633571,
+          "path_length": 635.1851340829533,
+          "collision_steps": 10.0,
+          "thrust_peak": 30.0,
+          "turn_time": 5.467857142856844,
+          "param_idx": 31,
+          "seed": 0,
+          "params": {
+            "encircle_radius_m": 6.573047637588637,
+            "lookahead_dist_m": 9.348280595352286,
+            "cruise_speed_mps": 2.789204511236183,
+            "safe_clearance_m": 5.223547705333348,
+            "repulsion_gain": 2.0346456254078498
+          },
+          "max_sideslip_deg": 15.909902031921888
+        },
+        {
+          "strategy": "los_encircle",
+          "capture_time": 101.64999999999637,
+          "min_pair_dist": 2.6037824161222693,
+          "sector_gap": 259.8123487446438,
+          "path_length": 627.8436872268902,
+          "collision_steps": 12.0,
+          "thrust_peak": 29.84104523354926,
+          "turn_time": 5.319999999999703,
+          "param_idx": 31,
+          "seed": 1,
+          "params": {
+            "encircle_radius_m": 6.573047637588637,
+            "lookahead_dist_m": 9.348280595352286,
+            "cruise_speed_mps": 2.789204511236183,
+            "safe_clearance_m": 5.223547705333348,
+            "repulsion_gain": 2.0346456254078498
+          },
+          "max_sideslip_deg": 15.848914400038826
+        },
+        {
+          "strategy": "los_encircle",
+          "capture_time": 38.49999999999995,
+          "min_pair_dist": 6.448707139782774,
+          "sector_gap": 268.65477113844327,
+          "path_length": 248.70394668430194,
+          "collision_steps": 8.0,
+          "thrust_peak": 30.0,
+          "turn_time": 3.374999999999888,
+          "param_idx": 32,
+          "seed": 0,
+          "params": {
+            "encircle_radius_m": 9.009068356998249,
+            "lookahead_dist_m": 14.151780443647858,
+            "cruise_speed_mps": 2.3744827880918677,
+            "safe_clearance_m": 5.478039197370423,
+            "repulsion_gain": 0.8608823445020235
+          },
+          "max_sideslip_deg": 17.711709715688027
+        },
+        {
+          "strategy": "los_encircle",
+          "capture_time": 39.84999999999987,
+          "min_pair_dist": 7.673460007816329,
+          "sector_gap": 266.31394277694454,
+          "path_length": 255.26967017594671,
+          "collision_steps": 34.0,
+          "thrust_peak": 30.0,
+          "turn_time": 3.2499999999998943,
+          "param_idx": 32,
+          "seed": 1,
+          "params": {
+            "encircle_radius_m": 9.009068356998249,
+            "lookahead_dist_m": 14.151780443647858,
+            "cruise_speed_mps": 2.3744827880918677,
+            "safe_clearance_m": 5.478039197370423,
+            "repulsion_gain": 0.8608823445020235
+          },
+          "max_sideslip_deg": 22.629475000967112
+        },
+        {
+          "strategy": "los_encircle",
+          "capture_time": 53.3999999999991,
+          "min_pair_dist": 5.473938947554623,
+          "sector_gap": 225.0936107427966,
+          "path_length": 249.84857710768753,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.268825031507873,
+          "turn_time": 4.6699999999997654,
+          "param_idx": 34,
+          "seed": 0,
+          "params": {
+            "encircle_radius_m": 10.861548446328381,
+            "lookahead_dist_m": 15.071602457963479,
+            "cruise_speed_mps": 1.6584231546681325,
+            "safe_clearance_m": 11.139549027213521,
+            "repulsion_gain": 2.8056172673550384
+          },
+          "max_sideslip_deg": 17.93015002516022
+        },
+        {
+          "strategy": "los_encircle",
+          "capture_time": 102.39999999999633,
+          "min_pair_dist": 1.9105902345713286,
+          "sector_gap": 278.8735340824468,
+          "path_length": 637.9923450013132,
+          "collision_steps": 76.0,
+          "thrust_peak": 30.0,
+          "turn_time": 3.9156249999997876,
+          "param_idx": 35,
+          "seed": 1,
+          "params": {
+            "encircle_radius_m": 7.36543606128215,
+            "lookahead_dist_m": 9.501452162639595,
+            "cruise_speed_mps": 2.8855627890449242,
+            "safe_clearance_m": 12.603391688792394,
+            "repulsion_gain": 0.6745018598035482
+          },
+          "max_sideslip_deg": 16.125907411248182
+        },
+        {
+          "strategy": "los_encircle",
+          "capture_time": 104.39999999999621,
+          "min_pair_dist": 1.9613197276637337,
+          "sector_gap": 265.70447698141095,
+          "path_length": 558.0243794077543,
+          "collision_steps": 74.0,
+          "thrust_peak": 30.0,
+          "turn_time": 1.5268292682925964,
+          "param_idx": 36,
+          "seed": 0,
+          "params": {
+            "encircle_radius_m": 5.316041137064414,
+            "lookahead_dist_m": 12.923340535191084,
+            "cruise_speed_mps": 2.1283263262300216,
+            "safe_clearance_m": 13.974456872698655,
+            "repulsion_gain": 2.205847812101721
+          },
+          "max_sideslip_deg": 17.355880067304476
+        },
+        {
+          "strategy": "los_encircle",
+          "capture_time": 101.94999999999635,
+          "min_pair_dist": 3.0026743046954674,
+          "sector_gap": 256.324924146943,
+          "path_length": 622.2360136908063,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.603188679924262,
+          "turn_time": 3.9409090909088813,
+          "param_idx": 37,
+          "seed": 0,
+          "params": {
+            "encircle_radius_m": 7.929661824342354,
+            "lookahead_dist_m": 15.30646471096562,
+            "cruise_speed_mps": 2.7417668891816893,
+            "safe_clearance_m": 10.68779585070308,
+            "repulsion_gain": 2.970829079692488
+          },
+          "max_sideslip_deg": 16.30328598700508
+        },
+        {
+          "strategy": "los_encircle",
+          "capture_time": 61.299999999998654,
+          "min_pair_dist": 6.280531643443613,
+          "sector_gap": 179.08180973688266,
+          "path_length": 364.4529104222596,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.82199306402812,
+          "turn_time": 5.099999999999754,
+          "param_idx": 39,
+          "seed": 0,
+          "params": {
+            "encircle_radius_m": 13.440133447106628,
+            "lookahead_dist_m": 14.413061128679239,
+            "cruise_speed_mps": 2.2076830240475145,
+            "safe_clearance_m": 6.470727945446761,
+            "repulsion_gain": 1.773108027609537
+          },
+          "max_sideslip_deg": 16.115571257714805
+        },
+        {
+          "strategy": "los_encircle",
+          "capture_time": 62.89999999999856,
+          "min_pair_dist": 7.584670236193113,
+          "sector_gap": 186.1422622596612,
+          "path_length": 372.7416863682937,
+          "collision_steps": 0.0,
+          "thrust_peak": 30.0,
+          "turn_time": 5.509999999999721,
+          "param_idx": 39,
+          "seed": 1,
+          "params": {
+            "encircle_radius_m": 13.440133447106628,
+            "lookahead_dist_m": 14.413061128679239,
+            "cruise_speed_mps": 2.2076830240475145,
+            "safe_clearance_m": 6.470727945446761,
+            "repulsion_gain": 1.773108027609537
+          },
+          "max_sideslip_deg": 16.243343534595628
+        },
+        {
+          "strategy": "los_encircle",
+          "capture_time": 101.1999999999964,
+          "min_pair_dist": 2.7649714998037016,
+          "sector_gap": 240.781420519418,
+          "path_length": 498.34996395595033,
+          "collision_steps": 23.0,
+          "thrust_peak": 30.0,
+          "turn_time": 3.861111111110908,
+          "param_idx": 40,
+          "seed": 1,
+          "params": {
+            "encircle_radius_m": 8.497157008423082,
+            "lookahead_dist_m": 13.23954508052069,
+            "cruise_speed_mps": 1.7226785987638586,
+            "safe_clearance_m": 8.817716490721242,
+            "repulsion_gain": 2.8807850904560204
+          },
+          "max_sideslip_deg": 18.429846591636398
+        },
+        {
+          "strategy": "los_encircle",
+          "capture_time": 58.39999999999882,
+          "min_pair_dist": 5.880064804510451,
+          "sector_gap": 194.50131011346812,
+          "path_length": 326.8732348559242,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.461002964028804,
+          "turn_time": 4.941666666666467,
+          "param_idx": 41,
+          "seed": 0,
+          "params": {
+            "encircle_radius_m": 11.565299298525892,
+            "lookahead_dist_m": 4.997680829188658,
+            "cruise_speed_mps": 1.9920946141387943,
+            "safe_clearance_m": 8.240467854358041,
+            "repulsion_gain": 2.4939598466813875
+          },
+          "max_sideslip_deg": 16.40189839571577
+        },
+        {
+          "strategy": "los_encircle",
+          "capture_time": 99.3499999999965,
+          "min_pair_dist": 2.161623408926808,
+          "sector_gap": 245.7497892039394,
+          "path_length": 525.5531133230429,
+          "collision_steps": 34.0,
+          "thrust_peak": 30.0,
+          "turn_time": 2.795652173912885,
+          "param_idx": 42,
+          "seed": 0,
+          "params": {
+            "encircle_radius_m": 5.478296090632462,
+            "lookahead_dist_m": 13.385367286448577,
+            "cruise_speed_mps": 1.9773525726534396,
+            "safe_clearance_m": 13.145325179077286,
+            "repulsion_gain": 1.5739428037553482
+          },
+          "max_sideslip_deg": 15.941860362975738
+        },
+        {
+          "strategy": "los_encircle",
+          "capture_time": 100.29999999999644,
+          "min_pair_dist": 1.9526062061914207,
+          "sector_gap": 285.1441561630196,
+          "path_length": 535.0201459570202,
+          "collision_steps": 66.0,
+          "thrust_peak": 30.0,
+          "turn_time": 4.456249999999747,
+          "param_idx": 42,
+          "seed": 1,
+          "params": {
+            "encircle_radius_m": 5.478296090632462,
+            "lookahead_dist_m": 13.385367286448577,
+            "cruise_speed_mps": 1.9773525726534396,
+            "safe_clearance_m": 13.145325179077286,
+            "repulsion_gain": 1.5739428037553482
+          },
+          "max_sideslip_deg": 17.570880720964787
+        },
+        {
+          "strategy": "los_encircle",
+          "capture_time": 43.94999999999964,
+          "min_pair_dist": 5.910114946939016,
+          "sector_gap": 257.9501376218759,
+          "path_length": 227.69442607365005,
+          "collision_steps": 0.0,
+          "thrust_peak": 28.894177141044395,
+          "turn_time": 4.5833333333331225,
+          "param_idx": 43,
+          "seed": 0,
+          "params": {
+            "encircle_radius_m": 8.12584696772038,
+            "lookahead_dist_m": 11.01131305740044,
+            "cruise_speed_mps": 1.8397226953519912,
+            "safe_clearance_m": 13.707704570192671,
+            "repulsion_gain": 1.0969193414881535
+          },
+          "max_sideslip_deg": 17.09228439172959
+        },
+        {
+          "strategy": "los_encircle",
+          "capture_time": 39.49999999999989,
+          "min_pair_dist": 6.049024127992764,
+          "sector_gap": 263.07258889804524,
+          "path_length": 245.56955343837626,
+          "collision_steps": 15.0,
+          "thrust_peak": 30.0,
+          "turn_time": 2.5499999999999075,
+          "param_idx": 44,
+          "seed": 0,
+          "params": {
+            "encircle_radius_m": 8.637391270401316,
+            "lookahead_dist_m": 12.548090109820947,
+            "cruise_speed_mps": 2.2652328140810054,
+            "safe_clearance_m": 7.316583988431416,
+            "repulsion_gain": 0.9902203347205523
+          },
+          "max_sideslip_deg": 15.344357401742705
+        },
+        {
+          "strategy": "los_encircle",
+          "capture_time": 40.84999999999982,
+          "min_pair_dist": 7.329197475805131,
+          "sector_gap": 256.48322119983595,
+          "path_length": 251.1554158016524,
+          "collision_steps": 40.0,
+          "thrust_peak": 30.0,
+          "turn_time": 2.6999999999999984,
+          "param_idx": 44,
+          "seed": 1,
+          "params": {
+            "encircle_radius_m": 8.637391270401316,
+            "lookahead_dist_m": 12.548090109820947,
+            "cruise_speed_mps": 2.2652328140810054,
+            "safe_clearance_m": 7.316583988431416,
+            "repulsion_gain": 0.9902203347205523
+          },
+          "max_sideslip_deg": 16.313645388557745
+        },
+        {
+          "strategy": "los_encircle",
+          "capture_time": 105.39999999999615,
+          "min_pair_dist": 1.916951407121233,
+          "sector_gap": 248.90000575021872,
+          "path_length": 420.00094813430746,
+          "collision_steps": 60.0,
+          "thrust_peak": 30.0,
+          "turn_time": 5.568749999999704,
+          "param_idx": 45,
+          "seed": 0,
+          "params": {
+            "encircle_radius_m": 12.810208105008844,
+            "lookahead_dist_m": 6.879710704976705,
+            "cruise_speed_mps": 1.3434991048339293,
+            "safe_clearance_m": 7.942196490393904,
+            "repulsion_gain": 1.416861860668818
+          },
+          "max_sideslip_deg": 19.98323473825817
+        },
+        {
+          "strategy": "los_encircle",
+          "capture_time": 101.44999999999638,
+          "min_pair_dist": 5.166781902776921,
+          "sector_gap": 248.10836010579504,
+          "path_length": 491.8636412114078,
+          "collision_steps": 28.0,
+          "thrust_peak": 30.0,
+          "turn_time": 5.828571428571097,
+          "param_idx": 46,
+          "seed": 0,
+          "params": {
+            "encircle_radius_m": 5.083210335529051,
+            "lookahead_dist_m": 4.825240668857647,
+            "cruise_speed_mps": 1.6935902869946873,
+            "safe_clearance_m": 8.64265449832805,
+            "repulsion_gain": 0.7626630720565832
+          },
+          "max_sideslip_deg": 20.047523707825697
+        },
+        {
+          "strategy": "los_encircle",
+          "capture_time": 53.04999999999912,
+          "min_pair_dist": 1.951512303080224,
+          "sector_gap": 250.9578375579748,
+          "path_length": 257.43745233237706,
+          "collision_steps": 102.0,
+          "thrust_peak": 30.0,
+          "turn_time": 4.933333333333053,
+          "param_idx": 46,
+          "seed": 1,
+          "params": {
+            "encircle_radius_m": 5.083210335529051,
+            "lookahead_dist_m": 4.825240668857647,
+            "cruise_speed_mps": 1.6935902869946873,
+            "safe_clearance_m": 8.64265449832805,
+            "repulsion_gain": 0.7626630720565832
+          },
+          "max_sideslip_deg": 16.95528099840547
+        },
+        {
+          "strategy": "los_encircle",
+          "capture_time": 108.099999999996,
+          "min_pair_dist": 5.746804738814357,
+          "sector_gap": 268.4895292247722,
+          "path_length": 433.4592688262442,
+          "collision_steps": 73.0,
+          "thrust_peak": 30.0,
+          "turn_time": 4.474999999999772,
+          "param_idx": 47,
+          "seed": 1,
+          "params": {
+            "encircle_radius_m": 12.482949642358408,
+            "lookahead_dist_m": 8.299309205852719,
+            "cruise_speed_mps": 1.394903921591852,
+            "safe_clearance_m": 7.639245548136731,
+            "repulsion_gain": 1.3432624139929823
+          },
+          "max_sideslip_deg": 30.954289445265655
+        },
+        {
+          "strategy": "los_encircle",
+          "capture_time": 41.49999999999978,
+          "min_pair_dist": 5.830504778316139,
+          "sector_gap": 260.4641009954802,
+          "path_length": 235.60638172118456,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.350230395555258,
+          "turn_time": 3.4249999999998813,
+          "param_idx": 48,
+          "seed": 0,
+          "params": {
+            "encircle_radius_m": 7.059685040123102,
+            "lookahead_dist_m": 13.719913616863174,
+            "cruise_speed_mps": 2.0699682365141436,
+            "safe_clearance_m": 11.435834532638113,
+            "repulsion_gain": 2.260108152345145
+          },
+          "max_sideslip_deg": 16.309459973469636
+        },
+        {
+          "strategy": "los_encircle",
+          "capture_time": 109.9999999999959,
+          "min_pair_dist": 1.9532210451127132,
+          "sector_gap": 314.23709927017256,
+          "path_length": 396.8682162711801,
+          "collision_steps": 87.0,
+          "thrust_peak": 30.0,
+          "turn_time": 4.639999999999738,
+          "param_idx": 49,
+          "seed": 1,
+          "params": {
+            "encircle_radius_m": 4.592066979462792,
+            "lookahead_dist_m": 10.052805315433195,
+            "cruise_speed_mps": 1.2772118521007694,
+            "safe_clearance_m": 12.15654392311214,
+            "repulsion_gain": 0.5846256250476867
+          },
+          "max_sideslip_deg": 29.46648255463498
+        }
+      ],
+      "n_samples": 100
+    },
+    "greedy": {
+      "capture_rate": 0.46,
+      "quantiles": {
+        "capture_time": {
+          "p10": 43.54999999999966,
+          "p25": 46.08749999999952,
+          "p50": 59.39999999999876,
+          "p75": 69.83749999999817,
+          "p90": 104.24999999999622,
+          "min": 36.75000000000005,
+          "max": 114.44999999999564
+        },
+        "min_pair_dist": {
+          "p10": 3.7882816983652328,
+          "p25": 5.086831609241303,
+          "p50": 5.992770754272954,
+          "p75": 7.029691898572468,
+          "p90": 7.388637167232233,
+          "min": 1.9312280478994468,
+          "max": 7.861841437207235
+        },
+        "sector_gap": {
+          "p10": 208.7671288380338,
+          "p25": 233.08167689279725,
+          "p50": 262.6790884254689,
+          "p75": 274.1781535051257,
+          "p90": 288.30099427031155,
+          "min": 185.57060832240765,
+          "max": 296.72023311770175
+        },
+        "path_length": {
+          "p10": 267.70086868565556,
+          "p25": 292.8827362362223,
+          "p50": 340.078964485295,
+          "p75": 384.28084093966146,
+          "p90": 626.8412478374054,
+          "min": 254.56502277269675,
+          "max": 722.5136451645335
+        },
+        "collision_steps": {
+          "p10": 0.0,
+          "p25": 0.0,
+          "p50": 0.0,
+          "p75": 0.0,
+          "p90": 24.10000000000001,
+          "min": 0.0,
+          "max": 186.0
+        },
+        "thrust_peak": {
+          "p10": 28.722274552256028,
+          "p25": 29.07802224241769,
+          "p50": 29.4561559241619,
+          "p75": 30.0,
+          "p90": 30.0,
+          "min": 27.00152918371183,
+          "max": 30.0
+        },
+        "turn_time": {
+          "p10": 2.6849999999998713,
+          "p25": 3.154999999999829,
+          "p50": 4.004166666666477,
+          "p75": 4.9821874999997355,
+          "p90": 5.576249999999701,
+          "min": 1.6999999999999034,
+          "max": 6.849999999999667
+        }
+      },
+      "by_strategy": {
+        "los_encircle": {
+          "capture_rate": 0.46,
+          "quantiles": {
+            "capture_time": {
+              "p10": 43.54999999999966,
+              "p25": 46.08749999999952,
+              "p50": 59.39999999999876,
+              "p75": 69.83749999999817,
+              "p90": 104.24999999999622,
+              "min": 36.75000000000005,
+              "max": 114.44999999999564
+            },
+            "min_pair_dist": {
+              "p10": 3.7882816983652328,
+              "p25": 5.086831609241303,
+              "p50": 5.992770754272954,
+              "p75": 7.029691898572468,
+              "p90": 7.388637167232233,
+              "min": 1.9312280478994468,
+              "max": 7.861841437207235
+            },
+            "sector_gap": {
+              "p10": 208.7671288380338,
+              "p25": 233.08167689279725,
+              "p50": 262.6790884254689,
+              "p75": 274.1781535051257,
+              "p90": 288.30099427031155,
+              "min": 185.57060832240765,
+              "max": 296.72023311770175
+            },
+            "path_length": {
+              "p10": 267.70086868565556,
+              "p25": 292.8827362362223,
+              "p50": 340.078964485295,
+              "p75": 384.28084093966146,
+              "p90": 626.8412478374054,
+              "min": 254.56502277269675,
+              "max": 722.5136451645335
+            },
+            "collision_steps": {
+              "p10": 0.0,
+              "p25": 0.0,
+              "p50": 0.0,
+              "p75": 0.0,
+              "p90": 24.10000000000001,
+              "min": 0.0,
+              "max": 186.0
+            },
+            "thrust_peak": {
+              "p10": 28.722274552256028,
+              "p25": 29.07802224241769,
+              "p50": 29.4561559241619,
+              "p75": 30.0,
+              "p90": 30.0,
+              "min": 27.00152918371183,
+              "max": 30.0
+            },
+            "turn_time": {
+              "p10": 2.6849999999998713,
+              "p25": 3.154999999999829,
+              "p50": 4.004166666666477,
+              "p75": 4.9821874999997355,
+              "p90": 5.576249999999701,
+              "min": 1.6999999999999034,
+              "max": 6.849999999999667
+            }
+          },
+          "n_samples": 100
+        }
+      },
+      "feasible_samples": [
+        {
+          "strategy": "los_encircle",
+          "capture_time": 56.59999999999892,
+          "min_pair_dist": 6.248320747645377,
+          "sector_gap": 234.0958469978946,
+          "path_length": 324.6038528033569,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.176415412061182,
+          "turn_time": 5.424999999999732,
+          "param_idx": 0,
+          "seed": 0,
+          "params": {
+            "encircle_radius_m": 10.233007498321067,
+            "lookahead_dist_m": 17.320647137694998,
+            "cruise_speed_mps": 2.0814270088330704,
+            "safe_clearance_m": 10.191303412024237,
+            "repulsion_gain": 2.3109176118829033
+          },
+          "max_sideslip_deg": 15.774928688543303
+        },
+        {
+          "strategy": "los_encircle",
+          "capture_time": 64.1999999999985,
+          "min_pair_dist": 6.969422046064989,
+          "sector_gap": 208.3712466546289,
+          "path_length": 368.79137507170833,
+          "collision_steps": 0.0,
+          "thrust_peak": 30.0,
+          "turn_time": 2.9999999999998557,
+          "param_idx": 0,
+          "seed": 1,
+          "params": {
+            "encircle_radius_m": 10.233007498321067,
+            "lookahead_dist_m": 17.320647137694998,
+            "cruise_speed_mps": 2.0814270088330704,
+            "safe_clearance_m": 10.191303412024237,
+            "repulsion_gain": 2.3109176118829033
+          },
+          "max_sideslip_deg": 15.719647741563257
+        },
+        {
+          "strategy": "los_encircle",
+          "capture_time": 57.89999999999885,
+          "min_pair_dist": 6.299786736146749,
+          "sector_gap": 211.4193666768997,
+          "path_length": 337.47675465059706,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.906217014307522,
+          "turn_time": 3.0399999999998597,
+          "param_idx": 1,
+          "seed": 0,
+          "params": {
+            "encircle_radius_m": 10.82891841923471,
+            "lookahead_dist_m": 16.488452184853614,
+            "cruise_speed_mps": 2.129655814335937,
+            "safe_clearance_m": 11.647547380103848,
+            "repulsion_gain": 1.0795757625229696
+          },
+          "max_sideslip_deg": 15.689790751570355
+        },
+        {
+          "strategy": "los_encircle",
+          "capture_time": 62.1999999999986,
+          "min_pair_dist": 7.0254288632610695,
+          "sector_gap": 199.09421324134908,
+          "path_length": 363.3774205809191,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.989798443340266,
+          "turn_time": 2.899999999999862,
+          "param_idx": 1,
+          "seed": 1,
+          "params": {
+            "encircle_radius_m": 10.82891841923471,
+            "lookahead_dist_m": 16.488452184853614,
+            "cruise_speed_mps": 2.129655814335937,
+            "safe_clearance_m": 11.647547380103848,
+            "repulsion_gain": 1.0795757625229696
+          },
+          "max_sideslip_deg": 15.64477187799865
+        },
+        {
+          "strategy": "los_encircle",
+          "capture_time": 103.64999999999625,
+          "min_pair_dist": 1.980466245876588,
+          "sector_gap": 272.03169467112974,
+          "path_length": 645.5186550160381,
+          "collision_steps": 11.0,
+          "thrust_peak": 30.0,
+          "turn_time": 2.4380952380951086,
+          "param_idx": 2,
+          "seed": 1,
+          "params": {
+            "encircle_radius_m": 5.963503384086398,
+            "lookahead_dist_m": 10.229279521924349,
+            "cruise_speed_mps": 2.732354149602225,
+            "safe_clearance_m": 10.661901712024337,
+            "repulsion_gain": 0.5317367570001699
+          },
+          "max_sideslip_deg": 15.751149615083202
+        },
+        {
+          "strategy": "los_encircle",
+          "capture_time": 44.34999999999962,
+          "min_pair_dist": 5.374161283473688,
+          "sector_gap": 274.07519414654604,
+          "path_length": 273.0809397730025,
+          "collision_steps": 0.0,
+          "thrust_peak": 28.43539953685134,
+          "turn_time": 2.399999999999902,
+          "param_idx": 3,
+          "seed": 0,
+          "params": {
+            "encircle_radius_m": 8.22617305857197,
+            "lookahead_dist_m": 6.413770896323076,
+            "cruise_speed_mps": 2.2266803480081134,
+            "safe_clearance_m": 12.063901239847672,
+            "repulsion_gain": 0.966904681402333
+          },
+          "max_sideslip_deg": 15.354681393932877
+        },
+        {
+          "strategy": "los_encircle",
+          "capture_time": 45.649999999999544,
+          "min_pair_dist": 4.261021533120973,
+          "sector_gap": 286.4249695548793,
+          "path_length": 277.5525163864786,
+          "collision_steps": 0.0,
+          "thrust_peak": 28.546048716649647,
+          "turn_time": 3.0166666666665463,
+          "param_idx": 3,
+          "seed": 1,
+          "params": {
+            "encircle_radius_m": 8.22617305857197,
+            "lookahead_dist_m": 6.413770896323076,
+            "cruise_speed_mps": 2.2266803480081134,
+            "safe_clearance_m": 12.063901239847672,
+            "repulsion_gain": 0.966904681402333
+          },
+          "max_sideslip_deg": 15.751802481253158
+        },
+        {
+          "strategy": "los_encircle",
+          "capture_time": 66.74999999999835,
+          "min_pair_dist": 5.88607862057788,
+          "sector_gap": 265.31802466238884,
+          "path_length": 359.87013097717596,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.270516442953042,
+          "turn_time": 3.3499999999998336,
+          "param_idx": 5,
+          "seed": 0,
+          "params": {
+            "encircle_radius_m": 11.012504062369636,
+            "lookahead_dist_m": 19.918932793165688,
+            "cruise_speed_mps": 1.9415305785693326,
+            "safe_clearance_m": 11.38588606355195,
+            "repulsion_gain": 2.2197191777665846
+          },
+          "max_sideslip_deg": 17.376450643504946
+        },
+        {
+          "strategy": "los_encircle",
+          "capture_time": 113.84999999999567,
+          "min_pair_dist": 6.099462887968028,
+          "sector_gap": 236.83010442212506,
+          "path_length": 619.0602279439445,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.08837129638581,
+          "turn_time": 4.956249999999738,
+          "param_idx": 5,
+          "seed": 1,
+          "params": {
+            "encircle_radius_m": 11.012504062369636,
+            "lookahead_dist_m": 19.918932793165688,
+            "cruise_speed_mps": 1.9415305785693326,
+            "safe_clearance_m": 11.38588606355195,
+            "repulsion_gain": 2.2197191777665846
+          },
+          "max_sideslip_deg": 16.847264723566873
+        },
+        {
+          "strategy": "los_encircle",
+          "capture_time": 111.5999999999958,
+          "min_pair_dist": 1.9543828279141398,
+          "sector_gap": 286.2421338984517,
+          "path_length": 681.0366078619908,
+          "collision_steps": 23.0,
+          "thrust_peak": 29.307928319394296,
+          "turn_time": 4.2136363636361445,
+          "param_idx": 7,
+          "seed": 1,
+          "params": {
+            "encircle_radius_m": 5.28771150600083,
+            "lookahead_dist_m": 15.932750311948585,
+            "cruise_speed_mps": 2.9775136322659392,
+            "safe_clearance_m": 7.070183792584707,
+            "repulsion_gain": 0.39157484526401065
+          },
+          "max_sideslip_deg": 15.536189395232233
+        },
+        {
+          "strategy": "los_encircle",
+          "capture_time": 70.39999999999814,
+          "min_pair_dist": 5.212799007348359,
+          "sector_gap": 273.1465465626918,
+          "path_length": 366.21815964325145,
+          "collision_steps": 0.0,
+          "thrust_peak": 28.966704848427735,
+          "turn_time": 2.688888888888753,
+          "param_idx": 8,
+          "seed": 0,
+          "params": {
+            "encircle_radius_m": 9.567965669652196,
+            "lookahead_dist_m": 12.531242470829836,
+            "cruise_speed_mps": 1.8043066485692218,
+            "safe_clearance_m": 7.658656049410198,
+            "repulsion_gain": 1.690964122103269
+          },
+          "max_sideslip_deg": 17.77364647906933
+        },
+        {
+          "strategy": "los_encircle",
+          "capture_time": 91.59999999999694,
+          "min_pair_dist": 4.759608462577845,
+          "sector_gap": 244.8903217857113,
+          "path_length": 583.0773965173445,
+          "collision_steps": 30.0,
+          "thrust_peak": 30.0,
+          "turn_time": 5.328571428571152,
+          "param_idx": 11,
+          "seed": 0,
+          "params": {
+            "encircle_radius_m": 13.97216753172608,
+            "lookahead_dist_m": 9.86547560020041,
+            "cruise_speed_mps": 2.9163635728339377,
+            "safe_clearance_m": 12.218653295448057,
+            "repulsion_gain": 0.8012534147762735
+          },
+          "max_sideslip_deg": 28.737987600199233
+        },
+        {
+          "strategy": "los_encircle",
+          "capture_time": 42.8999999999997,
+          "min_pair_dist": 7.031112910342934,
+          "sector_gap": 234.26974387234768,
+          "path_length": 285.66332263370305,
+          "collision_steps": 0.0,
+          "thrust_peak": 28.57141817308687,
+          "turn_time": 3.9833333333331624,
+          "param_idx": 12,
+          "seed": 0,
+          "params": {
+            "encircle_radius_m": 11.447892279719948,
+            "lookahead_dist_m": 4.208634265801086,
+            "cruise_speed_mps": 2.440719920076714,
+            "safe_clearance_m": 5.148263379140417,
+            "repulsion_gain": 1.4563499225814613
+          },
+          "max_sideslip_deg": 15.136976293197094
+        },
+        {
+          "strategy": "los_encircle",
+          "capture_time": 44.79999999999959,
+          "min_pair_dist": 7.605074457908399,
+          "sector_gap": 231.42267244585548,
+          "path_length": 298.1826021263807,
+          "collision_steps": 0.0,
+          "thrust_peak": 28.93871783474002,
+          "turn_time": 2.649999999999932,
+          "param_idx": 12,
+          "seed": 1,
+          "params": {
+            "encircle_radius_m": 11.447892279719948,
+            "lookahead_dist_m": 4.208634265801086,
+            "cruise_speed_mps": 2.440719920076714,
+            "safe_clearance_m": 5.148263379140417,
+            "repulsion_gain": 1.4563499225814613
+          },
+          "max_sideslip_deg": 15.090437118907817
+        },
+        {
+          "strategy": "los_encircle",
+          "capture_time": 54.799999999999024,
+          "min_pair_dist": 6.1431688698092115,
+          "sector_gap": 268.65171929650205,
+          "path_length": 306.17385587688204,
+          "collision_steps": 0.0,
+          "thrust_peak": 28.945350774101996,
+          "turn_time": 2.762499999999883,
+          "param_idx": 13,
+          "seed": 0,
+          "params": {
+            "encircle_radius_m": 9.975651479148816,
+            "lookahead_dist_m": 12.890017182772949,
+            "cruise_speed_mps": 2.01615102861856,
+            "safe_clearance_m": 11.702652544045296,
+            "repulsion_gain": 2.5708145929917663
+          },
+          "max_sideslip_deg": 16.009345379721246
+        },
+        {
+          "strategy": "los_encircle",
+          "capture_time": 60.949999999998674,
+          "min_pair_dist": 6.8055495006616376,
+          "sector_gap": 251.8635323017112,
+          "path_length": 343.894047212055,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.374757573821068,
+          "turn_time": 4.499999999999775,
+          "param_idx": 13,
+          "seed": 1,
+          "params": {
+            "encircle_radius_m": 9.975651479148816,
+            "lookahead_dist_m": 12.890017182772949,
+            "cruise_speed_mps": 2.01615102861856,
+            "safe_clearance_m": 11.702652544045296,
+            "repulsion_gain": 2.5708145929917663
+          },
+          "max_sideslip_deg": 15.968460426363142
+        },
+        {
+          "strategy": "los_encircle",
+          "capture_time": 52.39999999999916,
+          "min_pair_dist": 6.590540862247413,
+          "sector_gap": 233.45543100404112,
+          "path_length": 317.12352586062786,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.196715582682575,
+          "turn_time": 3.5599999999998295,
+          "param_idx": 16,
+          "seed": 0,
+          "params": {
+            "encircle_radius_m": 9.775791392916899,
+            "lookahead_dist_m": 18.231634158184427,
+            "cruise_speed_mps": 2.303621628367461,
+            "safe_clearance_m": 8.247066075307655,
+            "repulsion_gain": 2.6639633727305836
+          },
+          "max_sideslip_deg": 15.368255890533177
+        },
+        {
+          "strategy": "los_encircle",
+          "capture_time": 56.549999999998924,
+          "min_pair_dist": 7.305163156292828,
+          "sector_gap": 223.22492148963997,
+          "path_length": 342.6811743199929,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.121306386463754,
+          "turn_time": 4.112499999999805,
+          "param_idx": 16,
+          "seed": 1,
+          "params": {
+            "encircle_radius_m": 9.775791392916899,
+            "lookahead_dist_m": 18.231634158184427,
+            "cruise_speed_mps": 2.303621628367461,
+            "safe_clearance_m": 8.247066075307655,
+            "repulsion_gain": 2.6639633727305836
+          },
+          "max_sideslip_deg": 15.334058003016924
+        },
+        {
+          "strategy": "los_encircle",
+          "capture_time": 44.6499999999996,
+          "min_pair_dist": 5.74645744040411,
+          "sector_gap": 274.68345681198554,
+          "path_length": 269.8008737211523,
+          "collision_steps": 0.0,
+          "thrust_peak": 30.0,
+          "turn_time": 2.7833333333332266,
+          "param_idx": 17,
+          "seed": 0,
+          "params": {
+            "encircle_radius_m": 7.864878943875552,
+            "lookahead_dist_m": 10.749523056896546,
+            "cruise_speed_mps": 2.2053481506272066,
+            "safe_clearance_m": 3.5119124487332942,
+            "repulsion_gain": 0.4101831100485702
+          },
+          "max_sideslip_deg": 15.347069352981276
+        },
+        {
+          "strategy": "los_encircle",
+          "capture_time": 45.89999999999953,
+          "min_pair_dist": 5.238349073822521,
+          "sector_gap": 290.17701898574387,
+          "path_length": 275.62654003357534,
+          "collision_steps": 0.0,
+          "thrust_peak": 30.0,
+          "turn_time": 3.312499999999849,
+          "param_idx": 17,
+          "seed": 1,
+          "params": {
+            "encircle_radius_m": 7.864878943875552,
+            "lookahead_dist_m": 10.749523056896546,
+            "cruise_speed_mps": 2.2053481506272066,
+            "safe_clearance_m": 3.5119124487332942,
+            "repulsion_gain": 0.4101831100485702
+          },
+          "max_sideslip_deg": 15.326229914288511
+        },
+        {
+          "strategy": "los_encircle",
+          "capture_time": 44.199999999999626,
+          "min_pair_dist": 6.835148318029932,
+          "sector_gap": 221.64136921527222,
+          "path_length": 292.08555747778365,
+          "collision_steps": 0.0,
+          "thrust_peak": 27.00152918371183,
+          "turn_time": 2.4249999999999488,
+          "param_idx": 18,
+          "seed": 0,
+          "params": {
+            "encircle_radius_m": 12.64680476059705,
+            "lookahead_dist_m": 7.032093078402402,
+            "cruise_speed_mps": 2.399838670230749,
+            "safe_clearance_m": 8.789074547948301,
+            "repulsion_gain": 2.2764651063603383
+          },
+          "max_sideslip_deg": 15.263175269780028
+        },
+        {
+          "strategy": "los_encircle",
+          "capture_time": 48.99999999999935,
+          "min_pair_dist": 7.4417575726596406,
+          "sector_gap": 209.16301102143873,
+          "path_length": 321.47118688175027,
+          "collision_steps": 0.0,
+          "thrust_peak": 28.748333204155255,
+          "turn_time": 6.849999999999667,
+          "param_idx": 18,
+          "seed": 1,
+          "params": {
+            "encircle_radius_m": 12.64680476059705,
+            "lookahead_dist_m": 7.032093078402402,
+            "cruise_speed_mps": 2.399838670230749,
+            "safe_clearance_m": 8.789074547948301,
+            "repulsion_gain": 2.2764651063603383
+          },
+          "max_sideslip_deg": 15.214390574775406
+        },
+        {
+          "strategy": "los_encircle",
+          "capture_time": 46.64999999999949,
+          "min_pair_dist": 5.8538825488814235,
+          "sector_gap": 291.2729871612655,
+          "path_length": 265.60086365015883,
+          "collision_steps": 0.0,
+          "thrust_peak": 30.0,
+          "turn_time": 4.849999999999774,
+          "param_idx": 21,
+          "seed": 0,
+          "params": {
+            "encircle_radius_m": 6.636181507754829,
+            "lookahead_dist_m": 17.872487245188868,
+            "cruise_speed_mps": 2.0571525246835973,
+            "safe_clearance_m": 13.68893175692971,
+            "repulsion_gain": 2.523294269173521
+          },
+          "max_sideslip_deg": 19.2576856408549
+        },
+        {
+          "strategy": "los_encircle",
+          "capture_time": 52.299999999999166,
+          "min_pair_dist": 5.500633715248393,
+          "sector_gap": 285.7280852599435,
+          "path_length": 295.2742725115383,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.700948456211,
+          "turn_time": 1.6999999999999034,
+          "param_idx": 21,
+          "seed": 1,
+          "params": {
+            "encircle_radius_m": 6.636181507754829,
+            "lookahead_dist_m": 17.872487245188868,
+            "cruise_speed_mps": 2.0571525246835973,
+            "safe_clearance_m": 13.68893175692971,
+            "repulsion_gain": 2.523294269173521
+          },
+          "max_sideslip_deg": 15.515726976751994
+        },
+        {
+          "strategy": "los_encircle",
+          "capture_time": 81.44999999999752,
+          "min_pair_dist": 3.9986727893384124,
+          "sector_gap": 268.4544825142161,
+          "path_length": 404.73927655757154,
+          "collision_steps": 0.0,
+          "thrust_peak": 30.0,
+          "turn_time": 3.422222222222045,
+          "param_idx": 22,
+          "seed": 0,
+          "params": {
+            "encircle_radius_m": 10.449894070630556,
+            "lookahead_dist_m": 12.231707407358485,
+            "cruise_speed_mps": 1.7260667678571289,
+            "safe_clearance_m": 9.783987052830096,
+            "repulsion_gain": 1.9103068796353422
+          },
+          "max_sideslip_deg": 17.891876290051723
+        },
+        {
+          "strategy": "los_encircle",
+          "capture_time": 37.200000000000024,
+          "min_pair_dist": 7.335516761804825,
+          "sector_gap": 274.2124732913189,
+          "path_length": 254.56502277269675,
+          "collision_steps": 0.0,
+          "thrust_peak": 28.406361386563365,
+          "turn_time": 3.7999999999998995,
+          "param_idx": 23,
+          "seed": 0,
+          "params": {
+            "encircle_radius_m": 8.479133084406705,
+            "lookahead_dist_m": 4.640454669826603,
+            "cruise_speed_mps": 2.5469865379034298,
+            "safe_clearance_m": 9.958652758383845,
+            "repulsion_gain": 1.5820733305609138
+          },
+          "max_sideslip_deg": 14.813028059711879
+        },
+        {
+          "strategy": "los_encircle",
+          "capture_time": 81.7999999999975,
+          "min_pair_dist": 5.7760928147790445,
+          "sector_gap": 293.5625506257946,
+          "path_length": 401.12939633601144,
+          "collision_steps": 0.0,
+          "thrust_peak": 28.47974816797225,
+          "turn_time": 5.41249999999973,
+          "param_idx": 30,
+          "seed": 0,
+          "params": {
+            "encircle_radius_m": 7.290604890007852,
+            "lookahead_dist_m": 8.832412833226314,
+            "cruise_speed_mps": 1.6748518958668448,
+            "safe_clearance_m": 3.9366992643581327,
+            "repulsion_gain": 2.7186696480659083
+          },
+          "max_sideslip_deg": 18.979057023080475
+        },
+        {
+          "strategy": "los_encircle",
+          "capture_time": 62.94999999999856,
+          "min_pair_dist": 3.5992284321053423,
+          "sector_gap": 262.52544802790914,
+          "path_length": 370.3965177396273,
+          "collision_steps": 0.0,
+          "thrust_peak": 30.0,
+          "turn_time": 4.178571428571191,
+          "param_idx": 33,
+          "seed": 1,
+          "params": {
+            "encircle_radius_m": 6.897306573227,
+            "lookahead_dist_m": 10.433062383000753,
+            "cruise_speed_mps": 2.2594875789478976,
+            "safe_clearance_m": 11.173202324756891,
+            "repulsion_gain": 2.502416017860949
+          },
+          "max_sideslip_deg": 18.187666391518903
+        },
+        {
+          "strategy": "los_encircle",
+          "capture_time": 37.25000000000002,
+          "min_pair_dist": 7.217234343318463,
+          "sector_gap": 269.1786635118822,
+          "path_length": 255.62573728653066,
+          "collision_steps": 0.0,
+          "thrust_peak": 28.724043289336787,
+          "turn_time": 2.6499999999999306,
+          "param_idx": 34,
+          "seed": 0,
+          "params": {
+            "encircle_radius_m": 9.272873418150287,
+            "lookahead_dist_m": 5.492472954132214,
+            "cruise_speed_mps": 2.5203334036858194,
+            "safe_clearance_m": 12.869869187635555,
+            "repulsion_gain": 1.5082158679517461
+          },
+          "max_sideslip_deg": 14.81357389210735
+        },
+        {
+          "strategy": "los_encircle",
+          "capture_time": 38.84999999999993,
+          "min_pair_dist": 7.766049209439336,
+          "sector_gap": 268.52285219199894,
+          "path_length": 263.46561009260563,
+          "collision_steps": 0.0,
+          "thrust_peak": 28.38980962347612,
+          "turn_time": 2.5749999999999322,
+          "param_idx": 34,
+          "seed": 1,
+          "params": {
+            "encircle_radius_m": 9.272873418150287,
+            "lookahead_dist_m": 5.492472954132214,
+            "cruise_speed_mps": 2.5203334036858194,
+            "safe_clearance_m": 12.869869187635555,
+            "repulsion_gain": 1.5082158679517461
+          },
+          "max_sideslip_deg": 14.81357389210735
+        },
+        {
+          "strategy": "los_encircle",
+          "capture_time": 61.39999999999865,
+          "min_pair_dist": 5.258548939202064,
+          "sector_gap": 268.75123513515126,
+          "path_length": 336.2088075294441,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.03902761841946,
+          "turn_time": 3.531249999999819,
+          "param_idx": 35,
+          "seed": 0,
+          "params": {
+            "encircle_radius_m": 10.037706264025495,
+            "lookahead_dist_m": 13.490495374698927,
+            "cruise_speed_mps": 1.9720789537373413,
+            "safe_clearance_m": 6.7682530939096,
+            "repulsion_gain": 0.5977643007538891
+          },
+          "max_sideslip_deg": 17.563880157786002
+        },
+        {
+          "strategy": "los_encircle",
+          "capture_time": 62.89999999999856,
+          "min_pair_dist": 5.4660994313953895,
+          "sector_gap": 262.8327288230286,
+          "path_length": 346.1445544839614,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.057957631600406,
+          "turn_time": 3.224999999999836,
+          "param_idx": 35,
+          "seed": 1,
+          "params": {
+            "encircle_radius_m": 10.037706264025495,
+            "lookahead_dist_m": 13.490495374698927,
+            "cruise_speed_mps": 1.9720789537373413,
+            "safe_clearance_m": 6.7682530939096,
+            "repulsion_gain": 0.5977643007538891
+          },
+          "max_sideslip_deg": 16.165991286737796
+        },
+        {
+          "strategy": "los_encircle",
+          "capture_time": 56.09999999999895,
+          "min_pair_dist": 6.431291802208471,
+          "sector_gap": 214.76355547869667,
+          "path_length": 329.32526425731083,
+          "collision_steps": 0.0,
+          "thrust_peak": 30.0,
+          "turn_time": 3.0099999999998617,
+          "param_idx": 36,
+          "seed": 0,
+          "params": {
+            "encircle_radius_m": 10.795074475914065,
+            "lookahead_dist_m": 15.273440905256331,
+            "cruise_speed_mps": 2.145339481037302,
+            "safe_clearance_m": 10.243936784318876,
+            "repulsion_gain": 1.7568703690168408
+          },
+          "max_sideslip_deg": 15.72119393358531
+        },
+        {
+          "strategy": "los_encircle",
+          "capture_time": 60.89999999999868,
+          "min_pair_dist": 7.035734447616179,
+          "sector_gap": 202.17368110605787,
+          "path_length": 357.72013974321356,
+          "collision_steps": 0.0,
+          "thrust_peak": 30.0,
+          "turn_time": 2.759999999999875,
+          "param_idx": 36,
+          "seed": 1,
+          "params": {
+            "encircle_radius_m": 10.795074475914065,
+            "lookahead_dist_m": 15.273440905256331,
+            "cruise_speed_mps": 2.145339481037302,
+            "safe_clearance_m": 10.243936784318876,
+            "repulsion_gain": 1.7568703690168408
+          },
+          "max_sideslip_deg": 15.66721075927985
+        },
+        {
+          "strategy": "los_encircle",
+          "capture_time": 108.49999999999598,
+          "min_pair_dist": 4.76583239308981,
+          "sector_gap": 241.5409399041597,
+          "path_length": 672.4792147193082,
+          "collision_steps": 0.0,
+          "thrust_peak": 30.0,
+          "turn_time": 6.04999999999969,
+          "param_idx": 37,
+          "seed": 1,
+          "params": {
+            "encircle_radius_m": 11.240841046971763,
+            "lookahead_dist_m": 11.655487239867202,
+            "cruise_speed_mps": 2.886569787796362,
+            "safe_clearance_m": 12.3261265548019,
+            "repulsion_gain": 0.642106646341444
+          },
+          "max_sideslip_deg": 16.030061920909034
+        },
+        {
+          "strategy": "los_encircle",
+          "capture_time": 36.75000000000005,
+          "min_pair_dist": 7.52756489530153,
+          "sector_gap": 272.335674723244,
+          "path_length": 255.66652811538228,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.96860646022479,
+          "turn_time": 2.6166666666666054,
+          "param_idx": 38,
+          "seed": 0,
+          "params": {
+            "encircle_radius_m": 8.985806673434727,
+            "lookahead_dist_m": 15.60186679255042,
+            "cruise_speed_mps": 2.594544276688489,
+            "safe_clearance_m": 9.262097246210345,
+            "repulsion_gain": 2.448573539367613
+          },
+          "max_sideslip_deg": 16.704007710107113
+        },
+        {
+          "strategy": "los_encircle",
+          "capture_time": 114.44999999999564,
+          "min_pair_dist": 3.9773349646251237,
+          "sector_gap": 250.0350220518627,
+          "path_length": 722.5136451645335,
+          "collision_steps": 0.0,
+          "thrust_peak": 30.0,
+          "turn_time": 5.789999999999692,
+          "param_idx": 39,
+          "seed": 0,
+          "params": {
+            "encircle_radius_m": 11.836779011386621,
+            "lookahead_dist_m": 7.470451422590038,
+            "cruise_speed_mps": 2.960002014862495,
+            "safe_clearance_m": 3.745034037478515,
+            "repulsion_gain": 0.8810475524655745
+          },
+          "max_sideslip_deg": 20.95703209596334
+        },
+        {
+          "strategy": "los_encircle",
+          "capture_time": 101.1499999999964,
+          "min_pair_dist": 2.9809219089485732,
+          "sector_gap": 254.1022012156383,
+          "path_length": 629.7960691491344,
+          "collision_steps": 0.0,
+          "thrust_peak": 30.0,
+          "turn_time": 4.8166666666664115,
+          "param_idx": 39,
+          "seed": 1,
+          "params": {
+            "encircle_radius_m": 11.836779011386621,
+            "lookahead_dist_m": 7.470451422590038,
+            "cruise_speed_mps": 2.960002014862495,
+            "safe_clearance_m": 3.745034037478515,
+            "repulsion_gain": 0.8810475524655745
+          },
+          "max_sideslip_deg": 21.77026833656429
+        },
+        {
+          "strategy": "los_encircle",
+          "capture_time": 52.69999999999914,
+          "min_pair_dist": 5.64459340399032,
+          "sector_gap": 296.72023311770175,
+          "path_length": 290.4481107642383,
+          "collision_steps": 0.0,
+          "thrust_peak": 27.40337542288766,
+          "turn_time": 4.899999999999759,
+          "param_idx": 40,
+          "seed": 0,
+          "params": {
+            "encircle_radius_m": 6.010601898299198,
+            "lookahead_dist_m": 9.547179274337829,
+            "cruise_speed_mps": 1.9127441346866956,
+            "safe_clearance_m": 10.984978650086308,
+            "repulsion_gain": 1.7876422830649685
+          },
+          "max_sideslip_deg": 16.63984846291291
+        },
+        {
+          "strategy": "los_encircle",
+          "capture_time": 89.54999999999706,
+          "min_pair_dist": 5.02560463941307,
+          "sector_gap": 290.6448546880927,
+          "path_length": 413.73650633108565,
+          "collision_steps": 0.0,
+          "thrust_peak": 28.706355918529177,
+          "turn_time": 3.193333333333152,
+          "param_idx": 41,
+          "seed": 0,
+          "params": {
+            "encircle_radius_m": 4.394904654062447,
+            "lookahead_dist_m": 7.585986971596465,
+            "cruise_speed_mps": 1.5795047280856052,
+            "safe_clearance_m": 13.914161926785528,
+            "repulsion_gain": 1.3869355110789132
+          },
+          "max_sideslip_deg": 18.38603322730007
+        },
+        {
+          "strategy": "los_encircle",
+          "capture_time": 104.84999999999619,
+          "min_pair_dist": 1.9312280478994468,
+          "sector_gap": 279.73976850219793,
+          "path_length": 623.8864265256764,
+          "collision_steps": 186.0,
+          "thrust_peak": 29.08471044602345,
+          "turn_time": 5.059999999999729,
+          "param_idx": 43,
+          "seed": 1,
+          "params": {
+            "encircle_radius_m": 4.667654974811188,
+            "lookahead_dist_m": 14.566004088435333,
+            "cruise_speed_mps": 2.616787546937696,
+            "safe_clearance_m": 13.053776839147396,
+            "repulsion_gain": 2.387172640368823
+          },
+          "max_sideslip_deg": 16.2029870065078
+        },
+        {
+          "strategy": "los_encircle",
+          "capture_time": 68.14999999999827,
+          "min_pair_dist": 5.0448424765389515,
+          "sector_gap": 278.93839190235843,
+          "path_length": 360.80183331026524,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.167253279255746,
+          "turn_time": 3.964285714285512,
+          "param_idx": 44,
+          "seed": 0,
+          "params": {
+            "encircle_radius_m": 9.071089543133919,
+            "lookahead_dist_m": 14.444731127939672,
+            "cruise_speed_mps": 1.828011798644328,
+            "safe_clearance_m": 9.406202306796542,
+            "repulsion_gain": 2.085120566664012
+          },
+          "max_sideslip_deg": 17.342592827481408
+        },
+        {
+          "strategy": "los_encircle",
+          "capture_time": 48.449999999999385,
+          "min_pair_dist": 7.210173774564355,
+          "sector_gap": 232.97689599658506,
+          "path_length": 316.76150266476907,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.24524969870293,
+          "turn_time": 4.949999999999776,
+          "param_idx": 45,
+          "seed": 0,
+          "params": {
+            "encircle_radius_m": 12.322719940891519,
+            "lookahead_dist_m": 4.960269900060233,
+            "cruise_speed_mps": 2.493714104105768,
+            "safe_clearance_m": 12.566923291644851,
+            "repulsion_gain": 1.3613549259854736
+          },
+          "max_sideslip_deg": 16.89435239542387
+        },
+        {
+          "strategy": "los_encircle",
+          "capture_time": 45.299999999999564,
+          "min_pair_dist": 7.861841437207235,
+          "sector_gap": 233.3960195814338,
+          "path_length": 303.5665514501756,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.280470057902317,
+          "turn_time": 5.533333333333075,
+          "param_idx": 45,
+          "seed": 1,
+          "params": {
+            "encircle_radius_m": 12.322719940891519,
+            "lookahead_dist_m": 4.960269900060233,
+            "cruise_speed_mps": 2.493714104105768,
+            "safe_clearance_m": 12.566923291644851,
+            "repulsion_gain": 1.3613549259854736
+          },
+          "max_sideslip_deg": 15.295608578125222
+        },
+        {
+          "strategy": "los_encircle",
+          "capture_time": 61.49999999999864,
+          "min_pair_dist": 6.6737187643189015,
+          "sector_gap": 187.250757354785,
+          "path_length": 373.6224267137348,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.717227934040938,
+          "turn_time": 3.7333333333331793,
+          "param_idx": 48,
+          "seed": 0,
+          "params": {
+            "encircle_radius_m": 12.50875615463952,
+            "lookahead_dist_m": 18.413489790453024,
+            "cruise_speed_mps": 2.3322877547030316,
+            "safe_clearance_m": 10.488019720375677,
+            "repulsion_gain": 1.925382435019223
+          },
+          "max_sideslip_deg": 15.430102017007348
+        },
+        {
+          "strategy": "los_encircle",
+          "capture_time": 63.64999999999852,
+          "min_pair_dist": 7.3238519559462,
+          "sector_gap": 185.57060832240765,
+          "path_length": 387.833645681637,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.23759847793289,
+          "turn_time": 3.3999999999998485,
+          "param_idx": 48,
+          "seed": 1,
+          "params": {
+            "encircle_radius_m": 12.50875615463952,
+            "lookahead_dist_m": 18.413489790453024,
+            "cruise_speed_mps": 2.3322877547030316,
+            "safe_clearance_m": 10.488019720375677,
+            "repulsion_gain": 1.925382435019223
+          },
+          "max_sideslip_deg": 15.379964659484878
+        }
+      ],
+      "n_samples": 100
+    },
+    "cross": {
+      "capture_rate": 0.32,
+      "quantiles": {
+        "capture_time": {
+          "p10": 31.1550000000003,
+          "p25": 37.525000000000006,
+          "p50": 49.54999999999932,
+          "p75": 68.61249999999825,
+          "p90": 75.82499999999784,
+          "min": 24.25000000000021,
+          "max": 119.39999999999536
+        },
+        "min_pair_dist": {
+          "p10": 1.9690704313931027,
+          "p25": 3.3146232574918146,
+          "p50": 4.5453096268269455,
+          "p75": 5.816512464571467,
+          "p90": 6.4677746116330175,
+          "min": 1.8280279316403003,
+          "max": 6.7336508460605575
+        },
+        "sector_gap": {
+          "p10": 153.8290734963596,
+          "p25": 159.9278460967948,
+          "p50": 166.47318517634903,
+          "p75": 204.99747690271136,
+          "p90": 285.9378592562998,
+          "min": 151.95918963492144,
+          "max": 295.2858412416776
+        },
+        "path_length": {
+          "p10": 198.69487946924394,
+          "p25": 246.13469250695465,
+          "p50": 320.97844523333845,
+          "p75": 375.1396223011094,
+          "p90": 408.07423546738056,
+          "min": 140.66649718355035,
+          "max": 774.0796680709511
+        },
+        "collision_steps": {
+          "p10": 0.0,
+          "p25": 0.0,
+          "p50": 16.5,
+          "p75": 45.75,
+          "p90": 96.40000000000003,
+          "min": 0.0,
+          "max": 182.0
+        },
+        "thrust_peak": {
+          "p10": 28.0183308314371,
+          "p25": 28.915282921758234,
+          "p50": 30.0,
+          "p75": 30.0,
+          "p90": 30.0,
+          "min": 25.896418097424483,
+          "max": 30.0
+        },
+        "turn_time": {
+          "p10": 4.072416666666547,
+          "p25": 4.481249999999851,
+          "p50": 5.2591666666665615,
+          "p75": 6.045833333333142,
+          "p90": 6.576749999999992,
+          "min": 2.2621621621620904,
+          "max": 8.4499999999997
+        }
+      },
+      "by_strategy": {
+        "los_encircle": {
+          "capture_rate": 0.32,
+          "quantiles": {
+            "capture_time": {
+              "p10": 31.1550000000003,
+              "p25": 37.525000000000006,
+              "p50": 49.54999999999932,
+              "p75": 68.61249999999825,
+              "p90": 75.82499999999784,
+              "min": 24.25000000000021,
+              "max": 119.39999999999536
+            },
+            "min_pair_dist": {
+              "p10": 1.9690704313931027,
+              "p25": 3.3146232574918146,
+              "p50": 4.5453096268269455,
+              "p75": 5.816512464571467,
+              "p90": 6.4677746116330175,
+              "min": 1.8280279316403003,
+              "max": 6.7336508460605575
+            },
+            "sector_gap": {
+              "p10": 153.8290734963596,
+              "p25": 159.9278460967948,
+              "p50": 166.47318517634903,
+              "p75": 204.99747690271136,
+              "p90": 285.9378592562998,
+              "min": 151.95918963492144,
+              "max": 295.2858412416776
+            },
+            "path_length": {
+              "p10": 198.69487946924394,
+              "p25": 246.13469250695465,
+              "p50": 320.97844523333845,
+              "p75": 375.1396223011094,
+              "p90": 408.07423546738056,
+              "min": 140.66649718355035,
+              "max": 774.0796680709511
+            },
+            "collision_steps": {
+              "p10": 0.0,
+              "p25": 0.0,
+              "p50": 16.5,
+              "p75": 45.75,
+              "p90": 96.40000000000003,
+              "min": 0.0,
+              "max": 182.0
+            },
+            "thrust_peak": {
+              "p10": 28.0183308314371,
+              "p25": 28.915282921758234,
+              "p50": 30.0,
+              "p75": 30.0,
+              "p90": 30.0,
+              "min": 25.896418097424483,
+              "max": 30.0
+            },
+            "turn_time": {
+              "p10": 4.072416666666547,
+              "p25": 4.481249999999851,
+              "p50": 5.2591666666665615,
+              "p75": 6.045833333333142,
+              "p90": 6.576749999999992,
+              "min": 2.2621621621620904,
+              "max": 8.4499999999997
+            }
+          },
+          "n_samples": 100
+        }
+      },
+      "feasible_samples": [
+        {
+          "strategy": "los_encircle",
+          "capture_time": 67.5499999999983,
+          "min_pair_dist": 2.3414688401577965,
+          "sector_gap": 243.3871076624732,
+          "path_length": 409.7212539925602,
+          "collision_steps": 7.0,
+          "thrust_peak": 28.743310913488404,
+          "turn_time": 4.092499999999882,
+          "param_idx": 0,
+          "seed": 0,
+          "params": {
+            "encircle_radius_m": 4.379653764466909,
+            "lookahead_dist_m": 16.58913748550619,
+            "cruise_speed_mps": 2.8935263256426564,
+            "safe_clearance_m": 6.657711716734633,
+            "repulsion_gain": 0.4939308916866958
+          },
+          "max_sideslip_deg": 15.551004951845302
+        },
+        {
+          "strategy": "los_encircle",
+          "capture_time": 39.04999999999992,
+          "min_pair_dist": 6.481025299447756,
+          "sector_gap": 163.9191213717262,
+          "path_length": 247.62470615436135,
+          "collision_steps": 0.0,
+          "thrust_peak": 26.1331371617056,
+          "turn_time": 5.110000000000004,
+          "param_idx": 1,
+          "seed": 0,
+          "params": {
+            "encircle_radius_m": 11.081789724029278,
+            "lookahead_dist_m": 7.645483734315793,
+            "cruise_speed_mps": 2.3741839206532425,
+            "safe_clearance_m": 10.201877574919472,
+            "repulsion_gain": 2.6600468593341495
+          },
+          "max_sideslip_deg": 15.648989097882604
+        },
+        {
+          "strategy": "los_encircle",
+          "capture_time": 59.09999999999878,
+          "min_pair_dist": 4.705545555905197,
+          "sector_gap": 153.0847804747356,
+          "path_length": 393.2510687407635,
+          "collision_steps": 0.0,
+          "thrust_peak": 28.02116675465563,
+          "turn_time": 7.149999999999999,
+          "param_idx": 4,
+          "seed": 0,
+          "params": {
+            "encircle_radius_m": 9.200268204676558,
+            "lookahead_dist_m": 19.114494270380156,
+            "cruise_speed_mps": 2.7877707641568827,
+            "safe_clearance_m": 6.596059713766827,
+            "repulsion_gain": 1.9717554058016844
+          },
+          "max_sideslip_deg": 15.481573845265189
+        },
+        {
+          "strategy": "los_encircle",
+          "capture_time": 56.199999999998944,
+          "min_pair_dist": 3.0577065043239746,
+          "sector_gap": 157.7360364863389,
+          "path_length": 373.5854758168095,
+          "collision_steps": 0.0,
+          "thrust_peak": 27.992807522470333,
+          "turn_time": 6.909999999999994,
+          "param_idx": 4,
+          "seed": 1,
+          "params": {
+            "encircle_radius_m": 9.200268204676558,
+            "lookahead_dist_m": 19.114494270380156,
+            "cruise_speed_mps": 2.7877707641568827,
+            "safe_clearance_m": 6.596059713766827,
+            "repulsion_gain": 1.9717554058016844
+          },
+          "max_sideslip_deg": 15.50456307206299
+        },
+        {
+          "strategy": "los_encircle",
+          "capture_time": 37.550000000000004,
+          "min_pair_dist": 6.7336508460605575,
+          "sector_gap": 162.12917879355376,
+          "path_length": 241.6646515647346,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.20018531737305,
+          "turn_time": 6.562500000000047,
+          "param_idx": 8,
+          "seed": 0,
+          "params": {
+            "encircle_radius_m": 12.191867688468925,
+            "lookahead_dist_m": 7.027941112793613,
+            "cruise_speed_mps": 2.465252785468409,
+            "safe_clearance_m": 5.297763553094667,
+            "repulsion_gain": 1.1351532028900218
+          },
+          "max_sideslip_deg": 15.590602486807054
+        },
+        {
+          "strategy": "los_encircle",
+          "capture_time": 26.800000000000246,
+          "min_pair_dist": 1.8467915819391378,
+          "sector_gap": 225.24516919803241,
+          "path_length": 140.66649718355035,
+          "collision_steps": 24.0,
+          "thrust_peak": 30.0,
+          "turn_time": 3.1000000000000107,
+          "param_idx": 13,
+          "seed": 0,
+          "params": {
+            "encircle_radius_m": 5.0482644666459535,
+            "lookahead_dist_m": 13.155505381315658,
+            "cruise_speed_mps": 1.9984632259530835,
+            "safe_clearance_m": 10.321415202278516,
+            "repulsion_gain": 1.05584779894306
+          },
+          "max_sideslip_deg": 16.559832890842348
+        },
+        {
+          "strategy": "los_encircle",
+          "capture_time": 27.10000000000025,
+          "min_pair_dist": 5.656842418049285,
+          "sector_gap": 190.3326937608514,
+          "path_length": 168.10707007213253,
+          "collision_steps": 0.0,
+          "thrust_peak": 28.592819638761675,
+          "turn_time": 4.57500000000003,
+          "param_idx": 14,
+          "seed": 0,
+          "params": {
+            "encircle_radius_m": 9.020575195552993,
+            "lookahead_dist_m": 5.014567399564855,
+            "cruise_speed_mps": 2.5975035326780516,
+            "safe_clearance_m": 9.883239985538342,
+            "repulsion_gain": 2.346881422217559
+          },
+          "max_sideslip_deg": 15.512126485673562
+        },
+        {
+          "strategy": "los_encircle",
+          "capture_time": 57.749999999998856,
+          "min_pair_dist": 3.400262175214428,
+          "sector_gap": 153.4485161981132,
+          "path_length": 385.07309626157905,
+          "collision_steps": 0.0,
+          "thrust_peak": 28.20687564898443,
+          "turn_time": 5.580000000000043,
+          "param_idx": 14,
+          "seed": 1,
+          "params": {
+            "encircle_radius_m": 9.020575195552993,
+            "lookahead_dist_m": 5.014567399564855,
+            "cruise_speed_mps": 2.5975035326780516,
+            "safe_clearance_m": 9.883239985538342,
+            "repulsion_gain": 2.346881422217559
+          },
+          "max_sideslip_deg": 15.536316320774684
+        },
+        {
+          "strategy": "los_encircle",
+          "capture_time": 35.10000000000014,
+          "min_pair_dist": 6.348518421300366,
+          "sector_gap": 165.7165732669402,
+          "path_length": 224.97583468901453,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.08991015402404,
+          "turn_time": 5.200000000000028,
+          "param_idx": 19,
+          "seed": 0,
+          "params": {
+            "encircle_radius_m": 10.942912226666007,
+            "lookahead_dist_m": 14.513664104871241,
+            "cruise_speed_mps": 2.607591470245615,
+            "safe_clearance_m": 3.5077477939754047,
+            "repulsion_gain": 0.6807390335849255
+          },
+          "max_sideslip_deg": 15.53501872172121
+        },
+        {
+          "strategy": "los_encircle",
+          "capture_time": 57.79999999999885,
+          "min_pair_dist": 4.0063440708581135,
+          "sector_gap": 153.46035846559622,
+          "path_length": 379.802061754009,
+          "collision_steps": 0.0,
+          "thrust_peak": 28.910664435228533,
+          "turn_time": 5.225000000000048,
+          "param_idx": 19,
+          "seed": 1,
+          "params": {
+            "encircle_radius_m": 10.942912226666007,
+            "lookahead_dist_m": 14.513664104871241,
+            "cruise_speed_mps": 2.607591470245615,
+            "safe_clearance_m": 3.5077477939754047,
+            "repulsion_gain": 0.6807390335849255
+          },
+          "max_sideslip_deg": 15.571067909928635
+        },
+        {
+          "strategy": "los_encircle",
+          "capture_time": 73.34999999999798,
+          "min_pair_dist": 2.783771713912284,
+          "sector_gap": 295.2858412416776,
+          "path_length": 352.0674962941115,
+          "collision_steps": 0.0,
+          "thrust_peak": 30.0,
+          "turn_time": 5.019999999999837,
+          "param_idx": 20,
+          "seed": 0,
+          "params": {
+            "encircle_radius_m": 4.785287709721057,
+            "lookahead_dist_m": 8.464644752377044,
+            "cruise_speed_mps": 1.7649678424133097,
+            "safe_clearance_m": 13.523542503413209,
+            "repulsion_gain": 2.185394373532397
+          },
+          "max_sideslip_deg": 24.901604752018365
+        },
+        {
+          "strategy": "los_encircle",
+          "capture_time": 119.39999999999536,
+          "min_pair_dist": 5.876153616914383,
+          "sector_gap": 200.09304237595114,
+          "path_length": 774.0796680709511,
+          "collision_steps": 29.0,
+          "thrust_peak": 30.0,
+          "turn_time": 4.805555555555397,
+          "param_idx": 21,
+          "seed": 0,
+          "params": {
+            "encircle_radius_m": 13.754005566956755,
+            "lookahead_dist_m": 9.511720856467807,
+            "cruise_speed_mps": 2.419140477206988,
+            "safe_clearance_m": 4.331511771480353,
+            "repulsion_gain": 1.336982179085008
+          },
+          "max_sideslip_deg": 23.465514578422532
+        },
+        {
+          "strategy": "los_encircle",
+          "capture_time": 40.349999999999845,
+          "min_pair_dist": 6.723073261380822,
+          "sector_gap": 157.56170931859754,
+          "path_length": 265.27775881570545,
+          "collision_steps": 0.0,
+          "thrust_peak": 25.896418097424483,
+          "turn_time": 6.9750000000000645,
+          "param_idx": 23,
+          "seed": 0,
+          "params": {
+            "encircle_radius_m": 12.492058993143964,
+            "lookahead_dist_m": 13.93830693343043,
+            "cruise_speed_mps": 2.660185468586457,
+            "safe_clearance_m": 10.505827050152007,
+            "repulsion_gain": 2.377654895455024
+          },
+          "max_sideslip_deg": 15.543490218009966
+        },
+        {
+          "strategy": "los_encircle",
+          "capture_time": 58.999999999998785,
+          "min_pair_dist": 4.196212593484347,
+          "sector_gap": 151.95918963492144,
+          "path_length": 390.6763092765151,
+          "collision_steps": 0.0,
+          "thrust_peak": 26.85497620496881,
+          "turn_time": 5.730000000000052,
+          "param_idx": 23,
+          "seed": 1,
+          "params": {
+            "encircle_radius_m": 12.492058993143964,
+            "lookahead_dist_m": 13.93830693343043,
+            "cruise_speed_mps": 2.660185468586457,
+            "safe_clearance_m": 10.505827050152007,
+            "repulsion_gain": 2.377654895455024
+          },
+          "max_sideslip_deg": 15.586355228426221
+        },
+        {
+          "strategy": "los_encircle",
+          "capture_time": 30.950000000000305,
+          "min_pair_dist": 6.0174951007123765,
+          "sector_gap": 173.47204185755643,
+          "path_length": 196.90699671547335,
+          "collision_steps": 0.0,
+          "thrust_peak": 28.916822417268136,
+          "turn_time": 4.250000000000026,
+          "param_idx": 24,
+          "seed": 0,
+          "params": {
+            "encircle_radius_m": 9.679686764023796,
+            "lookahead_dist_m": 9.79645999328864,
+            "cruise_speed_mps": 2.5256307414493264,
+            "safe_clearance_m": 13.697188150160441,
+            "repulsion_gain": 2.847422214542962
+          },
+          "max_sideslip_deg": 15.533936476730318
+        },
+        {
+          "strategy": "los_encircle",
+          "capture_time": 51.6499999999992,
+          "min_pair_dist": 4.700728213775571,
+          "sector_gap": 157.14750877323004,
+          "path_length": 351.88192695721114,
+          "collision_steps": 0.0,
+          "thrust_peak": 28.168722351193466,
+          "turn_time": 6.319999999999982,
+          "param_idx": 25,
+          "seed": 0,
+          "params": {
+            "encircle_radius_m": 8.308873735168063,
+            "lookahead_dist_m": 10.560250239103896,
+            "cruise_speed_mps": 2.9400435484878935,
+            "safe_clearance_m": 8.800550484538963,
+            "repulsion_gain": 2.026712282984563
+          },
+          "max_sideslip_deg": 15.494616691131073
+        },
+        {
+          "strategy": "los_encircle",
+          "capture_time": 45.999999999999524,
+          "min_pair_dist": 3.429362940636787,
+          "sector_gap": 161.6577579910698,
+          "path_length": 308.9848431127578,
+          "collision_steps": 0.0,
+          "thrust_peak": 28.074918283570636,
+          "turn_time": 6.569999999999984,
+          "param_idx": 25,
+          "seed": 1,
+          "params": {
+            "encircle_radius_m": 8.308873735168063,
+            "lookahead_dist_m": 10.560250239103896,
+            "cruise_speed_mps": 2.9400435484878935,
+            "safe_clearance_m": 8.800550484538963,
+            "repulsion_gain": 2.026712282984563
+          },
+          "max_sideslip_deg": 15.495628771958106
+        },
+        {
+          "strategy": "los_encircle",
+          "capture_time": 37.45000000000001,
+          "min_pair_dist": 5.5860708083496515,
+          "sector_gap": 164.40450325334774,
+          "path_length": 247.84781399758003,
+          "collision_steps": 0.0,
+          "thrust_peak": 28.65283872869662,
+          "turn_time": 4.720000000000029,
+          "param_idx": 28,
+          "seed": 0,
+          "params": {
+            "encircle_radius_m": 10.141610962510022,
+            "lookahead_dist_m": 11.453869745463876,
+            "cruise_speed_mps": 2.993505880154543,
+            "safe_clearance_m": 8.739842653435925,
+            "repulsion_gain": 1.1836304054135893
+          },
+          "max_sideslip_deg": 15.49284671946283
+        },
+        {
+          "strategy": "los_encircle",
+          "capture_time": 47.34999999999945,
+          "min_pair_dist": 3.6199238432108922,
+          "sector_gap": 161.16704730295444,
+          "path_length": 318.76642603997766,
+          "collision_steps": 0.0,
+          "thrust_peak": 28.467267866467132,
+          "turn_time": 5.233333333333376,
+          "param_idx": 28,
+          "seed": 1,
+          "params": {
+            "encircle_radius_m": 10.141610962510022,
+            "lookahead_dist_m": 11.453869745463876,
+            "cruise_speed_mps": 2.993505880154543,
+            "safe_clearance_m": 8.739842653435925,
+            "repulsion_gain": 1.1836304054135893
+          },
+          "max_sideslip_deg": 15.527791240479742
+        },
+        {
+          "strategy": "los_encircle",
+          "capture_time": 72.54999999999802,
+          "min_pair_dist": 5.22154396818594,
+          "sector_gap": 290.6657205445027,
+          "path_length": 314.3485351891351,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.213898385910312,
+          "turn_time": 4.337499999999877,
+          "param_idx": 29,
+          "seed": 1,
+          "params": {
+            "encircle_radius_m": 4.936813936003658,
+            "lookahead_dist_m": 11.899804379634627,
+            "cruise_speed_mps": 1.5063857695328666,
+            "safe_clearance_m": 12.097841330756676,
+            "repulsion_gain": 2.424685348173153
+          },
+          "max_sideslip_deg": 20.6970104486955
+        },
+        {
+          "strategy": "los_encircle",
+          "capture_time": 72.24999999999804,
+          "min_pair_dist": 1.8913671833456502,
+          "sector_gap": 291.61046472618443,
+          "path_length": 331.2212026825916,
+          "collision_steps": 56.0,
+          "thrust_peak": 30.0,
+          "turn_time": 4.220833333333266,
+          "param_idx": 32,
+          "seed": 1,
+          "params": {
+            "encircle_radius_m": 8.539077843137816,
+            "lookahead_dist_m": 6.178588869917391,
+            "cruise_speed_mps": 1.6787178325785574,
+            "safe_clearance_m": 13.864653014139598,
+            "repulsion_gain": 0.7548146497660944
+          },
+          "max_sideslip_deg": 26.206697254561547
+        },
+        {
+          "strategy": "los_encircle",
+          "capture_time": 71.79999999999806,
+          "min_pair_dist": 4.150513070106094,
+          "sector_gap": 291.382104865696,
+          "path_length": 325.95378218512843,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.33029312733692,
+          "turn_time": 3.86249999999991,
+          "param_idx": 34,
+          "seed": 1,
+          "params": {
+            "encircle_radius_m": 4.133774996827727,
+            "lookahead_dist_m": 6.826900303365473,
+            "cruise_speed_mps": 1.5978370776360944,
+            "safe_clearance_m": 11.343667889617986,
+            "repulsion_gain": 0.9491095979236721
+          },
+          "max_sideslip_deg": 20.76854858018892
+        },
+        {
+          "strategy": "los_encircle",
+          "capture_time": 24.25000000000021,
+          "min_pair_dist": 1.8280279316403003,
+          "sector_gap": 210.5026867361165,
+          "path_length": 143.7129650552489,
+          "collision_steps": 29.0,
+          "thrust_peak": 28.827689188497104,
+          "turn_time": 2.3300000000000054,
+          "param_idx": 37,
+          "seed": 0,
+          "params": {
+            "encircle_radius_m": 5.754718553922091,
+            "lookahead_dist_m": 4.953854156491029,
+            "cruise_speed_mps": 2.6944864719609187,
+            "safe_clearance_m": 10.858825765948621,
+            "repulsion_gain": 0.9179177058736356
+          },
+          "max_sideslip_deg": 15.539078056836727
+        },
+        {
+          "strategy": "los_encircle",
+          "capture_time": 38.44999999999995,
+          "min_pair_dist": 6.505915543520714,
+          "sector_gap": 160.02085067856345,
+          "path_length": 255.31980442665673,
+          "collision_steps": 0.0,
+          "thrust_peak": 25.970919925177256,
+          "turn_time": 6.962500000000064,
+          "param_idx": 38,
+          "seed": 0,
+          "params": {
+            "encircle_radius_m": 12.860543309510478,
+            "lookahead_dist_m": 8.512710426755646,
+            "cruise_speed_mps": 2.7443118581901684,
+            "safe_clearance_m": 13.286669948627848,
+            "repulsion_gain": 1.8559339623470181
+          },
+          "max_sideslip_deg": 15.54455607836805
+        },
+        {
+          "strategy": "los_encircle",
+          "capture_time": 105.39999999999615,
+          "min_pair_dist": 4.389891039878319,
+          "sector_gap": 191.3333244826078,
+          "path_length": 696.8618177244174,
+          "collision_steps": 70.0,
+          "thrust_peak": 30.0,
+          "turn_time": 6.342857142856983,
+          "param_idx": 38,
+          "seed": 1,
+          "params": {
+            "encircle_radius_m": 12.860543309510478,
+            "lookahead_dist_m": 8.512710426755646,
+            "cruise_speed_mps": 2.7443118581901684,
+            "safe_clearance_m": 13.286669948627848,
+            "repulsion_gain": 1.8559339623470181
+          },
+          "max_sideslip_deg": 23.882807580398165
+        },
+        {
+          "strategy": "los_encircle",
+          "capture_time": 119.19999999999537,
+          "min_pair_dist": 5.405553058655435,
+          "sector_gap": 203.16240695824297,
+          "path_length": 760.9874100041377,
+          "collision_steps": 0.0,
+          "thrust_peak": 28.59995172322304,
+          "turn_time": 6.066666666666523,
+          "param_idx": 39,
+          "seed": 0,
+          "params": {
+            "encircle_radius_m": 11.428274654643111,
+            "lookahead_dist_m": 17.894446121730972,
+            "cruise_speed_mps": 2.290774981045775,
+            "safe_clearance_m": 6.30462305966666,
+            "repulsion_gain": 2.9717722647089007
+          },
+          "max_sideslip_deg": 18.25860599991289
+        },
+        {
+          "strategy": "los_encircle",
+          "capture_time": 50.99999999999924,
+          "min_pair_dist": 2.771346029889584,
+          "sector_gap": 170.23643055330504,
+          "path_length": 340.0759771556964,
+          "collision_steps": 0.0,
+          "thrust_peak": 30.0,
+          "turn_time": 4.8142857142857105,
+          "param_idx": 40,
+          "seed": 1,
+          "params": {
+            "encircle_radius_m": 7.57383575332166,
+            "lookahead_dist_m": 17.15660456282135,
+            "cruise_speed_mps": 2.7830321559170406,
+            "safe_clearance_m": 7.556220796587795,
+            "repulsion_gain": 1.7752574769416403
+          },
+          "max_sideslip_deg": 15.5037319287648
+        },
+        {
+          "strategy": "los_encircle",
+          "capture_time": 39.54999999999989,
+          "min_pair_dist": 5.796632080457162,
+          "sector_gap": 164.6907195224606,
+          "path_length": 253.68766286421624,
+          "collision_steps": 0.0,
+          "thrust_peak": 29.32638163191809,
+          "turn_time": 6.637500000000048,
+          "param_idx": 42,
+          "seed": 0,
+          "params": {
+            "encircle_radius_m": 12.32166759762205,
+            "lookahead_dist_m": 16.86818026975436,
+            "cruise_speed_mps": 2.53651266235902,
+            "safe_clearance_m": 3.922758822757715,
+            "repulsion_gain": 2.1062363570956215
+          },
+          "max_sideslip_deg": 15.574908987227536
+        },
+        {
+          "strategy": "los_encircle",
+          "capture_time": 33.00000000000026,
+          "min_pair_dist": 5.652427097933203,
+          "sector_gap": 167.22979708575784,
+          "path_length": 214.7858242531791,
+          "collision_steps": 0.0,
+          "thrust_peak": 27.951077450708453,
+          "turn_time": 3.8100000000000263,
+          "param_idx": 43,
+          "seed": 0,
+          "params": {
+            "encircle_radius_m": 9.81807885417236,
+            "lookahead_dist_m": 12.809930346729846,
+            "cruise_speed_mps": 2.8676127259557864,
+            "safe_clearance_m": 9.535178908949126,
+            "repulsion_gain": 1.7571658065132618
+          },
+          "max_sideslip_deg": 15.488871144354011
+        },
+        {
+          "strategy": "los_encircle",
+          "capture_time": 48.099999999999405,
+          "min_pair_dist": 3.731103645240737,
+          "sector_gap": 159.64883235148886,
+          "path_length": 323.1904644266993,
+          "collision_steps": 0.0,
+          "thrust_peak": 28.0504050206644,
+          "turn_time": 6.030000000000048,
+          "param_idx": 43,
+          "seed": 1,
+          "params": {
+            "encircle_radius_m": 9.81807885417236,
+            "lookahead_dist_m": 12.809930346729846,
+            "cruise_speed_mps": 2.8676127259557864,
+            "safe_clearance_m": 9.535178908949126,
+            "repulsion_gain": 1.7571658065132618
+          },
+          "max_sideslip_deg": 15.518556096436598
+        },
+        {
+          "strategy": "los_encircle",
+          "capture_time": 36.60000000000006,
+          "min_pair_dist": 5.9872919159169085,
+          "sector_gap": 181.68473474280373,
+          "path_length": 217.51500446147514,
+          "collision_steps": 0.0,
+          "thrust_peak": 27.63065171151676,
+          "turn_time": 5.260000000000008,
+          "param_idx": 45,
+          "seed": 0,
+          "params": {
+            "encircle_radius_m": 10.63659653074415,
+            "lookahead_dist_m": 11.11908987953855,
+            "cruise_speed_mps": 2.14977946158492,
+            "safe_clearance_m": 13.103863205181515,
+            "repulsion_gain": 1.2426564995343314
+          },
+          "max_sideslip_deg": 16.030218252267044
+        },
+        {
+          "strategy": "los_encircle",
+          "capture_time": 76.09999999999782,
+          "min_pair_dist": 1.9276928304192478,
+          "sector_gap": 236.30336524906483,
+          "path_length": 331.42358308293103,
+          "collision_steps": 40.0,
+          "thrust_peak": 30.0,
+          "turn_time": 4.599999999999955,
+          "param_idx": 47,
+          "seed": 0,
+          "params": {
+            "encircle_radius_m": 13.943948505000053,
+            "lookahead_dist_m": 9.404560015587824,
+            "cruise_speed_mps": 1.4648826568021402,
+            "safe_clearance_m": 11.664969006746125,
+            "repulsion_gain": 2.789585157988442
+          },
+          "max_sideslip_deg": 20.208933135136792
+        }
+      ],
+      "n_samples": 100
+    }
+  }
+}

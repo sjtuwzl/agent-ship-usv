@@ -80,3 +80,7 @@ class LLMClient(object):
                 last_err = e
                 time.sleep(1.5 * (attempt + 1))
         raise RuntimeError(f"LLM call failed ({tag}): {last_err}")
+
+
+# Item #2B 评测脚本按名称引用 DeepSeekClient；与 LLMClient 为同一实现。
+DeepSeekClient = LLMClient

@@ -6,7 +6,7 @@ from unittest import mock
 
 import numpy as np
 
-from downstream import sim_env, solver
+from downstream import sim_env, solver, strategies
 
 
 class TestMFMath(unittest.TestCase):
@@ -139,6 +139,165 @@ class TestMFLABOGatingMocked(unittest.TestCase):
         self.assertTrue(np.isfinite(float(summary["avg_p_delta"])))
         self.assertGreaterEqual(int(summary["lf_gated_steps"]), 0)
         self.assertGreaterEqual(int(summary["hf_steps"]), 0)
+
+
+class TestPIDCurrentAndRhoGate(unittest.TestCase):
+    def test_pid_current_executor_runs_with_sideslip_and_otter_vmax(self):
+        params = strategies.get_strategy("sector_lock").default()
+        result = sim_env.rollout(
+            "straight", 0, params, strategy="sector_lock",
+            fidelity="B2", executor="pid_current", T=10.0)
+        self.assertEqual(result["executor"], "pid_current")
+        self.assertTrue(np.isfinite(float(result["max_sideslip_deg"])))
+        self.assertGreater(float(result["max_sideslip_deg"]), 0.0)
+        self.assertTrue(np.isfinite(float(result["thrust_peak"])))
+        self.assertTrue(np.isfinite(float(result["turn_time"])))
+
+    def test_mf_labo_rho_gate_triggers_fallback_on_uncorrelated_lf(self):
+        seen_executors = set()
+        spec = strategies.get_strategy("sector_lock")
+
+        def fake_rollout(scenario, seed, params, strategy="sector_lock",
+                         fidelity="B2", executor="ideal", ctrl_params=None,
+                         **kwargs):
+            seen_executors.add(str(executor))
+            unit_vals = []
+            for name in spec.names:
+                lo, hi = spec.params[name]
+                unit_vals.append(
+                    (float(params[name]) - float(lo))
+                    / max(float(hi) - float(lo), 1e-12))
+            signal = float(np.mean(unit_vals))
+            if executor == "pid_current":
+                score = 1.0 + 4.0 * signal
+            else:
+                # Flat HF response: uncorrelated with the LF trend.
+                score = 7.0
+            return {
+                "captured": True,
+                "capture_time": float(score),
+                "min_pair_dist": 3.0,
+                "sector_gap": 180.0,
+                "collision_steps": 0,
+                "path_length": 10.0,
+                "thrust_peak": 0.0,
+                "turn_time": 0.0,
+                "sectors_max": 3,
+                "mean_dist_end": 0.0,
+                "decisions": 1,
+                "min_target_dist": 2.0,
+                "target_collision_steps": 0,
+                "first_collision_t": -1.0,
+                "collision_type": "none",
+                "first_collision_speed": 0.0,
+                "first_collision_sideslip_deg": 0.0,
+                "min_dist_t": 0.0,
+                "min_dist_speed": 0.0,
+                "min_dist_sideslip_deg": 0.0,
+                "max_sideslip_deg": 0.0,
+                "fidelity": str(fidelity),
+                "executor": str(executor),
+                "strategy": str(strategy),
+            }
+
+        def score_fn(metrics):
+            return float(metrics["capture_time"])
+
+        with mock.patch.object(
+                sim_env, "rollout", side_effect=fake_rollout):
+            result = solver.optimize_mf_labo(
+                "sector_lock",
+                "straight",
+                score_fn,
+                budget=8,
+                lf_budget=16,
+                n_lf_init=8,
+                n_hf_init=3,
+                rho_gate=0.35,
+                search_seed=0,
+                eval_seeds=(0,),
+                racing=True,
+            )
+
+        summary = result["mf_summary"]
+        self.assertEqual(summary["low_executor"], "pid_current")
+        self.assertAlmostEqual(float(summary["rho_gate"]), 0.35, places=12)
+        self.assertGreater(int(summary["rho_gate_fallback_steps"]), 0)
+        self.assertIn("pid_current", seen_executors)
+
+    def test_mf_labo_prior_shift_scaled_to_residual_std(self):
+        spec = strategies.get_strategy("sector_lock")
+
+        def fake_rollout(scenario, seed, params, strategy="sector_lock",
+                         fidelity="B2", executor="ideal", ctrl_params=None,
+                         **kwargs):
+            unit_vals = []
+            for name in spec.names:
+                lo, hi = spec.params[name]
+                unit_vals.append(
+                    (float(params[name]) - float(lo))
+                    / max(float(hi) - float(lo), 1e-12))
+            signal = float(np.mean(unit_vals))
+            # 低方差安全得分（约 0.05~0.06），使残差标准差很小。
+            score = 0.05 + 0.01 * signal
+            return {
+                "captured": True,
+                "capture_time": float(score),
+                "min_pair_dist": 3.0,
+                "sector_gap": 180.0,
+                "collision_steps": 0,
+                "path_length": 10.0,
+                "thrust_peak": 0.0,
+                "turn_time": 0.0,
+                "sectors_max": 3,
+                "mean_dist_end": 0.0,
+                "decisions": 1,
+                "min_target_dist": 2.0,
+                "target_collision_steps": 0,
+                "first_collision_t": -1.0,
+                "collision_type": "none",
+                "first_collision_speed": 0.0,
+                "first_collision_sideslip_deg": 0.0,
+                "min_dist_t": 0.0,
+                "min_dist_speed": 0.0,
+                "min_dist_sideslip_deg": 0.0,
+                "max_sideslip_deg": 0.0,
+                "fidelity": str(fidelity),
+                "executor": str(executor),
+                "strategy": str(strategy),
+            }
+
+        def score_fn(metrics):
+            return float(metrics["capture_time"])
+
+        prior_prefs = {"goal_r": {"bin": "low", "confidence": 1.0}}
+        with mock.patch.object(
+                sim_env, "rollout", side_effect=fake_rollout):
+            result = solver.optimize_mf_labo(
+                "sector_lock",
+                "straight",
+                score_fn,
+                budget=8,
+                lf_budget=16,
+                n_lf_init=8,
+                n_hf_init=3,
+                search_seed=0,
+                eval_seeds=(0,),
+                racing=True,
+                prior_prefs=prior_prefs,
+                prior_weight=0.6,
+                prior_decay=0.25,
+            )
+
+        self.assertEqual(result["searcher"], "mf_labo")
+        self.assertEqual(result["n_evals"], 8)
+        self.assertGreaterEqual(float(result["best_score"]), 0.05)
+        self.assertLessEqual(float(result["best_score"]), 0.061)
+        summary = result["mf_summary"]
+        self.assertIn("avg_r_corr", summary)
+        self.assertIn("lf_safe_count", summary)
+        self.assertTrue(np.isfinite(float(summary["avg_r_corr"])))
+        self.assertGreater(int(summary["lf_safe_count"]), 0)
 
 
 class TestStage3MFLABORegistration(unittest.TestCase):

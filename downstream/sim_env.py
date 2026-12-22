@@ -3,10 +3,11 @@
 
 特性：
 1. 三级保真度：B1（几何理想）/ B2（名义运动学）/ B3（通信延迟+丢包+感知噪声）；
-2. 四种底层执行器模式：
+2. 五种底层执行器模式：
    - "ideal"      : 一阶运动学限幅（与历史实验完全一致）
    - "pid_bare"   : Nomoto + 裸 PID（无抗饱和，带扰动/噪声）
    - "pid_aw_lpf" : Nomoto + 固定 PID_AW_LPF + 20 Hz LOS 航点制导（带扰动/噪声）
+   - "pid_current": pid_aw_lpf 航向律 + Otter 速度包络/海流漂移/转弯侧滑近似（低保真）
    - "otter"      : Fossen Otter 6-DOF 欠驱动 USV 动力学 + 20 Hz LOS 制导（海流/噪声）
 3. 输出全部 7 项白名单谓词观测量：
    capture_time, min_pair_dist, sector_gap, path_length, collision_steps, thrust_peak, turn_time
@@ -163,7 +164,7 @@ def rollout(scenario, seed, params, strategy="sector_lock",
       params     : dict（对应 strategy 的参数字典）
       strategy   : "apf" | "sector_lock" | "intercept" | "wide_spread"
       fidelity   : "B1" | "B2" | "B3"
-      executor   : "ideal" | "pid_bare" | "pid_aw_lpf" | "otter"
+      executor   : "ideal" | "pid_bare" | "pid_aw_lpf" | "pid_current" | "otter"
       T          : 仿真总时长（默认 120.0 s）
       ctrl_params: 可选覆盖底层控制器增益 dict
       kt         : 可选覆盖 Nomoto (K, T) 元组
@@ -176,13 +177,14 @@ def rollout(scenario, seed, params, strategy="sector_lock",
       captured (bool), capture_time (float), min_pair_dist (float),
       sector_gap (float, deg), path_length (float, m), collision_steps (int),
       thrust_peak (float, deg), turn_time (float, s),
-      max_sideslip_deg (float, deg，非 otter 执行器为 0.0),
+      max_sideslip_deg (float, deg，otter/pid_current 之外的执行器为 0.0),
       sectors_max (int), mean_dist_end (float), decisions (int),
       fidelity (str), executor (str), strategy (str)
     """
     if fidelity not in ("B1", "B2", "B3"):
         raise ValueError("unknown fidelity: %r" % (fidelity,))
-    if executor not in ("ideal", "pid_bare", "pid_aw_lpf", "otter"):
+    if executor not in ("ideal", "pid_bare", "pid_aw_lpf", "pid_current",
+                        "otter"):
         raise ValueError("unknown executor: %r" % (executor,))
 
     over = dict(B1_OVERRIDE) if fidelity == "B1" else {}
@@ -203,6 +205,8 @@ def rollout(scenario, seed, params, strategy="sector_lock",
     pending = []          # [(t_apply, actions, goals)]
 
     # ---- 底层执行器 ----
+    cur_vx = 0.0
+    cur_vy = 0.0
     executors = {}
     if executor == "otter":
         cur_v = 0.25 if v_current is None else float(v_current)
@@ -224,13 +228,25 @@ def rollout(scenario, seed, params, strategy="sector_lock",
         noise = math.radians(0.5) if noise_std is None else float(noise_std)
         if ctrl_params:
             cparams = dict(ctrl_params)
-        elif executor == "pid_aw_lpf":
+        elif executor in ("pid_aw_lpf", "pid_current"):
             cparams = dict(controller.DEFAULT_PID_AW_LPF)
         else:
             cparams = dict(controller.DEFAULT_BARE_PID)
+        if executor == "pid_current":
+            cur_v = 0.25 if v_current is None else float(v_current)
+            cur_beta = math.radians(
+                45.0 if beta_current is None else float(beta_current))
+            cur_vx = cur_v * math.cos(cur_beta)
+            cur_vy = cur_v * math.sin(cur_beta)
+        heading_mode = ("pid_aw_lpf" if executor == "pid_current"
+                        else executor)
         for u in env.usvs:
+            if executor == "pid_current":
+                # 对齐 Otter 物理包络：最大航速 6 节、加减速度上限。
+                u.v_max = 3.0864
+                u.a_max = 0.8
             executors[u.uid] = controller.HeadingExecutor(
-                psi0=u.heading, mode=executor, params=cparams,
+                psi0=u.heading, mode=heading_mode, params=cparams,
                 K=K, T=Tn, disturbance=dist, noise_std=noise,
                 seed=int(seed) * 1009 + int(u.uid))
     resolve_fn = env._resolve_overlaps
@@ -272,6 +288,7 @@ def rollout(scenario, seed, params, strategy="sector_lock",
     min_dist_speed = 0.0
     min_dist_sideslip_deg = 0.0
     last_slip_deg = {u.uid: 0.0 for u in env.usvs}
+    pid_cur_max_slip_deg = 0.0
 
     path_length = 0.0
     minsep = 1.0e9
@@ -321,6 +338,7 @@ def rollout(scenario, seed, params, strategy="sector_lock",
         _capture_frame()
 
     def _step_pid():
+        nonlocal pid_cur_max_slip_deg
         for u in env.usvs:
             ex = executors[u.uid]
             g = active_goals.get(u.uid)
@@ -375,8 +393,27 @@ def rollout(scenario, seed, params, strategy="sector_lock",
             u.v = min(max(u.v + dv, 0.0), u.v_max)
 
             u.heading = controller.wrap_pi(new_psi)
-            u.x += u.v * math.cos(u.heading) * dt
-            u.y += u.v * math.sin(u.heading) * dt
+            if executor == "pid_current":
+                turn_drag = max(
+                    0.70, 1.0 - 0.30 * min(1.0, abs(_r) / 0.5))
+                v_surge = u.v * turn_drag
+                v_sway = (-0.18 * v_surge
+                          * max(-1.0, min(1.0, _r / 0.5)))
+                vx = (v_surge * math.cos(u.heading)
+                      - v_sway * math.sin(u.heading) + cur_vx)
+                vy = (v_surge * math.sin(u.heading)
+                      + v_sway * math.cos(u.heading) + cur_vy)
+                u.x += vx * dt
+                u.y += vy * dt
+                if math.hypot(vx, vy) >= 0.4:
+                    slip_deg = abs(math.degrees(controller.wrap_pi(
+                        math.atan2(vy, vx) - u.heading)))
+                    last_slip_deg[u.uid] = slip_deg
+                    if slip_deg > pid_cur_max_slip_deg:
+                        pid_cur_max_slip_deg = slip_deg
+            else:
+                u.x += u.v * math.cos(u.heading) * dt
+                u.y += u.v * math.sin(u.heading) * dt
             u.keep_inside(env.bounds)
             # 触壁反射会改 heading，令执行器内部航向同步
             ex.psi = controller.wrap_pi(u.heading)
@@ -548,7 +585,7 @@ def rollout(scenario, seed, params, strategy="sector_lock",
         sector_gap = last_gap
     sector_gap = max(120.0, min(360.0, float(sector_gap)))
 
-    if executor in ("pid_bare", "pid_aw_lpf", "otter"):
+    if executor in ("pid_bare", "pid_aw_lpf", "pid_current", "otter"):
         thrust_peak, turn_time = _controllers_summary(executors)
     else:
         thrust_peak, turn_time = 0.0, 0.0
@@ -558,6 +595,8 @@ def rollout(scenario, seed, params, strategy="sector_lock",
         for ex in executors.values():
             if ex.max_sideslip_deg > max_sideslip_deg:
                 max_sideslip_deg = float(ex.max_sideslip_deg)
+    elif executor == "pid_current":
+        max_sideslip_deg = float(pid_cur_max_slip_deg)
 
     if minsep > 1.0e8 or not math.isfinite(minsep):
         min_pair_dist = 0.0

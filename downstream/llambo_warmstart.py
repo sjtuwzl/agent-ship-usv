@@ -1268,11 +1268,15 @@ def _lgbo_candidate_names(strategy_names):
             raw_names = list(raw_names)
         except TypeError:
             raw_names = []
+    known = set(_STRATEGY_ORDER)
+    experimental = getattr(strategies, "EXPERIMENTAL_STRATEGIES", None)
+    if isinstance(experimental, dict):
+        known.update(str(key) for key in experimental.keys())
     names = []
     seen = set()
     for item in raw_names:
         name = str(item).strip()
-        if name in _STRATEGY_ORDER and name not in seen:
+        if name in known and name not in seen:
             seen.add(name)
             names.append(name)
     if not names:

@@ -862,6 +862,93 @@ def _tell_searcher(srch, params, score, metrics=None):
         srch.tell(params, score)
 
 
+def compute_adaptive_prior_weight(calib, scenario, strategy_name,
+                                  fidelity="B2", base_weight=0.6):
+    """Adaptive Prior-LGBO prior weight from offline safe rate and fidelity.
+
+    Healthy calibrated strategies (``safe_rate >= 0.35``) under B2 keep the
+    full ``base_weight``; low-safety strategies shrink toward 25% of it, and
+    noisy B3 runs receive an additional 0.30 factor.  Returns a finite float
+    clipped to ``[0.0, base_weight]`` (rounded to 4 decimals).
+    """
+    default_safe_rate = 0.35
+    safe_rate = default_safe_rate
+    if isinstance(calib, dict) and calib:
+        profile = None
+        try:
+            from . import prior_distiller
+            profile = prior_distiller.distill_strategy_profile(
+                calib, scenario, strategy_name)
+        except Exception:
+            profile = None
+        profile_used = False
+        if isinstance(profile, dict):
+            try:
+                rate = float(profile.get("safe_rate"))
+            except (TypeError, ValueError):
+                rate = None
+            if rate is not None and math.isfinite(rate):
+                n_total_raw = profile.get("n_total")
+                if n_total_raw is None:
+                    profile_used = True
+                else:
+                    try:
+                        profile_used = int(n_total_raw) > 0
+                    except (TypeError, ValueError):
+                        profile_used = True
+                if profile_used:
+                    safe_rate = max(0.0, min(1.0, rate))
+        if not profile_used:
+            # Safe fallback: read feasible_samples directly.
+            try:
+                by_scenario = calib.get("by_scenario")
+                block = (by_scenario.get(str(scenario))
+                         if isinstance(by_scenario, dict) else None)
+                rows = (block.get("feasible_samples")
+                        if isinstance(block, dict) else None)
+                if isinstance(rows, (list, tuple)):
+                    matching = [
+                        row for row in rows
+                        if isinstance(row, dict)
+                        and str(row.get("strategy")) == str(strategy_name)
+                    ]
+                    if matching:
+                        n_safe = 0
+                        for row in matching:
+                            try:
+                                coll = float(row.get(
+                                    "collision_steps", 0.0))
+                            except (TypeError, ValueError):
+                                coll = float("nan")
+                            if math.isfinite(coll) and coll <= 0.0:
+                                n_safe += 1
+                        safe_rate = (
+                            float(n_safe) / float(len(matching)))
+            except Exception:
+                safe_rate = default_safe_rate
+    try:
+        base = float(base_weight)
+    except (TypeError, ValueError):
+        base = 0.6
+    if not math.isfinite(base):
+        base = 0.6
+    if base < 0.0:
+        base = 0.0
+    try:
+        rate_v = float(safe_rate)
+    except (TypeError, ValueError):
+        rate_v = default_safe_rate
+    if not math.isfinite(rate_v):
+        rate_v = default_safe_rate
+    safe_scale = min(1.0, max(0.25, rate_v / 0.35))
+    fid_scale = 0.30 if str(fidelity).upper() == "B3" else 1.0
+    w = float(base) * safe_scale * fid_scale
+    if not math.isfinite(w):
+        w = 0.0
+    w = max(0.0, min(base, w))
+    return float(round(w, 4))
+
+
 def optimize_strategy(strategy_name, scenario, score_fn, fidelity="B2",
                       executor="ideal", searcher="bo", budget=30,
                       search_seed=0, eval_seeds=(0,), ctrl_params=None,
@@ -1119,6 +1206,40 @@ def _estimate_koh_rho(mu_l, y_h, ridge=0.1, lo=0.0, hi=1.5, default=0.8):
     return float(min(max(rho, lo_v), hi_v))
 
 
+def _pearson_corr(x, y):
+    """Scale-invariant Pearson correlation coefficient in ``[-1, 1]``."""
+    try:
+        xa = np.asarray(x, dtype=float).reshape(-1)
+        ya = np.asarray(y, dtype=float).reshape(-1)
+    except (TypeError, ValueError):
+        return 0.0
+    n = min(int(xa.shape[0]), int(ya.shape[0]))
+    if n < 2:
+        return 0.0
+    xa = xa[:n]
+    ya = ya[:n]
+    mask = np.isfinite(xa) & np.isfinite(ya)
+    xa = xa[mask]
+    ya = ya[mask]
+    if xa.shape[0] < 2:
+        return 0.0
+    xc = xa - float(np.mean(xa))
+    yc = ya - float(np.mean(ya))
+    var_x = float(np.mean(xc * xc))
+    var_y = float(np.mean(yc * yc))
+    if (not math.isfinite(var_x) or not math.isfinite(var_y)
+            or var_x < 1e-12 or var_y < 1e-12):
+        return 0.0
+    cov_xy = float(np.mean(xc * yc))
+    denom = math.sqrt(var_x * var_y)
+    if not math.isfinite(denom) or denom <= 1e-12:
+        return 0.0
+    corr = cov_xy / denom
+    if not math.isfinite(corr):
+        return 0.0
+    return float(min(max(corr, -1.0), 1.0))
+
+
 def _smooth_score(s):
     """Monotone smooth compression ``log1p(max(0, score))``."""
     try:
@@ -1132,17 +1253,24 @@ def _smooth_score(s):
 
 
 def optimize_mf_labo(strategy_name, scenario, score_fn, fidelity="B2",
-                     high_executor="otter", low_executor="pid_aw_lpf",
+                     high_executor="otter", low_executor="pid_current",
                      budget=12, lf_budget=24, n_lf_init=16, n_hf_init=4,
                      tau=0.5, search_seed=0, eval_seeds=(0,),
                      ctrl_params=None, early_stop_fn=None, racing=True,
-                     prior_prefs=None, prior_weight=0.6, prior_decay=0.25):
+                     prior_prefs=None, prior_weight=0.6, prior_decay=0.25,
+                     rho_gate=0.35):
     """MF-LABO: KOH dual-fidelity GP with ``p_delta`` adaptive LF gating."""
     # Lazy imports avoid loading simulator modules at import time.
     from . import sim_env
     from . import strategies
 
     st = strategies.get_strategy(strategy_name)
+    try:
+        rho_gate = float(rho_gate)
+    except (TypeError, ValueError):
+        rho_gate = 0.35
+    if not math.isfinite(rho_gate):
+        rho_gate = 0.35
 
     def _from_unit(u):
         u = np.clip(np.asarray(u, dtype=float), 0.0, 1.0)
@@ -1176,6 +1304,7 @@ def optimize_mf_labo(strategy_name, scenario, score_fn, fidelity="B2",
 
     n_lf_evals = 0
     n_hf_evals = 0
+    rho_gate_fallback_steps = 0
     lf_sim_s = 0.0
     hf_sim_s = 0.0
     best_lf_raw = float("inf")
@@ -1316,22 +1445,13 @@ def optimize_mf_labo(strategy_name, scenario, score_fn, fidelity="B2",
         n_hf_target = min(max(0, int(n_hf_init)), budget)
         hf_init_u = []
         if n_hf_target > 0:
-            if any(float(v) > 0.5 for v in safe_L):
-                best_safe_i = min(
-                    (i for i, v in enumerate(safe_L)
-                     if float(v) > 0.5),
-                    key=lambda i: float(y_L_raw[i]))
-                hf_init_u.append(
-                    np.asarray(X_L[best_safe_i], dtype=float).copy())
-                remaining = max(0, int(n_hf_target) - 1)
-                if remaining > 0:
-                    hf_init_u.extend(
-                        np.asarray(u, dtype=float).copy()
-                        for u in lhs(remaining, st.dim, rng))
-            else:
-                hf_init_u.extend(
-                    np.asarray(u, dtype=float).copy()
-                    for u in lhs(int(n_hf_target), st.dim, rng))
+            # 独立随机数器：使用干净 LHS 生成全部 HF 初始内点，与同
+            # search_seed 的 BOSearcher 保持完全一致的初始空间覆盖，
+            # 不再用最激进的 min(y_L_raw) LF 点替换 LHS 槽位。
+            hf_init_rng = np.random.default_rng(int(search_seed))
+            hf_init_u.extend(
+                np.asarray(u, dtype=float).copy()
+                for u in lhs(int(n_hf_target), st.dim, hf_init_rng))
 
         for u in hf_init_u:
             if stop_early or n_hf_evals >= budget:
@@ -1427,6 +1547,7 @@ def optimize_mf_labo(strategy_name, scenario, score_fn, fidelity="B2",
         lf_gated_steps = 0
         hf_steps = 0
         rho_history = []
+        r_corr_history = []
         p_delta_history = []
         prior_gp = None
         if isinstance(prior_prefs, dict) and prior_prefs:
@@ -1487,18 +1608,29 @@ def optimize_mf_labo(strategy_name, scenario, score_fn, fidelity="B2",
             mu_l_h = np.zeros(XH_arr.shape[0], dtype=float)
             lf_gp = None
             if XL_arr.shape[0] > 0:
+                idx_safe_l = [k for k, v in enumerate(safe_L)
+                              if float(v) > 0.5]
+                if len(idx_safe_l) >= 3:
+                    # 仅用安全 LF 点拟合，避免撞船阶跃罚分污染核函数与尺度。
+                    XL_fit = XL_arr[idx_safe_l]
+                    zL_fit = zL_arr[idx_safe_l]
+                else:
+                    # 安全 LF 点不足时，对 zL 在 p75 处截尾抑制撞船跳变。
+                    XL_fit = XL_arr
+                    p75 = float(np.percentile(zL_arr, 75))
+                    zL_fit = np.minimum(zL_arr, p75)
                 lf_gp = BOSearcher(
                     st, budget=max(1, budget),
                     seed=int(search_seed) + 101)
-                l_mu = float(np.mean(zL_arr))
-                l_sd = float(np.std(zL_arr)) + 1e-9
-                zL_norm = (zL_arr - l_mu) / l_sd
-                lf_gp._fit(XL_arr, zL_norm)
-                m_l, s_l = lf_gp._predict(XL_arr, zL_norm, cand)
+                l_mu = float(np.mean(zL_fit))
+                l_sd = float(np.std(zL_fit)) + 1e-9
+                zL_norm = (zL_fit - l_mu) / l_sd
+                lf_gp._fit(XL_fit, zL_norm)
+                m_l, s_l = lf_gp._predict(XL_fit, zL_norm, cand)
                 mu_l_cand = m_l * l_sd + l_mu
                 sigma_l_cand = s_l * l_sd
                 if XH_arr.shape[0] > 0:
-                    m_lh, _s_lh = lf_gp._predict(XL_arr, zL_norm, XH_arr)
+                    m_lh, _s_lh = lf_gp._predict(XL_fit, zL_norm, XH_arr)
                     mu_l_h = m_lh * l_sd + l_mu
 
             idx_safe_h = [k for k, v in enumerate(safe_H)
@@ -1508,10 +1640,18 @@ def optimize_mf_labo(strategy_name, scenario, score_fn, fidelity="B2",
             sigma_d_cand = np.ones(cand.shape[0], dtype=float)
             res_gp = None
             best_inc = 0.0
+            d_sd = 1.0
             if n_safe_h >= 2:
                 # Fit rho and the residual GP on HF-safe points only.
-                rho = _estimate_koh_rho(
-                    mu_l_h[idx_safe_h], zH_arr[idx_safe_h], lo=0.0)
+                # 使用尺度无关的 Pearson 相关做门控，避免 rho 估计尺度失配。
+                r_corr = _pearson_corr(
+                    mu_l_h[idx_safe_h], zH_arr[idx_safe_h])
+                if r_corr >= float(rho_gate):
+                    rho = float(_estimate_koh_rho(
+                        mu_l_h[idx_safe_h], zH_arr[idx_safe_h], lo=0.0))
+                else:
+                    rho = 0.0
+                    rho_gate_fallback_steps += 1
                 d_H = (zH_arr[idx_safe_h]
                        - rho * mu_l_h[idx_safe_h])
                 d_mu = float(np.mean(d_H)) if d_H.size else 0.0
@@ -1531,8 +1671,17 @@ def optimize_mf_labo(strategy_name, scenario, score_fn, fidelity="B2",
                 p90 = (float(np.percentile(zH_arr, 90))
                        if zH_arr.size else 0.0)
                 zH_clip = np.minimum(zH_arr, p90)
-                rho = _estimate_koh_rho(
-                    mu_l_h, zH_clip, lo=0.0)
+                if XH_arr.shape[0] >= 2:
+                    r_corr = _pearson_corr(mu_l_h, zH_clip)
+                    if r_corr >= float(rho_gate):
+                        rho = float(_estimate_koh_rho(
+                            mu_l_h, zH_clip, lo=0.0))
+                    else:
+                        rho = 0.0
+                        rho_gate_fallback_steps += 1
+                else:
+                    r_corr = 0.0
+                    rho = 0.0
                 d_H = zH_clip - rho * mu_l_h
                 d_mu = float(np.mean(d_H)) if d_H.size else 0.0
                 d_sd = (float(np.std(d_H)) + 1e-9) if d_H.size else 1.0
@@ -1549,7 +1698,9 @@ def optimize_mf_labo(strategy_name, scenario, score_fn, fidelity="B2",
             else:
                 # No safe HF point yet: collision penalties never enter the
                 # KOH performance / residual GP; use feasibility acquisition.
+                r_corr = 0.0
                 rho = 0.0
+                d_sd = 1.0
 
             mu_R = rho * mu_l_cand + mu_d_cand
             if prior_gp is not None:
@@ -1558,7 +1709,13 @@ def optimize_mf_labo(strategy_name, scenario, score_fn, fidelity="B2",
                         prior_gp._prior_mean(cand, len(X_H)),
                         dtype=float)
                     if prior_shift.shape == mu_R.shape:
-                        mu_R = mu_R + prior_shift
+                        scale_d = (
+                            float(d_sd)
+                            if (res_gp is not None
+                                and math.isfinite(float(d_sd))
+                                and float(d_sd) > 1e-6)
+                            else 1.0)
+                        mu_R = mu_R + scale_d * prior_shift
                 except Exception:
                     pass
             sigma_R_sq = ((rho * rho) * (sigma_l_cand ** 2)
@@ -1568,8 +1725,19 @@ def optimize_mf_labo(strategy_name, scenario, score_fn, fidelity="B2",
             # Joint safety probability (multiplicative safety guard).
             p_safe_L, sc_L = _predict_safe_gp(X_L, safe_L, 307)
             p_safe_H, sc_H = _predict_safe_gp(X_H, safe_H, 401)
-            p_safe_R = np.clip(
-                p_safe_H * (0.65 + 0.35 * p_safe_L), 1e-4, 1.0)
+            n_safe_l = int(sum(1 for v in safe_L if float(v) > 0.5))
+            if n_safe_h >= 1 and rho == 0.0:
+                # KOH gated off: use pure high-fidelity safety probability.
+                p_safe_R = np.clip(p_safe_H, 1e-4, 1.0)
+            elif n_safe_h == 0 and n_safe_l < 4:
+                # 稀疏 LF 安全样本保护：避免噪声 LF 劫持可行性探索。
+                p_safe_R = np.clip(p_safe_H, 1e-4, 1.0)
+            elif n_safe_h == 0 and n_safe_l >= 4:
+                p_safe_R = np.clip(
+                    p_safe_H * (0.80 + 0.20 * p_safe_L), 1e-4, 1.0)
+            else:
+                p_safe_R = np.clip(
+                    p_safe_H * (0.65 + 0.35 * p_safe_L), 1e-4, 1.0)
 
             if n_safe_h > 0:
                 xi = 0.01
@@ -1621,6 +1789,7 @@ def optimize_mf_labo(strategy_name, scenario, score_fn, fidelity="B2",
                 ls_mean = float(np.mean(lf_gp.ls))
 
             rho_history.append(float(rho))
+            r_corr_history.append(float(r_corr))
             p_delta_history.append(float(p_delta))
 
             if XL_arr.shape[0] > 0:
@@ -1689,18 +1858,31 @@ def optimize_mf_labo(strategy_name, scenario, score_fn, fidelity="B2",
         mf_summary = {
             "avg_rho": (float(sum(rho_history) / len(rho_history))
                         if rho_history else 0.0),
+            "avg_r_corr": (float(sum(r_corr_history) / len(r_corr_history))
+                           if r_corr_history else 0.0),
             "avg_p_delta": (float(sum(p_delta_history)
                                     / len(p_delta_history))
                             if p_delta_history else 0.0),
             "lf_gated_steps": int(lf_gated_steps),
             "hf_steps": int(hf_steps),
+            "low_executor": str(low_executor),
+            "rho_gate": float(rho_gate),
+            "rho_gate_fallback_steps": int(rho_gate_fallback_steps),
+            "lf_safe_count": int(
+                sum(1 for v in safe_L if float(v) > 0.5)),
         }
     else:
         mf_summary = {
             "avg_rho": 0.0,
+            "avg_r_corr": 0.0,
             "avg_p_delta": 0.0,
             "lf_gated_steps": 0,
             "hf_steps": 0,
+            "low_executor": str(low_executor),
+            "rho_gate": float(rho_gate),
+            "rho_gate_fallback_steps": int(rho_gate_fallback_steps),
+            "lf_safe_count": int(
+                sum(1 for v in safe_L if float(v) > 0.5)),
         }
 
     return {

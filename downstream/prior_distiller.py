@@ -225,6 +225,55 @@ PARAM_SEMANTICS = {
                 "lag; too low slows or stalls closure."),
         },
     },
+    "los_encircle": {
+        "encircle_radius_m": {
+            "label": "encirclement standoff ring radius (m)",
+            "unit": "m",
+            "physics_hint": (
+                "Increasing encircle_radius_m widens the desired standoff ring "
+                "around the target, improving clearance and reducing target "
+                "collision risk near the 2.0 m red line, but lengthens the "
+                "approach and capture time; too small crowds the formation "
+                "inside the 12 m encirclement criterion."),
+        },
+        "lookahead_dist_m": {
+            "label": "Fossen LOS lookahead distance (m)",
+            "unit": "m",
+            "physics_hint": (
+                "Increasing lookahead_dist_m smooths the LOS/tangential blend "
+                "and reduces sharp turns and sideslip under OTTER dynamics, "
+                "but too large weakens final slot precision and delays "
+                "capture; too small makes the approach aggressive and can cut "
+                "across the target."),
+        },
+        "cruise_speed_mps": {
+            "label": "cruise speed baseline in SI units (m/s)",
+            "unit": "m/s",
+            "physics_hint": (
+                "Increasing cruise_speed_mps shortens capture time but raises "
+                "closing speed, sideslip and collision risk under the OTTER "
+                "maximum speed 3.0864 m/s and 0.25 m/s current; too low may "
+                "miss tight capture-time thresholds."),
+        },
+        "safe_clearance_m": {
+            "label": "inter-USV repulsion activation clearance (m)",
+            "unit": "m",
+            "physics_hint": (
+                "Increasing safe_clearance_m activates repulsion earlier, "
+                "raising minimum pair distance and protecting the 2.0 m "
+                "collision red line, but can crowd the approach and slow ring "
+                "closure; too small leaves late avoidance."),
+        },
+        "repulsion_gain": {
+            "label": "inter-USV quadratic repulsion gain",
+            "unit": "dimensionless",
+            "physics_hint": (
+                "Increasing repulsion_gain pushes neighbouring USVs apart more "
+                "strongly, improving clearance and reducing collisions, but "
+                "excessive gain can cause oscillation or disturb slot keeping "
+                "under current drift; too low gives weak separation."),
+        },
+    },
 }
 
 _STRATEGY_ORDER = tuple(strategies.STRATEGY_NAMES)

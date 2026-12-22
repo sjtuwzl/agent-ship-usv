@@ -878,7 +878,7 @@ def main(argv=None):
         raise SystemExit("--fidelities 不能为空")
     if not low_executors:
         raise SystemExit("--low-executors 不能为空")
-    allowed_low = ("ideal", "pid_bare", "pid_aw_lpf")
+    allowed_low = ("ideal", "pid_bare", "pid_aw_lpf", "pid_current")
     for ex in low_executors:
         if ex not in allowed_low:
             raise SystemExit(
